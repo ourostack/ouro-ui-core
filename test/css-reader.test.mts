@@ -20,6 +20,11 @@ test("a Tailwind @utility that sets element-level properties is not a token (web
   assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x"]);
 });
 
+test("custom properties set in keyframes are animation values, not theme tokens", () => {
+  const css = [":root {", "  --ouro-x: 1px;", "}", "@keyframes ouro-reveal {", "  from {", "    --ouro-inset: 1px;", "  }", "  to {", "    --ouro-inset: 0;", "  }", "}", "@layer utilities {", "  @keyframes ouro-fade {", "    50% {", "      --ouro-inset: 2px;", "    }", "  }", "}"].join("\n");
+  assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x"]);
+});
+
 test("one of Ouro's own classes that sets element-level properties is not a token (web's static skip link, v1.3.204)", () => {
   const css = [":root {", "  --ouro-x: 1px;", "}", ".ouro-skip-link {", "  --corner-shape: var(--ouro-corner-shape);", "  corner-shape: var(--ouro-corner-shape);", "}"].join("\n");
   assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x"]);

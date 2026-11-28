@@ -4,10 +4,20 @@ import { test } from "node:test";
 import { dtcgToRgba, evaluateColor, rgbaToHex } from "../src/color.mts";
 import type { DtcgColor } from "../src/css-value.mts";
 import { pathToCssName } from "../src/names.mts";
-import { cssText, layered, readSet, resolve, THEMES, type TokenMap } from "../src/tokens.mts";
+import { cssText, keepNonWeb, layered, readSet, resolve, THEMES, type RawToken, type TokenMap } from "../src/tokens.mts";
 import { PLACEHOLDER, webTemplates } from "../src/web.mts";
 
 const hexOf = (value: unknown) => rgbaToHex(dtcgToRgba(value as DtcgColor));
+
+test("re-import keeps non-web base and theme tokens without replacing a web token", () => {
+  const kept = { $type: "number", $value: 1, $extensions: { "bot.ouro": { web: false } } } as const;
+  const oldWeb = { $type: "number", $value: 2 } as const;
+  const newWeb = { $type: "number", $value: 3 } as const;
+  const current: TokenMap = new Map<string, RawToken>([["legacy", kept], ["changed", kept], ["removed", oldWeb]]);
+  const imported: TokenMap = new Map([["changed", newWeb]]);
+  keepNonWeb(imported, current);
+  assert.deepEqual([...imported], [["changed", newWeb], ["legacy", kept]]);
+});
 
 test("a named token resolves, through aliases and modes", async () => {
   const pearl = await resolve(await layered("pearl"));

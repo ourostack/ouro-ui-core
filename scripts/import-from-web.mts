@@ -13,7 +13,7 @@ import { parseArgs } from "node:util";
 import { readDeclarations } from "../src/css-reader.mts";
 import { isAlias, aliasPath, parseValue } from "../src/css-value.mts";
 import { cssNameToPath } from "../src/names.mts";
-import { flatten, nest, pinDarkAliases, THEMES, type RawToken, type ThemeName, type TokenMap } from "../src/tokens.mts";
+import { flatten, keepNonWeb, nest, pinDarkAliases, THEMES, type RawToken, type ThemeName, type TokenMap } from "../src/tokens.mts";
 import { render } from "../src/web.mts";
 
 const { values: args } = parseArgs({ options: { from: { type: "string" } } });
@@ -157,6 +157,8 @@ baseTokens.set("ouro.spring.bounce", {
   $description: "The spring's bounce: Motion's spring(0.4, 0.15), which --ouro-ease-spring draws as CSS",
   $extensions: { "bot.ouro": { web: false } },
 });
+const currentBase = JSON.parse(await readFile(new URL("tokens/ouro.tokens.json", root), "utf8")) as Record<string, unknown>;
+keepNonWeb(baseTokens, flatten(currentBase));
 
 /** Aliases take their target's type, so Terrazzo can check the reference. */
 function typeAliases(map: TokenMap, fallback: TokenMap = new Map()) {
@@ -190,7 +192,7 @@ for (const theme of THEMES) {
   // Tokens for platforms other than web ("web": false, such as Cookbook's sj-type-* roles) have no
   // stylesheet to come from, so a re-import keeps them from the current set instead of dropping them.
   const current = JSON.parse(await readFile(new URL(`tokens/themes/${theme}.tokens.json`, root), "utf8").catch(() => "{}")) as Record<string, unknown>;
-  for (const [id, token] of flatten(current)) if (token.$extensions?.["bot.ouro"]?.web === false && !set.has(id)) set.set(id, token);
+  keepNonWeb(set, flatten(current));
   typeAliases(set, baseTokens);
   for (const [id, token] of pinDarkAliases(set, baseTokens)) set.set(id, token);
   themeTokens.set(theme, set);

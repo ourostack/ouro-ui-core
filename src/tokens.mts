@@ -12,7 +12,7 @@ export interface OuroExtension {
   css?: string;
   /** The exact CSS text for the dark mode. */
   cssDark?: string;
-  /** false: a token for platforms other than web, which no stylesheet writes. */
+  /** false: a token no web stylesheet writes. */
   web?: boolean;
   /** A typography token's Dynamic Type style on Apple, which its size scales with. */
   appleTextStyle?: string;
@@ -26,6 +26,13 @@ export interface RawToken {
 }
 
 export type TokenMap = Map<string, RawToken>;
+
+/** Keep tokens with no web declaration when re-importing web's stylesheets. */
+export function keepNonWeb(imported: TokenMap, current: TokenMap): void {
+  for (const [id, token] of current) {
+    if (token.$extensions?.["bot.ouro"]?.web === false && !imported.has(id)) imported.set(id, token);
+  }
+}
 
 const root = new URL("../", import.meta.url);
 export const tokenFile = (theme?: ThemeName) => new URL(theme ? `tokens/themes/${theme}.tokens.json` : "tokens/ouro.tokens.json", root);
