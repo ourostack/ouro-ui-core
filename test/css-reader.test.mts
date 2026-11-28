@@ -21,7 +21,7 @@ test("a Tailwind @utility that sets element-level properties is not a token (web
 });
 
 test("custom properties set in keyframes are animation values, not theme tokens", () => {
-  const css = [":root {", "  --ouro-x: 1px;", "}", "@keyframes ouro-reveal {", "  from {", "    --ouro-inset: 1px;", "  }", "  to {", "    --ouro-inset: 0;", "  }", "}"].join("\n");
+  const css = [":root {", "  --ouro-x: 1px;", "}", "@keyframes ouro-reveal {", "  from {", "    --ouro-inset: 1px;", "  }", "  to {", "    --ouro-inset: 0;", "  }", "}", "@layer utilities {", "  @keyframes ouro-fade {", "    50% {", "      --ouro-inset: 2px;", "    }", "  }", "}"].join("\n");
   assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x"]);
 });
 

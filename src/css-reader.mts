@@ -32,7 +32,7 @@ function modeOf(stack: string[]): Mode | typeof RULE | null {
   if (stack.length === 2 && (stack[0] === "@layer base" || stack[0]!.startsWith("@supports "))) return RULE;
   if (stack.length === 1 && stack[0]!.startsWith("@utility ")) return RULE;
   // Keyframe declarations set animated element values, not theme tokens.
-  if (stack.length === 2 && stack[0]!.startsWith("@keyframes ")) return RULE;
+  if (stack.at(-2)?.startsWith("@keyframes ")) return RULE;
   // A container style query (`@container style(--corner-shape: superellipse(1.05)) { [data-ouro-squircle] > [data-ouro-surface] { --ouro-sq-o: ... } }`, web v1.3.444) sets properties for the elements it matches, not tokens.
   if (stack.length === 2 && stack[0]!.startsWith("@container ")) return RULE;
   // One of Ouro's own classes in the static stylesheet (`.ouro-skip-link { --corner-shape: ... }`) sets a property for its elements, not a token.

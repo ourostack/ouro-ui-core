@@ -157,7 +157,7 @@ baseTokens.set("ouro.spring.bounce", {
   $description: "The spring's bounce: Motion's spring(0.4, 0.15), which --ouro-ease-spring draws as CSS",
   $extensions: { "bot.ouro": { web: false } },
 });
-const currentBase = JSON.parse(await readFile(new URL("tokens/ouro.tokens.json", root), "utf8").catch(() => "{}")) as Record<string, unknown>;
+const currentBase = JSON.parse(await readFile(new URL("tokens/ouro.tokens.json", root), "utf8")) as Record<string, unknown>;
 keepNonWeb(baseTokens, flatten(currentBase));
 
 /** Aliases take their target's type, so Terrazzo can check the reference. */
