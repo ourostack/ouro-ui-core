@@ -1,5 +1,5 @@
 {
-  "$description": "The Abyss theme: the tokens it sets over tokens/ouro.tokens.json. DTCG 2025.10. Derived from ourostack/ouro-ui@f4fcaa0d900116ebeda7e5981cd91e654b382443.",
+  "$description": "The Abyss theme: the tokens it sets over tokens/ouro.tokens.json. DTCG 2025.10. Derived from ourostack/ouro-ui@v1.3.685.",
   "font-sans": {
     "$type": "fontFamily",
     "$value": ["Geist", "ui-sans-serif", "system-ui", "sans-serif"]
