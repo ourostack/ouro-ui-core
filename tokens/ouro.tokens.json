@@ -1,5 +1,5 @@
 {
-  "$description": "Ouro UI's tokens: the default colours (Pearl) and what every Ouro component needs. DTCG 2025.10. Derived from ourostack/ouro-ui@b75fab3bab0089fbba5b90c8a68273b5d8aeac7e.",
+  "$description": "Ouro UI's tokens: the default colours (Pearl) and what every Ouro component needs. DTCG 2025.10. Derived from ourostack/ouro-ui@f4fcaa0d900116ebeda7e5981cd91e654b382443.",
   "radius": {
     "$type": "dimension",
     "$value": {

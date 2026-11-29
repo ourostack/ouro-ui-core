@@ -456,6 +456,7 @@
 
 /* A frame's inner corner: its outer radius less the inset, clamped to zero. */
 @utility rounded-ouro-inner {
+  --corner-shape: inherit;
   border-radius: max(0px, calc(var(--ouro-fr, var(--radius-ouro-md)) - var(--ouro-fi, 0px)));
   corner-shape: var(--corner-shape, var(--ouro-corner-shape));
 }
