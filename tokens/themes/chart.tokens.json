@@ -1,5 +1,5 @@
 {
-  "$description": "The Chart theme: the tokens it sets over tokens/ouro.tokens.json. DTCG 2025.10. Derived from ourostack/ouro-ui@v1.3.444.",
+  "$description": "The Chart theme: the tokens it sets over tokens/ouro.tokens.json. DTCG 2025.10. Derived from ourostack/ouro-ui@b75fab3bab0089fbba5b90c8a68273b5d8aeac7e.",
   "font-sans": {
     "$type": "fontFamily",
     "$value": ["Geist", "ui-sans-serif", "system-ui", "sans-serif"]

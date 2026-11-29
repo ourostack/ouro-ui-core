@@ -1,5 +1,5 @@
 {
-  "$description": "Ouro UI's tokens: the default colours (Pearl) and what every Ouro component needs. DTCG 2025.10. Derived from ourostack/ouro-ui@v1.3.444.",
+  "$description": "Ouro UI's tokens: the default colours (Pearl) and what every Ouro component needs. DTCG 2025.10. Derived from ourostack/ouro-ui@b75fab3bab0089fbba5b90c8a68273b5d8aeac7e.",
   "radius": {
     "$type": "dimension",
     "$value": {
@@ -654,9 +654,43 @@
       "$type": "number",
       "$value": 1
     },
-    "corner-fallback": {
-      "$type": "number",
-      "$value": 1
+    "picture-radius": {
+      "$type": "string",
+      "$value": "44%"
+    },
+    "floating-tint": {
+      "$type": "string",
+      "$value": "0%",
+      "$extensions": {
+        "mode": {
+          "dark": "8%"
+        }
+      }
+    },
+    "message-run-gap": {
+      "$type": "dimension",
+      "$value": "{ouro.size-2}"
+    },
+    "away": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.3569, 0.3725, 0.7804],
+        "hex": "#5b5fc7"
+      },
+      "$extensions": {
+        "mode": {
+          "dark": {
+            "colorSpace": "srgb",
+            "components": [0.6471, 0.6588, 0.9608],
+            "hex": "#a5a8f5"
+          }
+        }
+      }
+    },
+    "gap-min": {
+      "$type": "dimension",
+      "$value": "{ouro.size-2}"
     },
     "size-0_5": {
       "$type": "dimension",
@@ -947,9 +981,21 @@
         "$type": "cubicBezier",
         "$value": [0.32, 0.72, 0, 1],
         "$description": "sheets"
+      },
+      "bounce": {
+        "$type": "string",
+        "$value": "linear(0, 0.1221, 0.3776, 0.6454, 0.8608, 1.002, 1.074, 1.0947, 1.0845, 1.0608, 1.0352, 1.0144, 1.0005, 0.9933, 0.991, 0.9919, 0.9941, 0.9965, 0.9985, 0.9999, 1.0006, 1)"
       }
     },
     "duration": {
+      "bounce": {
+        "$type": "duration",
+        "$value": {
+          "value": 650,
+          "unit": "ms"
+        },
+        "$description": "a new message's bubble growing in (MessageList)"
+      },
       "press": {
         "$type": "duration",
         "$value": {
@@ -998,6 +1044,22 @@
         },
         "$description": "sheets only"
       }
+    },
+    "dialog-duration": {
+      "$type": "duration",
+      "$value": "{ouro.duration.slow}"
+    },
+    "dialog-ease": {
+      "$type": "cubicBezier",
+      "$value": "{ouro.ease.out}"
+    },
+    "dialog-exit-duration": {
+      "$type": "duration",
+      "$value": "{ouro.duration.base}"
+    },
+    "dialog-exit-ease": {
+      "$type": "cubicBezier",
+      "$value": "{ouro.dialog-ease}"
     },
     "press": {
       "scale": {
@@ -1127,6 +1189,123 @@
             "components": [0.9137, 0.902, 0.8824],
             "hex": "#e9e6e1"
           }
+        }
+      }
+    },
+    "count": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.7725, 0.0588, 0.1216],
+        "hex": "#c50f1f"
+      },
+      "$extensions": {
+        "mode": {
+          "dark": {
+            "colorSpace": "srgb",
+            "components": [0.8196, 0.2039, 0.2196],
+            "hex": "#d13438"
+          }
+        }
+      }
+    },
+    "avatar-tint-mix": {
+      "$type": "string",
+      "$value": "18%",
+      "$extensions": {
+        "mode": {
+          "dark": "46%"
+        }
+      }
+    },
+    "avatar-ink-mix": {
+      "$type": "string",
+      "$value": "70%",
+      "$extensions": {
+        "mode": {
+          "dark": "18%"
+        }
+      }
+    },
+    "avatar-tint-1": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-1) var(--ouro-avatar-tint-mix), var(--background))"
+    },
+    "avatar-ink-1": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-1) var(--ouro-avatar-ink-mix), var(--foreground))"
+    },
+    "avatar-tint-2": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-2) var(--ouro-avatar-tint-mix), var(--background))"
+    },
+    "avatar-ink-2": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-2) var(--ouro-avatar-ink-mix), var(--foreground))"
+    },
+    "avatar-tint-3": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-3) var(--ouro-avatar-tint-mix), var(--background))"
+    },
+    "avatar-ink-3": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-3) var(--ouro-avatar-ink-mix), var(--foreground))"
+    },
+    "avatar-tint-4": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-4) var(--ouro-avatar-tint-mix), var(--background))"
+    },
+    "avatar-ink-4": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-4) var(--ouro-avatar-ink-mix), var(--foreground))"
+    },
+    "avatar-tint-5": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-5) var(--ouro-avatar-tint-mix), var(--background))"
+    },
+    "avatar-ink-5": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-5) var(--ouro-avatar-ink-mix), var(--foreground))"
+    },
+    "avatar-tint-6": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-6) var(--ouro-avatar-tint-mix), var(--background))"
+    },
+    "avatar-ink-6": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-6) var(--ouro-avatar-ink-mix), var(--foreground))"
+    },
+    "avatar-tint-7": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-7) var(--ouro-avatar-tint-mix), var(--background))"
+    },
+    "avatar-ink-7": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-7) var(--ouro-avatar-ink-mix), var(--foreground))"
+    },
+    "avatar-tint-8": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-8) var(--ouro-avatar-tint-mix), var(--background))"
+    },
+    "avatar-ink-8": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--avatar-8) var(--ouro-avatar-ink-mix), var(--foreground))"
+    },
+    "avatar-tint-brand": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--primary) var(--ouro-avatar-tint-mix), var(--background))"
+    },
+    "avatar-ink-brand": {
+      "$type": "string",
+      "$value": "color-mix(in oklab, var(--primary) var(--ouro-avatar-ink-mix), var(--foreground))"
+    },
+    "corner-fallback": {
+      "$type": "number",
+      "$value": 1,
+      "$description": "Deprecated 2026-11-28: use native corner-shape or the squircleCorners() build-time fallback instead. Retained for compatibility; it no longer affects radius steps on web.",
+      "$extensions": {
+        "bot.ouro": {
+          "web": false
         }
       }
     }
@@ -1278,59 +1457,59 @@
   },
   "radius-ouro-sm": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 0.6)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 0.6)"
   },
   "radius-ouro-md": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 0.8)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 0.8)"
   },
   "radius-ouro-lg": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1))"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1))"
   },
   "radius-ouro-xl": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 1.4)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 1.4)"
   },
   "radius-ouro-2xl": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 1.8)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 1.8)"
   },
   "radius-ouro-3xl": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 2.2)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 2.2)"
   },
   "radius-ouro-4xl": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 2.6)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 2.6)"
   },
   "radius-sm": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 0.6)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 0.6)"
   },
   "radius-md": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 0.8)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 0.8)"
   },
   "radius-lg": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1))"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1))"
   },
   "radius-xl": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 1.4)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 1.4)"
   },
   "radius-2xl": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 1.8)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 1.8)"
   },
   "radius-3xl": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 2.2)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 2.2)"
   },
   "radius-4xl": {
     "$type": "string",
-    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 2.6)"
+    "$value": "calc(var(--radius) * var(--ouro-radius-scale, 1) * 2.6)"
   },
   "color-destructive-foreground": {
     "$type": "color",
