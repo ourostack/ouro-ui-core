@@ -5,8 +5,9 @@
  * - The color pairs shadcn's themes lack: success, warning and a foreground for
  *   destructive, with defaults that pass 4.5:1 on shadcn's stock themes. An app or a
  *   theme overrides them like any other variable.
- * - Avatar's eight initials hues, --avatar-1 to --avatar-8, which Avatar mixes toward the
- *   background (the tint) and the foreground (the letters).
+ * - Avatar's eight initials hues, --avatar-1 to --avatar-8, mixed toward the background (the tint,
+ *   --ouro-avatar-tint-*) and the foreground (the letters, --ouro-avatar-ink-*) once on the root and
+ *   on .dark, so no avatar mixes its own.
  * - --ouro-size-*: the fixed sizes of icons, avatars, thumbs and the like, in rem on Tailwind's
  *   quarter-rem steps (--ouro-size-8 is 2rem), named for their step with a dot as an underscore
  *   (--ouro-size-2_5). Density is --spacing, and these do not follow it, so a compact app keeps
@@ -25,6 +26,10 @@
  *   Apple's continuous capsule) on a
  *   page of square cards. --ouro-check-radius and --ouro-check-corner-shape do the same for the
  *   checkbox's box (Checkbox and Checklist), such as circles (9999px and round).
+ * - --ouro-picture-radius and rounded-ouro-picture: a square picture's size-relative squircle,
+ *   matching a person's Avatar. rounded-ouro-inner uses the outer radius and inset for nested frames.
+ * - .ouro-floating-surface: a glass band from the local theme's card and foreground, with the
+ *   theme's small shadow and solid, edged alternatives for accessibility preferences.
  * - --ouro-bubble-user and --ouro-bubble-user-foreground: the fill and text of the user's own chat
  *   bubble (Message), which read them before --ouro-action and the primary color. Unset by default,
  *   so the bubble follows the action color; set both as a pair that passes 4.5:1.
@@ -35,18 +40,18 @@
  * - --ouro-layer: the z-index of sheet and dialog portals.
  * - --ouro-gap-min: the least gap between two separate surfaces that don't touch (0.5rem); Ouro check's
  *   near-miss rule reads it.
- * - --ouro-scroller-surface: the opaque fill of the surface a scroller sits on, the page's background
- *   by default. ScrollArea and MessageList paint their scroll viewport with it, so Chromium on Windows
+ * - --ouro-scroller-surface: an optional override for a scroller's opaque fill. ScrollArea and
+ *   MessageList fall back to their local muted surface, so Chromium on Windows
  *   (which keeps LCD text on a see-through scroller by not promoting it to the compositor) promotes it
  *   and scrolls without repainting. Ouro's own surfaces (Card, Popover, Menu, Dialog, Sheet and the like) set it
- *   to their fill. A scroller on any other surface sets it to that surface's opaque color.
+ *   to their fill. An app can set it to another opaque theme surface, or to transparent on glass.
  * - The root type on a very wide screen: 112.5% from 150rem and 125% from 200rem, so a 4K display
  *   at 1x reads at a laptop's size.
  * - --input and --radius, with shadcn's stock values, for an app whose theme has neither:
  *   fields draw their border in --input and round their corners on the --radius-ouro-* steps.
  *   shadcn add writes a variable only when the app's stylesheet lacks it, and a theme
  *   loaded after this file wins, so an app that has them keeps its own.
- * - --ouro-message-run-gap, the space between consecutive messages from one sender (--ouro-size-1), and
+ * - --ouro-message-run-gap, the space between consecutive messages from one sender (--ouro-size-2), and
  *   --ouro-message-joined-radius, the corner where two bubbles of a run meet (unset, --radius-ouro-xl, a step
  *   under the outer --radius-ouro-2xl). A lone bubble has four equal corners.
  * - The press transition and the keyframes for spinners, indeterminate progress, skeletons and the
@@ -134,13 +139,16 @@
   --radius: {{defaults.shadcn.radius}};
   --ouro-corner-shape: {{ouro.corner-shape}};
   --ouro-radius-scale: {{ouro.radius-scale}};
-  --ouro-corner-fallback: {{ouro.corner-fallback}};
-  --ouro-message-run-gap: var(--ouro-size-1);
+  --ouro-picture-radius: {{ouro.picture-radius}};
+  --ouro-floating-tint: {{ouro.floating-tint}};
+  --ouro-message-run-gap: {{ouro.message-run-gap}};
   --destructive-foreground: {{destructive-foreground}};
   --success: {{success}};
   --success-foreground: {{success-foreground}};
   --warning: {{warning}};
   --warning-foreground: {{warning-foreground}};
+  /* Away (out of office), Teams' purple: TimeGrid's away events and marked days. Not success, warning or primary. */
+  --ouro-away: {{ouro.away}};
   /* Avatar's initials hues (red, orange, gold, green, teal, blue, purple, magenta), tinted toward the background and foreground. */
   --avatar-1: {{avatar-1}};
   --avatar-2: {{avatar-2}};
@@ -151,7 +159,7 @@
   --avatar-7: {{avatar-7}};
   --avatar-8: {{avatar-8}};
   /* The least gap between two separate surfaces that don't touch: they touch at 0 or sit at least this far apart, never in between. */
-  --ouro-gap-min: var(--ouro-size-2);
+  --ouro-gap-min: {{ouro.gap-min}};
   /* Fixed sizes (ourostack/ouro-ui#417): density is --spacing, and these never follow it, so a compact --spacing leaves icons and avatars their size. */
   --ouro-size-0_5: {{ouro.size-0_5}};
   --ouro-size-1: {{ouro.size-1}};
@@ -199,14 +207,19 @@
    * growing bubble overshoots and springs back, unlike --ouro-ease-spring's 1.006 (which
    * reads as an ease-out). No component reads this with the `motion` package at runtime.
    */
-  --ouro-duration-bounce: 650ms; /* a new message's bubble growing in (MessageList) */
-  --ouro-ease-bounce: linear(0, 0.1221, 0.3776, 0.6454, 0.8608, 1.002, 1.074, 1.0947, 1.0845, 1.0608, 1.0352, 1.0144, 1.0005, 0.9933, 0.991, 0.9919, 0.9941, 0.9965, 0.9985, 0.9999, 1.0006, 1);
+  --ouro-duration-bounce: {{ouro.duration.bounce}}; /* {{ouro.duration.bounce|description}} */
+  --ouro-ease-bounce: {{ouro.ease.bounce}};
   --ouro-duration-press: {{ouro.duration.press}}; /* {{ouro.duration.press|description}} */
   --ouro-duration-fast: {{ouro.duration.fast}}; /* {{ouro.duration.fast|description}} */
   --ouro-duration-base: {{ouro.duration.base}}; /* {{ouro.duration.base|description}} */
   --ouro-duration-draw: {{ouro.duration.draw}}; /* {{ouro.duration.draw|description}} */
   --ouro-duration-slow: {{ouro.duration.slow}}; /* {{ouro.duration.slow|description}} */
   --ouro-duration-sheet: {{ouro.duration.sheet}}; /* {{ouro.duration.sheet|description}} */
+  /* A dialog's enter and exit, popup and backdrop (also Command and Lightbox): an app sets these on :root. */
+  --ouro-dialog-duration: {{ouro.dialog-duration}};
+  --ouro-dialog-ease: {{ouro.dialog-ease}};
+  --ouro-dialog-exit-duration: {{ouro.dialog-exit-duration}};
+  --ouro-dialog-exit-ease: {{ouro.dialog-exit-ease}};
   --ouro-press-scale: {{ouro.press.scale}};
   /* The dimming layer behind sheets and dialogs, at full opacity when open. */
   --ouro-backdrop-color: {{ouro.backdrop.color}};
@@ -223,14 +236,13 @@
    * level the portal still wins, because it is the last child of <body>.
    */
   --ouro-layer: {{ouro.layer}};
-  /* The opaque fill of the surface a scroller sits on (ScrollArea, MessageList); see the header. */
-  --ouro-scroller-surface: var(--background);
   /* Liquid Glass, as the switch's lens wears it: the tint over what is behind, the inner rim and the outer hairline. */
   --ouro-glass: {{ouro.glass}};
   --ouro-glass-tint: {{ouro.glass-tint}};
   --ouro-glass-rim: {{ouro.glass-rim}};
   --ouro-glass-edge: {{ouro.glass-edge}};
   --ouro-glass-solid: {{ouro.glass-solid}};
+  --ouro-count: {{ouro.count}};
   --ouro-row-radius: {{ouro.row-radius}};
   --ouro-row-hover: {{defaults.ouro.row-hover}};
   --ouro-row-pressed: {{defaults.ouro.row-pressed}};
@@ -240,17 +252,20 @@
   --ouro-row-hover-shadow: {{defaults.ouro.row-hover-shadow}};
   --ouro-state-hover: {{ouro.state-hover}};
   --ouro-state-pressed: {{ouro.state-pressed}};
+  /* How far Avatar's tint leans to its hue from the background, and its letters from the foreground (see below). */
+  --ouro-avatar-tint-mix: {{ouro.avatar-tint-mix}};
+  --ouro-avatar-ink-mix: {{ouro.avatar-ink-mix}};
 }
 
 .dark {
-  --ouro-scroller-surface: var(--background);
-  --ouro-row-radius: {{ouro.row-radius@dark}};
+  /*
+   * --ouro-row-radius, --ouro-row-selected*, and --ouro-row-hover-shadow
+   * are not repeated here: their formulas already read theme-dependent variables (or are fixed
+   * constants), so :root's declarations resolve to the same value here too.
+   */
   --ouro-row-hover: {{defaults.ouro.row-hover@dark}};
   --ouro-row-pressed: {{defaults.ouro.row-pressed@dark}};
-  --ouro-row-selected: {{defaults.ouro.row-selected@dark}};
-  --ouro-row-selected-hover: {{defaults.ouro.row-selected-hover@dark}};
-  --ouro-row-selected-pressed: {{defaults.ouro.row-selected-pressed@dark}};
-  --ouro-row-hover-shadow: {{defaults.ouro.row-hover-shadow@dark}};
+  --ouro-floating-tint: {{ouro.floating-tint@dark}};
   --ouro-state-hover: {{ouro.state-hover@dark}};
   --ouro-state-pressed: {{ouro.state-pressed@dark}};
   --input: {{defaults.shadcn.input@dark}};
@@ -259,6 +274,7 @@
   --success-foreground: {{success-foreground@dark}};
   --warning: {{warning@dark}};
   --warning-foreground: {{warning-foreground@dark}};
+  --ouro-away: {{ouro.away@dark}};
   --avatar-1: {{avatar-1@dark}};
   --avatar-2: {{avatar-2@dark}};
   --avatar-3: {{avatar-3@dark}};
@@ -267,11 +283,76 @@
   --avatar-6: {{avatar-6@dark}};
   --avatar-7: {{avatar-7@dark}};
   --avatar-8: {{avatar-8@dark}};
+  --ouro-avatar-tint-mix: {{ouro.avatar-tint-mix@dark}};
+  --ouro-avatar-ink-mix: {{ouro.avatar-ink-mix@dark}};
   --ouro-backdrop-color: {{ouro.backdrop.color@dark}};
   --ouro-glass-tint: {{ouro.glass-tint@dark}};
   --ouro-glass-rim: {{ouro.glass-rim@dark}};
   --ouro-glass-edge: {{ouro.glass-edge@dark}};
   --ouro-glass-solid: {{ouro.glass-solid@dark}};
+  --ouro-count: {{ouro.count@dark}};
+}
+
+@layer base {
+  .ouro-floating-surface {
+    --ouro-floating-surface: color-mix(in oklab, color-mix(in oklab, var(--card, var(--background)) calc(100% - var(--ouro-floating-tint)), var(--card-foreground, var(--foreground))) 75%, transparent);
+    background-color: var(--ouro-floating-surface);
+    color: var(--card-foreground, var(--foreground));
+    border: 1px solid color-mix(in oklab, var(--border, currentColor) 60%, transparent);
+    box-shadow: var(--shadow-sm, none);
+    -webkit-backdrop-filter: blur(var(--blur-xl, 24px));
+    backdrop-filter: blur(var(--blur-xl, 24px));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .ouro-floating-surface {
+      background-color: var(--card, var(--background)) !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+  }
+  @media (prefers-contrast: more) {
+    .ouro-floating-surface {
+      background-color: var(--card, var(--background)) !important;
+      border: 1px solid var(--card-foreground, var(--foreground)) !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+  }
+  @media (forced-colors: active) {
+    .ouro-floating-surface {
+      background-color: Canvas !important;
+      color: CanvasText !important;
+      border: 1px solid CanvasText !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+  }
+}
+
+/* Avatar's colours, mixed once here rather than in every avatar: each hue (and the brand) as the tint behind the
+   initials, mixed toward the background, and the ink of the initials, mixed toward the foreground, so each pair keeps
+   at least 4.5:1. Declared on .dark as on the root, so a .dark element mixes its own scheme's colours for what is in it. */
+@layer base {
+  :root, .dark {
+    --ouro-avatar-tint-1: {{ouro.avatar-tint-1}};
+    --ouro-avatar-ink-1: {{ouro.avatar-ink-1}};
+    --ouro-avatar-tint-2: {{ouro.avatar-tint-2}};
+    --ouro-avatar-ink-2: {{ouro.avatar-ink-2}};
+    --ouro-avatar-tint-3: {{ouro.avatar-tint-3}};
+    --ouro-avatar-ink-3: {{ouro.avatar-ink-3}};
+    --ouro-avatar-tint-4: {{ouro.avatar-tint-4}};
+    --ouro-avatar-ink-4: {{ouro.avatar-ink-4}};
+    --ouro-avatar-tint-5: {{ouro.avatar-tint-5}};
+    --ouro-avatar-ink-5: {{ouro.avatar-ink-5}};
+    --ouro-avatar-tint-6: {{ouro.avatar-tint-6}};
+    --ouro-avatar-ink-6: {{ouro.avatar-ink-6}};
+    --ouro-avatar-tint-7: {{ouro.avatar-tint-7}};
+    --ouro-avatar-ink-7: {{ouro.avatar-ink-7}};
+    --ouro-avatar-tint-8: {{ouro.avatar-tint-8}};
+    --ouro-avatar-ink-8: {{ouro.avatar-ink-8}};
+    --ouro-avatar-tint-brand: {{ouro.avatar-tint-brand}};
+    --ouro-avatar-ink-brand: {{ouro.avatar-ink-brand}};
+  }
 }
 
 /* Every rounded Ouro element takes the corner shape (only those: setting it on every element slowed paint). The selector has no :where(), so the engine's ancestor filter skips elements outside Ouro before it searches their class. */
@@ -279,9 +360,6 @@
   [data-ouro][class*="rounded"], [data-ouro] [class*="rounded"] {
     --corner-shape: var(--ouro-corner-shape);
     corner-shape: var(--ouro-corner-shape);
-  }
-  [data-ouro-surface] {
-    display: none;
   }
   /* Body copy in an Ouro component avoids a last line of one word, and its headings balance their lines. In the base layer, so a text-wrap utility on the element, or the app's own rule, wins. */
   [data-ouro] {
@@ -322,98 +400,20 @@
   }
 }
 
-/* Where the engine has no corner-shape, a circular corner at 0.7 of the squircle's radius stays within 6% of it, so box-shadow, outline and the element's own box follow the squircle closely. */
-@supports not (corner-shape: squircle) {
-  :root {
-    --ouro-corner-fallback: 0.7;
+/* An avatar's presence notch: a circle round the dot, cut out of the surface so the picture behind the avatar shows through the gap. It exists only while a dot is drawn (data-ouro-bite). Where corner-shape is missing the squircleCorners() plugin's clip path carries it as one more subpath (--sq-notch), and where corner-shape draws the corners it is the whole clip path. The shape() is read back through --ouro-notch-clip rather than written straight into clip-path: Chromium 149 to 157 drops every later rule in the stylesheet when a shape() segment is a bare var(), because that engine eagerly parses an ordinary property's value but a custom property's value only lazily (ourostack/ouro-ui#3491). */
+@layer base {
+  [data-ouro-bite] {
+    --ouro-bite-x: calc(100% - var(--ouro-bite-c));
+    --sq-notch: move to calc(var(--ouro-bite-x) + var(--ouro-bite-r)) calc(100% - var(--ouro-bite-c)), arc to calc(var(--ouro-bite-x) - var(--ouro-bite-r)) calc(100% - var(--ouro-bite-c)) of var(--ouro-bite-r), arc to calc(var(--ouro-bite-x) + var(--ouro-bite-r)) calc(100% - var(--ouro-bite-c)) of var(--ouro-bite-r), close;
+  }
+  [dir="rtl"] [data-ouro-bite] {
+    --ouro-bite-x: calc(0% + var(--ouro-bite-c));
   }
 }
-
-/* The squircle where corner-shape is missing: a control's surface slot (data-ouro-surface) paints the fill, the ring and the state layer through squircle clip paths, so the element keeps its box, its outline and its shadow. */
-@supports not (corner-shape: squircle) {
-  [data-ouro-squircle][class*="bg-(--ouro-bg)"] {
-    background-color: transparent;
-  }
-  [data-ouro-squircle][class*="border-(--ouro-bd)"] {
-    border-color: transparent;
-  }
-  [data-ouro-squircle] {
-    --tw-ring-color: transparent;
-  }
-  [data-ouro-squircle]::before {
-    display: none;
-  }
-  [data-ouro-surface],
-  [data-ouro-avatar-surface] {
-    --ouro-sq-o: 0 calc(var(--ouro-sq-r)*1), calc(var(--ouro-sq-r)*0.0062) calc(var(--ouro-sq-r)*0.6045), calc(var(--ouro-sq-r)*0.0248) calc(var(--ouro-sq-r)*0.4441), calc(var(--ouro-sq-r)*0.0561) calc(var(--ouro-sq-r)*0.3262), calc(var(--ouro-sq-r)*0.1005) calc(var(--ouro-sq-r)*0.2333), calc(var(--ouro-sq-r)*0.1591) calc(var(--ouro-sq-r)*0.1591), calc(var(--ouro-sq-r)*0.2333) calc(var(--ouro-sq-r)*0.1005), calc(var(--ouro-sq-r)*0.3262) calc(var(--ouro-sq-r)*0.0561), calc(var(--ouro-sq-r)*0.4441) calc(var(--ouro-sq-r)*0.0248), calc(var(--ouro-sq-r)*0.6045) calc(var(--ouro-sq-r)*0.0062), calc(var(--ouro-sq-r)*1) 0, calc(100% - var(--ouro-sq-r)*1) 0, calc(100% - var(--ouro-sq-r)*0.6045) calc(var(--ouro-sq-r)*0.0062), calc(100% - var(--ouro-sq-r)*0.4441) calc(var(--ouro-sq-r)*0.0248), calc(100% - var(--ouro-sq-r)*0.3262) calc(var(--ouro-sq-r)*0.0561), calc(100% - var(--ouro-sq-r)*0.2333) calc(var(--ouro-sq-r)*0.1005), calc(100% - var(--ouro-sq-r)*0.1591) calc(var(--ouro-sq-r)*0.1591), calc(100% - var(--ouro-sq-r)*0.1005) calc(var(--ouro-sq-r)*0.2333), calc(100% - var(--ouro-sq-r)*0.0561) calc(var(--ouro-sq-r)*0.3262), calc(100% - var(--ouro-sq-r)*0.0248) calc(var(--ouro-sq-r)*0.4441), calc(100% - var(--ouro-sq-r)*0.0062) calc(var(--ouro-sq-r)*0.6045), 100% calc(var(--ouro-sq-r)*1), 100% calc(100% - var(--ouro-sq-r)*1), calc(100% - var(--ouro-sq-r)*0.0062) calc(100% - var(--ouro-sq-r)*0.6045), calc(100% - var(--ouro-sq-r)*0.0248) calc(100% - var(--ouro-sq-r)*0.4441), calc(100% - var(--ouro-sq-r)*0.0561) calc(100% - var(--ouro-sq-r)*0.3262), calc(100% - var(--ouro-sq-r)*0.1005) calc(100% - var(--ouro-sq-r)*0.2333), calc(100% - var(--ouro-sq-r)*0.1591) calc(100% - var(--ouro-sq-r)*0.1591), calc(100% - var(--ouro-sq-r)*0.2333) calc(100% - var(--ouro-sq-r)*0.1005), calc(100% - var(--ouro-sq-r)*0.3262) calc(100% - var(--ouro-sq-r)*0.0561), calc(100% - var(--ouro-sq-r)*0.4441) calc(100% - var(--ouro-sq-r)*0.0248), calc(100% - var(--ouro-sq-r)*0.6045) calc(100% - var(--ouro-sq-r)*0.0062), calc(100% - var(--ouro-sq-r)*1) 100%, calc(var(--ouro-sq-r)*1) 100%, calc(var(--ouro-sq-r)*0.6045) calc(100% - var(--ouro-sq-r)*0.0062), calc(var(--ouro-sq-r)*0.4441) calc(100% - var(--ouro-sq-r)*0.0248), calc(var(--ouro-sq-r)*0.3262) calc(100% - var(--ouro-sq-r)*0.0561), calc(var(--ouro-sq-r)*0.2333) calc(100% - var(--ouro-sq-r)*0.1005), calc(var(--ouro-sq-r)*0.1591) calc(100% - var(--ouro-sq-r)*0.1591), calc(var(--ouro-sq-r)*0.1005) calc(100% - var(--ouro-sq-r)*0.2333), calc(var(--ouro-sq-r)*0.0561) calc(100% - var(--ouro-sq-r)*0.3262), calc(var(--ouro-sq-r)*0.0248) calc(100% - var(--ouro-sq-r)*0.4441), calc(var(--ouro-sq-r)*0.0062) calc(100% - var(--ouro-sq-r)*0.6045), 0 calc(100% - var(--ouro-sq-r)*1);
-  }
-  [data-ouro-avatar-surface] {
-    clip-path: var(--ouro-sq-path, polygon(var(--ouro-sq-o)));
-  }
-  /* A card's backdrop is its picture alone: the squircle clip is its only edge, with no circular corner or overflow clip under it, which would cut inside the squircle's corners. It covers the box the card's surface paints, so it lines up with the cards beside it. */
-  [data-card-backdrop] {
-    --ouro-card-backdrop-inset: 0;
-    border-radius: 0;
-    overflow: visible;
-  }
-  [data-ouro-surface] {
-    --ouro-sq-m: max(0px, calc(var(--ouro-sq-r) - var(--ouro-sq-w)));
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background: var(--ouro-bg, transparent);
-    clip-path: var(--ouro-sq-path, polygon(var(--ouro-sq-o)));
-  }
-  [data-ouro-surface]::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: currentColor;
-    opacity: var(--ouro-state, 0);
-  }
-  /* The ring is a border inside the fill's squircle: its outer edge is the clip's, and a circle at 0.57 of the inner corner size stays within 1.2% of the inner squircle, so no second clip path has to be drawn. */
-  [data-ouro-surface]::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border: var(--ouro-sq-w, 0px) solid var(--ouro-bd, transparent);
-    border-radius: calc(var(--ouro-sq-m) * 0.57 + var(--ouro-sq-w, 0px));
-  }
-}
-
-/* Where the engine draws shape(), the squircle's corners are Bézier curves, within 0.03% of the curve, in place of the polygon: an exact edge that is quicker to draw. The surfaces show only where corner-shape is missing. */
-@supports (clip-path: shape(from 0 0, close)) {
-  [data-ouro-surface],
-  [data-ouro-avatar-surface] {
-    --ouro-sq-path: var(--ouro-sq-capsule-path, shape(from 0 calc(var(--ouro-sq-r)*1), curve to calc(var(--ouro-sq-r)*.1591) calc(var(--ouro-sq-r)*.1591) with 0 calc(var(--ouro-sq-r)*.613) / calc(var(--ouro-sq-r)*-.0092) calc(var(--ouro-sq-r)*.3274), curve to calc(var(--ouro-sq-r)*1) 0 with calc(var(--ouro-sq-r)*.3274) calc(var(--ouro-sq-r)*-.0092) / calc(var(--ouro-sq-r)*.613) 0, line to calc(100% - var(--ouro-sq-r)*1) 0, curve to calc(100% - var(--ouro-sq-r)*.1591) calc(var(--ouro-sq-r)*.1591) with calc(100% - var(--ouro-sq-r)*.613) 0 / calc(100% - var(--ouro-sq-r)*.3274) calc(var(--ouro-sq-r)*-.0092), curve to 100% calc(var(--ouro-sq-r)*1) with calc(100% + var(--ouro-sq-r)*.0092) calc(var(--ouro-sq-r)*.3274) / 100% calc(var(--ouro-sq-r)*.613), line to 100% calc(100% - var(--ouro-sq-r)*1), curve to calc(100% - var(--ouro-sq-r)*.1591) calc(100% - var(--ouro-sq-r)*.1591) with 100% calc(100% - var(--ouro-sq-r)*.613) / calc(100% + var(--ouro-sq-r)*.0092) calc(100% - var(--ouro-sq-r)*.3274), curve to calc(100% - var(--ouro-sq-r)*1) 100% with calc(100% - var(--ouro-sq-r)*.3274) calc(100% + var(--ouro-sq-r)*.0092) / calc(100% - var(--ouro-sq-r)*.613) 100%, line to calc(var(--ouro-sq-r)*1) 100%, curve to calc(var(--ouro-sq-r)*.1591) calc(100% - var(--ouro-sq-r)*.1591) with calc(var(--ouro-sq-r)*.613) 100% / calc(var(--ouro-sq-r)*.3274) calc(100% + var(--ouro-sq-r)*.0092), curve to 0 calc(100% - var(--ouro-sq-r)*1) with calc(var(--ouro-sq-r)*-.0092) calc(100% - var(--ouro-sq-r)*.3274) / 0 calc(100% - var(--ouro-sq-r)*.613), close));
-  }
-}
-
-/* Where the surface shows (no corner-shape), a control whose corner shape is round, such as a capsule from --ouro-control-radius and --ouro-control-corner-shape or a theme that sets --ouro-corner-shape to round, is clipped and ringed by circular arcs, not the squircle's curve. Elsewhere the surface is hidden and this changes nothing. */
-@container style(--corner-shape: round) {
-  [data-ouro-squircle] > [data-ouro-surface] {
-    clip-path: inset(0 round var(--ouro-sq-r));
-  }
-  [data-ouro-squircle] > [data-ouro-surface]::after {
-    border-radius: var(--ouro-sq-r);
-  }
-}
-
-/* Where the surface shows (no corner-shape), a capsule in Ouro's capsule shape, superellipse(1.05) (Apple's continuous
-   capsule, which a theme gives its controls with --ouro-control-radius: 9999px and --ouro-control-corner-shape:
-   superellipse(1.05)), is clipped to that same superellipse: an exponent of 2^1.05 from the corner's centre, one Bézier
-   curve a corner within 0.06% of the curve (--ouro-sq-capsule-path, which the shape() rule below takes), or a polygon of
-   nine points a corner where the engine draws no shape(). The
-   ring inside it follows the radius's circle, at most 1.2% of the radius inside the curve. */
-@container style(--corner-shape: superellipse(1.05)) {
-  [data-ouro-squircle] > [data-ouro-surface] {
-    --ouro-sq-o: 0 calc(var(--ouro-sq-r)*1), calc(var(--ouro-sq-r)*0.0186) calc(var(--ouro-sq-r)*0.7937), calc(var(--ouro-sq-r)*0.0736) calc(var(--ouro-sq-r)*0.6046), calc(var(--ouro-sq-r)*0.1633) calc(var(--ouro-sq-r)*0.4332), calc(var(--ouro-sq-r)*0.2845) calc(var(--ouro-sq-r)*0.2845), calc(var(--ouro-sq-r)*0.4332) calc(var(--ouro-sq-r)*0.1633), calc(var(--ouro-sq-r)*0.6046) calc(var(--ouro-sq-r)*0.0736), calc(var(--ouro-sq-r)*0.7937) calc(var(--ouro-sq-r)*0.0186), calc(var(--ouro-sq-r)*1) 0, calc(100% - var(--ouro-sq-r)*1) 0, calc(100% - var(--ouro-sq-r)*0.7937) calc(var(--ouro-sq-r)*0.0186), calc(100% - var(--ouro-sq-r)*0.6046) calc(var(--ouro-sq-r)*0.0736), calc(100% - var(--ouro-sq-r)*0.4332) calc(var(--ouro-sq-r)*0.1633), calc(100% - var(--ouro-sq-r)*0.2845) calc(var(--ouro-sq-r)*0.2845), calc(100% - var(--ouro-sq-r)*0.1633) calc(var(--ouro-sq-r)*0.4332), calc(100% - var(--ouro-sq-r)*0.0736) calc(var(--ouro-sq-r)*0.6046), calc(100% - var(--ouro-sq-r)*0.0186) calc(var(--ouro-sq-r)*0.7937), 100% calc(var(--ouro-sq-r)*1), 100% calc(100% - var(--ouro-sq-r)*1), calc(100% - var(--ouro-sq-r)*0.0186) calc(100% - var(--ouro-sq-r)*0.7937), calc(100% - var(--ouro-sq-r)*0.0736) calc(100% - var(--ouro-sq-r)*0.6046), calc(100% - var(--ouro-sq-r)*0.1633) calc(100% - var(--ouro-sq-r)*0.4332), calc(100% - var(--ouro-sq-r)*0.2845) calc(100% - var(--ouro-sq-r)*0.2845), calc(100% - var(--ouro-sq-r)*0.4332) calc(100% - var(--ouro-sq-r)*0.1633), calc(100% - var(--ouro-sq-r)*0.6046) calc(100% - var(--ouro-sq-r)*0.0736), calc(100% - var(--ouro-sq-r)*0.7937) calc(100% - var(--ouro-sq-r)*0.0186), calc(100% - var(--ouro-sq-r)*1) 100%, calc(var(--ouro-sq-r)*1) 100%, calc(var(--ouro-sq-r)*0.7937) calc(100% - var(--ouro-sq-r)*0.0186), calc(var(--ouro-sq-r)*0.6046) calc(100% - var(--ouro-sq-r)*0.0736), calc(var(--ouro-sq-r)*0.4332) calc(100% - var(--ouro-sq-r)*0.1633), calc(var(--ouro-sq-r)*0.2845) calc(100% - var(--ouro-sq-r)*0.2845), calc(var(--ouro-sq-r)*0.1633) calc(100% - var(--ouro-sq-r)*0.4332), calc(var(--ouro-sq-r)*0.0736) calc(100% - var(--ouro-sq-r)*0.6046), calc(var(--ouro-sq-r)*0.0186) calc(100% - var(--ouro-sq-r)*0.7937), 0 calc(100% - var(--ouro-sq-r)*1);
-    --ouro-sq-capsule-path: shape(from 0 var(--ouro-sq-r), curve to var(--ouro-sq-r) 0 with 0 calc(var(--ouro-sq-r)*.4253) / calc(var(--ouro-sq-r)*.4253) 0, line to calc(100% - var(--ouro-sq-r)) 0, curve to 100% var(--ouro-sq-r) with calc(100% - var(--ouro-sq-r)*.4253) 0 / 100% calc(var(--ouro-sq-r)*.4253), line to 100% calc(100% - var(--ouro-sq-r)), curve to calc(100% - var(--ouro-sq-r)) 100% with 100% calc(100% - var(--ouro-sq-r)*.4253) / calc(100% - var(--ouro-sq-r)*.4253) 100%, line to var(--ouro-sq-r) 100%, curve to 0 calc(100% - var(--ouro-sq-r)) with calc(var(--ouro-sq-r)*.4253) 100% / 0 calc(100% - var(--ouro-sq-r)*.4253), close);
-  }
-  [data-ouro-squircle] > [data-ouro-surface]::after {
-    border-radius: var(--ouro-sq-r);
+@supports (corner-shape: squircle) and (clip-path: shape(from 0 0, close)) {
+  [data-ouro-bite] {
+    --ouro-notch-clip: shape(nonzero from 0 0, hline to 100%, vline to 100%, hline to 0, close, var(--sq-notch));
+    clip-path: var(--ouro-notch-clip);
   }
 }
 
@@ -433,14 +433,13 @@
    --ouro-control-radius and --ouro-control-corner-shape (9999px and superellipse(1.05) make capsules), and its checks with
    --ouro-check-radius and --ouro-check-corner-shape. Unset, they are Ouro's lg and md steps (rounded-ouro-lg,
    rounded-ouro-md) and the sm step in the theme's corner shape. --ouro-control-r is the radius, for a part that
-   rounds to match (a stepper inside a field); --ouro-sq-r is the squircle surface's radius where corner-shape is missing.
+   rounds to match (a stepper inside a field); --ouro-sq-r is the same radius under its older name.
    Both stop at half the control's height (--ouro-control-cap, from the height variable the control sets), so a capsule's
-   ends are squircles that meet: corner-shape draws the same at that radius, and where it is missing the surface's clip
-   stops there and the element's own circular corner, which its outline follows, is 0.7 of it, never a half circle. */
+   ends are squircles that meet: corner-shape draws the same at that radius, and where it is missing squircleCorners() draws it. */
 @utility rounded-ouro-control {
   --ouro-control-cap: calc(var(--ouro-control-h, var(--ouro-button-h, var(--ouro-toggle-h, var(--ouro-segmented-h, 19998px)))) / 2);
   --ouro-sq-r: min(calc(var(--ouro-control-radius, var(--radius)) * var(--ouro-radius-scale, 1)), var(--ouro-control-cap));
-  --ouro-control-r: calc(var(--ouro-sq-r) * var(--ouro-corner-fallback, 1));
+  --ouro-control-r: calc(var(--ouro-sq-r));
   --corner-shape: var(--ouro-control-corner-shape, var(--ouro-corner-shape));
   border-radius: var(--ouro-control-r);
   corner-shape: var(--ouro-control-corner-shape, var(--ouro-corner-shape));
@@ -449,22 +448,28 @@
 @utility rounded-ouro-control-md {
   --ouro-control-cap: calc(var(--ouro-control-h, var(--ouro-button-h, var(--ouro-toggle-h, var(--ouro-segmented-h, 19998px)))) / 2);
   --ouro-sq-r: min(calc(var(--ouro-control-radius, var(--radius) * 0.8) * var(--ouro-radius-scale, 1)), var(--ouro-control-cap));
-  --ouro-control-r: calc(var(--ouro-sq-r) * var(--ouro-corner-fallback, 1));
+  --ouro-control-r: calc(var(--ouro-sq-r));
   --corner-shape: var(--ouro-control-corner-shape, var(--ouro-corner-shape));
   border-radius: var(--ouro-control-r);
   corner-shape: var(--ouro-control-corner-shape, var(--ouro-corner-shape));
 }
 
-/* The corner of a frame inside a frame: the outer radius less the room between the two, never under the sm step, so the
-   inner curve runs concentric with the outer one. The outer frame says its own with --ouro-fr (a --radius-ouro-*
-   step) and --ouro-fi (its padding and border); with neither set it is the md step. */
+/* A frame's inner corner: its outer radius less the inset, clamped to zero. */
 @utility rounded-ouro-inner {
-  border-radius: max(var(--radius-ouro-sm), calc(var(--ouro-fr, var(--radius-ouro-md)) - var(--ouro-fi, 0px)));
+  --corner-shape: inherit;
+  border-radius: max(0px, calc(var(--ouro-fr, var(--radius-ouro-md)) - var(--ouro-fi, 0px)));
+  corner-shape: var(--corner-shape, var(--ouro-corner-shape));
+}
+
+@utility rounded-ouro-picture {
+  --corner-shape: var(--ouro-corner-shape);
+  border-radius: var(--ouro-picture-radius);
+  corner-shape: var(--ouro-corner-shape);
 }
 
 @utility rounded-ouro-check {
   --corner-shape: var(--ouro-check-corner-shape, var(--ouro-corner-shape));
-  border-radius: var(--ouro-check-radius, calc(var(--radius) * var(--ouro-radius-scale, 1) * var(--ouro-corner-fallback, 1) * 0.6));
+  border-radius: var(--ouro-check-radius, calc(var(--radius) * var(--ouro-radius-scale, 1) * 0.6));
   corner-shape: var(--ouro-check-corner-shape, var(--ouro-corner-shape));
 }
 
@@ -474,10 +479,68 @@
     opacity var(--ouro-duration-fast) ease;
 }
 
+/* The fade a row that scrolls sideways draws over its cut-off end, in a left-to-right page (FamilyBar's row). An
+   arbitrary-value Tailwind class repeats this text as its own escaped selector on every page that links it; a shared
+   utility writes it once. */
+@utility ouro-fade-end {
+  /* fade-ok: fades a scrolling row of links, not a picture; gradient-ok: a hard mask, not a drawn gradient: it says more of the row is cut off past this edge. */
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+}
+
+/* The same fade, mirrored for a right-to-left page (FamilyBar's row). */
+@utility ouro-fade-start {
+  /* fade-ok: fades a scrolling row of links, not a picture; gradient-ok: a hard mask, not a drawn gradient: it says more of the row is cut off past this edge. */
+  mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
+}
+
 /* Spinner motion, namespaced so it never collides with an app's keyframes. */
 @keyframes ouro-spin {
   to {
     rotate: 1turn;
+  }
+}
+/* Composer's expand and collapse: a clip over the frame opens or closes by --ouro-composer-gap, and the toolbar comes and goes.
+   The clip's inset is a registered length, so the animation runs on the main thread, which paints under a backdrop-filter;
+   a clip-path animation is composited, and Chromium leaves a clip like that unpainted for a while there. The toolbar's exit
+   plays its entrance backwards (animation-direction: reverse) rather than a mirrored keyframes block; the frame's own grow
+   and shrink keep separate keyframes, because a collapse the component turns round mid-flight measures the clip's current
+   position and restarts the animation under a new name, which an unchanged name (only reversed) would not force. The keyframes
+   read the gap through calc(): a bare var(--ouro-…) value is the shape of a v0.1.0 @theme inline leftover, which the upgrade test fails on. */
+@property --ouro-composer-inset {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0;
+}
+/* An arbitrary-value Tailwind class repeats this clip-path as its own escaped selector on
+   every page that links it; a shared utility writes it once (ouro-fade-end's comment above). */
+@utility ouro-composer-clip {
+  clip-path: inset(var(--ouro-composer-inset) 0 0 round var(--ouro-composer-radius));
+}
+@keyframes ouro-composer-reveal {
+  from {
+    --ouro-composer-inset: calc(var(--ouro-composer-gap));
+  }
+  to {
+    --ouro-composer-inset: 0;
+  }
+}
+@keyframes ouro-composer-conceal {
+  from {
+    --ouro-composer-inset: 0;
+  }
+  to {
+    --ouro-composer-inset: calc(var(--ouro-composer-gap));
+  }
+}
+@keyframes ouro-composer-toolbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+@keyframes ouro-composer-fade-in {
+  from {
+    opacity: 0;
   }
 }
 @keyframes ouro-pulse {
@@ -507,43 +570,6 @@
   }
 }
 
-/*
- * The scroll fade with no script (scrollFadeStaticClass): a box's scroll timeline draws a ramp at each side, from the
- * gradients the class sets in --ouro-scroll-fade-ramps, and slides the left one in, by mask-position, and the right one
- * in, by mask-size, each over the 2rem the box scrolls toward that side. A box with nothing to scroll has no mask.
- */
-@keyframes ouro-scroll-fade-left {
-  from {
-    animation-timing-function: linear;
-    mask-image: var(--ouro-scroll-fade-ramps); /* fade-ok: fades a scrolling row of text or controls, not a picture */
-    mask-repeat: no-repeat;
-    mask-composite: intersect;
-    mask-position:
-      -2rem 0,
-      0 0;
-  }
-  to {
-    mask-image: var(--ouro-scroll-fade-ramps); /* fade-ok: fades a scrolling row of text or controls, not a picture */
-    mask-repeat: no-repeat;
-    mask-composite: intersect;
-    mask-position:
-      0 0,
-      0 0;
-  }
-}
-@keyframes ouro-scroll-fade-right {
-  from {
-    animation-timing-function: linear;
-    mask-size:
-      calc(100% + 2rem) 100%,
-      calc(100% + 2rem) 100%;
-  }
-  to {
-    mask-size:
-      calc(100% + 2rem) 100%,
-      100% 100%;
-  }
-}
 /* A hero's media rises a little as it arrives; reduced motion only fades it. */
 @keyframes ouro-hero-rise {
   from {
@@ -566,5 +592,52 @@
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+/* A new message's bubble in MessageList: a sent one grows from its tail's corner, another's grows from its sender's side
+   while it fades in. Both scale only, never translate, so the list's scrollable overflow does not grow; reduced motion
+   only fades. */
+@keyframes ouro-message-sent {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@keyframes ouro-message-received {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes ouro-message-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A state nobody has designed yet: data-ouro-veil covers its element with a plain, solid "Not designed yet" layer, so no
+   one mistakes it for the design. Ouro check skips what is inside it. The value, when set, is added as the reason. */
+@layer base {
+  [data-ouro-veil] {
+    position: relative;
+  }
+  [data-ouro-veil]::after {
+    content: "Not designed yet";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    text-align: center;
+    font: 600 0.875rem/1.4 system-ui, sans-serif;
+    color: CanvasText;
+    background: Canvas;
+    border: 2px dashed currentColor;
+    pointer-events: auto;
+  }
+  [data-ouro-veil]:not([data-ouro-veil=""])::after {
+    content: "Not designed yet: " attr(data-ouro-veil);
   }
 }
