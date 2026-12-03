@@ -63,6 +63,7 @@ Meerkat mode: look around first. Before you design or build something new (a com
 
 ## Working here
 
+- The Rust AX crate lives at `rust/ouro-ax/` (formerly `rust/ax-core/`); put new Rust AX work there.
 - Every change after the initial import goes through a pull request, merged when CI is green.
 - Never add AI attribution to commits, pull requests, code or docs: no `Co-authored-by:` (or other `*-by:` trailer) naming an AI tool or a bot, and no "Generated with" line. CI's `attribution` job runs `scripts/attribution.mjs` over every commit a pull request adds and fails on one; commits already on main are not checked.
 - Releases are tags `vX.Y.Z` matching `package.json`'s version; the release workflow attaches `dist/` to the GitHub release.
