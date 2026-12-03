@@ -31,6 +31,7 @@ function modeOf(stack: string[]): Mode | typeof RULE | null {
   if (selector === ":root:where(:not(.light, .dark))" && stack.at(-2) === "@media (prefers-color-scheme: dark)") return "dark";
   if (stack.length === 2 && (stack[0] === "@layer base" || stack[0]!.startsWith("@supports "))) return RULE;
   if (stack.length === 1 && stack[0]!.startsWith("@utility ")) return RULE;
+  if (stack.length === 2 && stack[0]!.startsWith("@utility ") && selector!.startsWith("@media ")) return RULE;
   // Keyframe declarations set animated element values, not theme tokens.
   if (stack.at(-2)?.startsWith("@keyframes ")) return RULE;
   // A container style query (`@container style(--corner-shape: superellipse(1.05)) { [data-ouro-squircle] > [data-ouro-surface] { --ouro-sq-o: ... } }`, web v1.3.444) sets properties for the elements it matches, not tokens.
@@ -49,6 +50,7 @@ export function readDeclarations(css: string): { lines: string[]; declarations: 
   // Inside a comment that spans lines, a wrapped line can begin with a property's name (web's ouro-base.css at
   // v1.3.270: "--radius-* steps into an app's theme"), which is prose, not a declaration.
   let inComment = false;
+  let inValue = false;
   lines.forEach((text, index) => {
     if (inComment) {
       inComment = !text.includes("*/");
@@ -58,6 +60,10 @@ export function readDeclarations(css: string): { lines: string[]; declarations: 
       inComment = !text.includes("*/");
       return;
     }
+    if (inValue) {
+      if (/;\s*(?:\/\*.*\*\/\s*)?$/.test(text)) inValue = false;
+      return;
+    }
     const open = /^\s*(.*?)\s*\{\s*$/.exec(text);
     if (open && !text.trimStart().startsWith("--")) {
       stack.push(open[1]!);
@@ -65,6 +71,10 @@ export function readDeclarations(css: string): { lines: string[]; declarations: 
     }
     if (/^\s*\}\s*$/.test(text)) {
       stack.pop();
+      return;
+    }
+    if (/^\s*[\w-]+\s*:/.test(text) && !/^\s*--/.test(text)) {
+      inValue = !/;\s*(?:\/\*.*\*\/\s*)?$/.test(text);
       return;
     }
     if (!/^\s*--/.test(text)) return;

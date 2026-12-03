@@ -20,6 +20,11 @@ test("a Tailwind @utility that sets element-level properties is not a token (web
   assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x"]);
 });
 
+test("a media query within a Tailwind @utility sets element-level properties, not tokens (web bdw, v1.3.829)", () => {
+  const css = [":root {", "  --ouro-x: 1px;", "}", "@utility bdw {", "  --sq-seam: var(--sq-p, 0.6px);", "  @media (min-resolution: 2dppx) {", "    --sq-p: -0.5px;", "  }", "}", ":root {", "  --ouro-y: 2px;", "}"].join("\n");
+  assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x", "--ouro-y"]);
+});
+
 test("custom properties set in keyframes are animation values, not theme tokens", () => {
   const css = [":root {", "  --ouro-x: 1px;", "}", "@keyframes ouro-reveal {", "  from {", "    --ouro-inset: 1px;", "  }", "  to {", "    --ouro-inset: 0;", "  }", "}", "@layer utilities {", "  @keyframes ouro-fade {", "    50% {", "      --ouro-inset: 2px;", "    }", "  }", "}"].join("\n");
   assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x"]);
@@ -57,6 +62,22 @@ test("the reader reads every token stylesheet of web's latest release", async (t
 test("a comment that spans lines is prose, though a wrapped line begins with a property's name (web's ouro-base.css, v1.3.270)", () => {
   const css = [":root {", "  /* shadcn init writes shadcn's own", "     --radius-* steps into an app's theme, and shadcn add never replaces a variable the app has, so", "     Ouro's corners use their own steps. */", "  --ouro-x: 1px;", "  /* one line */", "  --ouro-y: 2px;", "}"].join("\n");
   assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x", "--ouro-y"]);
+});
+
+test("a transition spanning lines can name a custom property without declaring it (web's ouro-base.css, v1.3.829)", () => {
+  const css = [":root {", "  --ouro-x: 1px;", "}", "@utility press {", "  transition:", "    scale var(--ouro-duration-press) var(--ouro-ease-out),", "    opacity var(--ouro-duration-fast) ease,", "    --ouro-state var(--ouro-state-duration, var(--ouro-duration-fast)) ease;", "}", ":root {", "  --ouro-y: 2px;", "}"].join("\n");
+  const result = readDeclarations(css);
+  assert.deepEqual(result.lines, css.split("\n"));
+  assert.deepEqual(result.declarations.map(({ line, name, value }) => ({ line, name, value })), [
+    { line: 1, name: "--ouro-x", value: "1px" },
+    { line: 10, name: "--ouro-y", value: "2px" },
+  ]);
+});
+
+test("a multiline value ends at its semicolon, including after a comment", () => {
+  const css = [":root {", "  transition: opacity 1s ease,", "    --first 1s ease,", "    /* state transitions */", "    --second 2s ease; /* done */", "  --ouro-x: 1px;", "}"].join("\n");
+  assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x"]);
+  assert.throws(() => readDeclarations(":root {\n  transition: opacity 1s;\n  --broken value;\n}"), /a custom property this reader cannot split/);
 });
 
 test("a :root rule under @supports overrides a token for an engine and is not a second value of it (web's --ouro-corner-fallback)", () => {
