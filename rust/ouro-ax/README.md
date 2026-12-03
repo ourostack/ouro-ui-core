@@ -9,12 +9,11 @@ commands naming a person-owned switch, a switch check.
 
 ```toml
 [dependencies]
-ouro-ax = { git = "https://github.com/ourostack/ouro-ui-core", tag = "REPLACE_WITH_FIRST_RUST_RELEASE_TAG" }
+ouro-ax = { git = "https://github.com/ourostack/ouro-ui-core", tag = "v1.13.0" }
 serde_json = "1"
 ```
 
-Replace the placeholder with the first release tag that actually includes this
-crate; `v1.12.0` predates it. Pin a real release before building.
+`v1.13.0` is the first release that includes this crate.
 
 ## Two commands
 
