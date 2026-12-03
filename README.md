@@ -31,6 +31,7 @@ tokens/themes/<name>.tokens.json  each theme's changes: pearl, abyss, brass, cha
 templates/web/                    web's stylesheets with a placeholder where each value goes
 scripts/build.mts                 pnpm tokens: writes dist/
 scripts/parity.mts                pnpm tokens:parity: dist/web/ against web's files, byte for byte
+rust/ouro-ax/                     Rust AX library: command catalog, dispatch, help, wait and outcomes
 standard/hx/components.md         Ouro HX: what Button, Badge, Card, Item, Empty, Alert, Sheet, Toast, TextField, Avatar, PageHeader, Skeleton, Spinner, Progress, Separator, DescriptionList, SegmentedControl, Checkbox and SyncStatus promise, on every platform
 standard/hx/components.claims.json  the same claims as data, published as dist/hx/components.claims.json
 standard/ax/surfaces/apple.md     Ouro AX for Apple: the App Intents surfaces and their claims
@@ -84,6 +85,19 @@ pnpm apple:check       # macOS: Swift 6 type-check of OuroTokens.swift, then nam
 ```
 
 To change a token, edit `tokens/`, run `pnpm tokens`, and look at `dist/swatches.html`. Never edit `dist/`.
+
+### Rust AX core
+
+[`rust/ouro-ax`](rust/ouro-ax/README.md) is a Rust library for the AX CLI catalog, dispatch, help, exit codes, problems, outcomes and waits. Its conformance cases track the upstream TypeScript [`ax-command`](https://github.com/ourostack/ouro-ui/blob/main/registry/ouro/ax/ax-command.test.mts), [`exit-codes`](https://github.com/ourostack/ouro-ui/blob/main/registry/ouro/ax/exit-codes.test.mts), [`problem`](https://github.com/ourostack/ouro-ui/blob/main/registry/ouro/ax/problem.test.mts), [`outcome`](https://github.com/ourostack/ouro-ui/blob/main/registry/ouro/ax/outcome.test.mts) and [`JSON output`](https://github.com/ourostack/ouro-ui/blob/main/registry/ouro/ax/output.test.mts) tests. `cargo test` launches a small CLI as a separate process to verify its help, exit-code, JSON read, error and outcome contracts ([black-box tests](rust/ouro-ax/tests/black_box.rs)).
+
+[`parity.json`](rust/ouro-ax/parity.json) pins the upstream AX X-ray source revision and the exact X-ray claim IDs the Rust black-box tests exercise. CI also runs the upstream TypeScript X-ray against the fixture executable, passing the fixture's actual registration inventory and requiring `--conformance` ([runner](rust/ouro-ax/scripts/upstream-xray.mjs), [inventory](rust/ouro-ax/tests/fixtures/ax-cli-inventory.json)). This verifies the fixture, not an adopter's CLI.
+
+```sh
+cargo test --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --locked
+node rust/ouro-ax/scripts/upstream-xray.mjs
+```
+
+The fixture's inventory and state are isolated. Its guard verifies the fixture executable, inventory, read response, planned outcome, and rejection of an unknown target before the X-ray runs ([guard](rust/ouro-ax/scripts/verify-fixture.mjs)); the X-ray uses a loopback-only sample. The crate remains a library, not a complete adopter CLI.
 
 ### Why byte for byte
 

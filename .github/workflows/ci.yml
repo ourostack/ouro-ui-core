@@ -83,6 +83,26 @@ jobs:
       - name: Ouro HX's A2UI catalogs and conformance cases match their sources
         run: pnpm a2ui:check
 
+  rust-ax-core:
+    name: Rust AX core
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Build the Rust AX core
+        run: cargo +stable build --manifest-path rust/ouro-ax/Cargo.toml --locked
+      - name: Run unit, parity and black-box tests
+        run: cargo +stable test --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --locked
+      - name: Build the conformance fixture
+        run: cargo +stable build --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --bin ax-core-fixture --locked
+      - name: Check the fixture with the pinned upstream TypeScript AX X-ray
+        run: node rust/ouro-ax/scripts/upstream-xray.mjs
+
   apple:
     name: apple (swiftc)
     # Not on a pull request: macOS runners are scarce, so a PR never waits for one. It runs on main after the merge, and a red run on main is the red-main alarm.

@@ -1,0 +1,41 @@
+{
+  "upstream": {
+    "repository": "ourostack/ouro-ui",
+    "revision": "544ef01eea0c229ad58883264168e5407f67f390",
+    "claims": "registry/ouro/ax/ax-claims.ts",
+    "xray": "registry/ouro/ax/xray.ts"
+  },
+  "cli": [
+    {
+      "claim": "cli.help-parses",
+      "probes": ["help --json", "--help --json"]
+    },
+    {
+      "claim": "cli.exit-codes",
+      "probes": [
+        "help --json",
+        "status --json",
+        "send mock-conversation --why <reason> --dry-run --json",
+        "refuse --json",
+        "invalid command"
+      ]
+    },
+    {
+      "claim": "cli.read-json",
+      "probes": ["status --json"]
+    },
+    {
+      "claim": "cli.one-line-error",
+      "probes": [
+        "refuse --json",
+        "send mock-conversation --json",
+        "send not-a-fixture-target --why <reason> --json",
+        "invalid command"
+      ]
+    },
+    {
+      "claim": "cli.outcome",
+      "probes": ["send mock-conversation --why <reason> --dry-run --json"]
+    }
+  ]
+}
