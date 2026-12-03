@@ -32,6 +32,8 @@ templates/web/                    web's stylesheets with a placeholder where eac
 scripts/build.mts                 pnpm tokens: writes dist/
 scripts/parity.mts                pnpm tokens:parity: dist/web/ against web's files, byte for byte
 standard/hx/components.md         Ouro HX: what Button, Badge, Card, Item, Empty, Alert, Sheet, Toast, TextField, Avatar, PageHeader, Skeleton, Spinner, Progress, Separator, DescriptionList, SegmentedControl, Checkbox and SyncStatus promise, on every platform
+standard/hx/motion-craft.md       Ouro HX's motion and craft rules, tokens and check coverage
+templates/skills/                 reusable Ouro builder skills for motion review and UI stress testing
 standard/hx/components.claims.json  the same claims as data, published as dist/hx/components.claims.json
 standard/ax/surfaces/apple.md     Ouro AX for Apple: the App Intents surfaces and their claims
 standard/ax/surfaces/apple.claims.json  the same claims as data, published as dist/ax/apple.claims.json
