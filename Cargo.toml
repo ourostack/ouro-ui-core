@@ -1,0 +1,3 @@
+[workspace]
+members = ["rust/ouro-ax"]
+resolver = "2"

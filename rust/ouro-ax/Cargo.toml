@@ -1,0 +1,11 @@
+[package]
+name = "ouro-ax"
+version = "0.1.0"
+edition = "2021"
+description = "Catalog and CLI contracts for Ouro AX commands"
+license = "MIT"
+repository = "https://github.com/ourostack/ouro-ui-core"
+
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
