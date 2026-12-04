@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "37 */6 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -120,3 +123,63 @@ jobs:
       - run: swiftc --version
       - name: Type-check OuroTokens.swift in Swift 6 mode and check named tokens
         run: pnpm apple:check
+
+  red-main:
+    needs: [attribution, parity, test, rust-ax-core, apple]
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    concurrency:
+      group: red-main
+      cancel-in-progress: false
+    steps:
+      - name: Track failures on main and close recovered incidents
+        uses: actions/github-script@v8
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const needs = JSON.parse(process.env.NEEDS);
+            const failed = Object.entries(needs).filter(([, job]) => job.result === 'failure').map(([name]) => name);
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            core.info(`${context.ref}: ${JSON.stringify(needs)} — ${run}`);
+            if (context.ref !== 'refs/heads/main') {
+              core.info('Not main: issue tracking is disabled.');
+              return;
+            }
+            const recovered = context.eventName === 'schedule' &&
+              Object.entries(needs).every(([name, job]) =>
+                job.result === 'success' || (name === 'attribution' && job.result === 'skipped'));
+            if (!failed.length && !recovered) return;
+            const repo = context.repo;
+            const label = 'red-main';
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              ...repo, labels: label, state: 'open', per_page: 100,
+            });
+            const issue = issues.find(issue => !issue.pull_request);
+            if (failed.length) {
+              const body = `Failing jobs: ${failed.map(name => `\`${name}\``).join(', ')}.\n\nRun: ${run}`;
+              if (issue) {
+                await github.rest.issues.createComment({ ...repo, issue_number: issue.number, body });
+              } else {
+                try {
+                  await github.rest.issues.getLabel({ ...repo, name: label });
+                } catch (error) {
+                  if (error.status !== 404) throw error;
+                  await github.rest.issues.createLabel({
+                    ...repo, name: label, color: 'B60205', description: 'Scheduled or dispatched CI failed on main',
+                  });
+                }
+                await github.rest.issues.create({
+                  ...repo, title: 'CI on main is red', labels: [label], body,
+                });
+              }
+            } else if (issue) {
+              await github.rest.issues.createComment({
+                ...repo, issue_number: issue.number, body: `Scheduled CI on main passed.\n\nRun: ${run}`,
+              });
+              await github.rest.issues.update({ ...repo, issue_number: issue.number, state: 'closed' });
+            }
