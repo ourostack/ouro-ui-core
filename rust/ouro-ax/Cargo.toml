@@ -19,6 +19,11 @@ path = "src/bin/ax-core-fixture.rs"
 required-features = ["conformance-fixture"]
 
 [[bin]]
+name = "ax-mcp-fixture"
+path = "src/bin/ax-mcp-fixture.rs"
+required-features = ["conformance-fixture"]
+
+[[bin]]
 name = "ouro-ax-example"
 path = "examples/two_commands.rs"
 required-features = ["conformance-fixture"]

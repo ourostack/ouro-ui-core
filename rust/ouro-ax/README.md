@@ -51,12 +51,32 @@ accepts an adopter's event reader, clock and sleep functions
 The deadline is checked around each read, but cannot interrupt a read or sleep
 future that never completes. Adopters must bound those futures themselves.
 
+## MCP server
+
+Serve the registry's catalog over newline-delimited JSON-RPC on stdin/stdout:
+
+```rust
+use std::io;
+use ouro_ax::{CommandRegistry, McpServer};
+
+fn serve(registry: &CommandRegistry) -> io::Result<()> {
+    McpServer::new(registry).serve(io::stdin().lock(), io::stdout().lock())
+}
+```
+
+`McpServer` lists non-hidden, non-loose, non-streaming commands as tools and
+dispatches calls through `CommandRegistry::call`; a listed command without a
+run handler returns `not-runnable` when called. `serve_mcp` is the equivalent
+free function.
+For action attribution, `work_event_of` maps outcomes to `work-event/1`;
+`check_work_event` validates an event and `fold_work` summarizes events by
+target.
+
 ```sh
 cargo run --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --bin ouro-ax-example -- watch --wait --timeout 0ms --json
 cargo test --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --locked
 ```
 
-`CommandRegistry::call` accepts MCP-shaped JSON input; it is not an MCP
-transport. `run_cli` returns captured output instead of reading stdin or writing
-process streams. Commands that consume stdin need an adopter-provided adapter;
-`-` is refused by this adapter for stdin-enabled inputs.
+`run_cli` returns captured output instead of reading stdin or writing process
+streams. Commands that consume stdin need an adopter-provided adapter; `-` is
+refused by this adapter for stdin-enabled inputs.

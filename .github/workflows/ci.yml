@@ -98,8 +98,8 @@ jobs:
         run: cargo +stable build --manifest-path rust/ouro-ax/Cargo.toml --locked
       - name: Run unit, parity and black-box tests
         run: cargo +stable test --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --locked
-      - name: Build the conformance fixture
-        run: cargo +stable build --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --bin ax-core-fixture --locked
+      - name: Build the CLI and MCP conformance fixtures
+        run: cargo +stable build --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --bin ax-core-fixture --bin ax-mcp-fixture --locked
       - name: Check the fixture with the pinned upstream TypeScript AX X-ray
         run: node rust/ouro-ax/scripts/upstream-xray.mjs
 

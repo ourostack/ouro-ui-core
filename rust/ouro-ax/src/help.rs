@@ -224,7 +224,7 @@ pub fn usage_of(catalog: &CliCatalog, command: &crate::CommandDefinition) -> Str
         .join(" ")
 }
 
-fn invocation(catalog: &CliCatalog, command: &crate::CommandDefinition) -> String {
+pub(crate) fn invocation(catalog: &CliCatalog, command: &crate::CommandDefinition) -> String {
     if catalog.single {
         catalog.name.clone()
     } else {

@@ -1,9 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const revision = "544ef01eea0c229ad58883264168e5407f67f390";
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const crateDir = resolve(scriptDir, "..");
+const repoDir = resolve(crateDir, "../..");
+const parity = JSON.parse(await readFile(resolve(crateDir, "parity.json"), "utf8"));
+const revision = parity.upstream.revision;
 const files = [
   "xray.ts",
   "xray.kit.mts",
@@ -25,20 +29,13 @@ const files = [
   "doctor.ts",
   "help.ts",
   "output.ts",
+  "mcp.ts",
 ];
-const scriptDir = dirname(fileURLToPath(import.meta.url));
-const crateDir = resolve(scriptDir, "..");
-const repoDir = resolve(crateDir, "../..");
 const scratch = resolve(crateDir, "target/upstream-xray");
 const fixture = resolve(crateDir, "target/debug/ax-core-fixture");
+const mcpFixture = resolve(crateDir, "target/debug/ax-mcp-fixture");
 const inventory = resolve(crateDir, "tests/fixtures/ax-cli-inventory.json");
-const relevantClaims = [
-  "cli.help-parses",
-  "cli.exit-codes",
-  "cli.read-json",
-  "cli.one-line-error",
-  "cli.outcome",
-];
+const relevantClaims = [...parity.cli, ...parity.mcp].map(({ claim }) => claim);
 
 try {
   await mkdir(scratch, { recursive: true });
@@ -66,6 +63,8 @@ try {
       resolve(scratch, "xray.ts"),
       "--cli",
       fixture,
+      "--mcp",
+      mcpFixture,
       "--inventory",
       inventory,
       "--home",
@@ -76,6 +75,8 @@ try {
       "MOCK_URL=http://127.0.0.1:5999",
       "--state",
       "status --json",
+      "--events",
+      "events --json",
       "--sample",
       "conversation=mock-conversation",
       "--conformance",
