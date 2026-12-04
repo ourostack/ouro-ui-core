@@ -9,11 +9,11 @@ commands naming a person-owned switch, a switch check.
 
 ```toml
 [dependencies]
-ouro-ax = { git = "https://github.com/ourostack/ouro-ui-core", tag = "v1.13.0" }
+ouro-ax = { git = "https://github.com/ourostack/ouro-ui-core", tag = "v1.14.0" }
 serde_json = "1"
 ```
 
-`v1.13.0` is the first release that includes this crate.
+`v1.14.0` is the first release that includes the MCP server and work events.
 
 ## Two commands
 

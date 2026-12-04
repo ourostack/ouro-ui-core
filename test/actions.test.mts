@@ -366,12 +366,12 @@ test("the generator's version is core's version", async () => {
   assert.equal(ACTIONS_VERSION, pkg.version);
 });
 
-test("the Rust crate install pin is the first core release that includes it", async () => {
+test("the Rust crate install pin includes its MCP server and work events", async () => {
   const { readFile } = await import("node:fs/promises");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
   const readme = await readFile(new URL("../rust/ouro-ax/README.md", import.meta.url), "utf8");
   assert.match(readme, new RegExp(`tag = "v${pkg.version}"`));
-  assert.match(readme, /`v1\.13\.0` is the first release that includes this crate\./);
+  assert.match(readme, new RegExp(`\`v${pkg.version}\` is the first release that includes the MCP server and work events\\.`));
 });
 
 test("Swift: one App Intent per agent door, Button(intent:), confirmation only when consequential, escaped strings", () => {
