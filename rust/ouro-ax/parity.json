@@ -1,9 +1,11 @@
 {
   "upstream": {
     "repository": "ourostack/ouro-ui",
-    "revision": "544ef01eea0c229ad58883264168e5407f67f390",
+    "revision": "1fda432ff7092696cdacc72333d5319433c0eb41",
     "claims": "registry/ouro/ax/ax-claims.ts",
-    "xray": "registry/ouro/ax/xray.ts"
+    "xray": "registry/ouro/ax/xray.ts",
+    "mcp": "registry/ouro/ax/mcp.ts",
+    "workEvents": "registry/ouro/ax/work-event.ts"
   },
   "cli": [
     {
@@ -36,6 +38,36 @@
     {
       "claim": "cli.outcome",
       "probes": ["send mock-conversation --why <reason> --dry-run --json"]
+    },
+    {
+      "claim": "cli.work-events",
+      "probes": ["events --json"]
+    }
+  ],
+  "mcp": [
+    {
+      "claim": "mcp.tools-list",
+      "probes": ["tools/list"]
+    },
+    {
+      "claim": "mcp.effect-annotated",
+      "probes": ["tools/list"]
+    },
+    {
+      "claim": "mcp.no-stream-promise",
+      "probes": ["tools/list"]
+    },
+    {
+      "claim": "mcp.bad-call-teaches",
+      "probes": ["tools/call with required arguments omitted"]
+    },
+    {
+      "claim": "mcp.unknown-tool",
+      "probes": ["tools/call with an unknown tool"]
+    },
+    {
+      "claim": "mcp.inventory",
+      "probes": ["tools/list compared with the adopter inventory"]
     }
   ]
 }

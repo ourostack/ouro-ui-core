@@ -115,6 +115,18 @@ fn read_json_is_one_document_and_writes_nothing_to_stderr() {
 }
 
 #[test]
+fn cli_lists_work_events_emitted_from_completed_outcomes() {
+    let output = run(&["events", "--json"]);
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    let events: Vec<Value> = serde_json::from_slice(&output.stdout).expect("one events array");
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["kind"], "action");
+    assert_eq!(events[0]["verb"], "message.send");
+    assert!(ouro_ax::check_work_event(&events[0]).is_ok());
+}
+
+#[test]
 fn every_black_box_exit_is_documented_and_dry_run_is_a_valid_planned_outcome() {
     assert_upstream_claim("cli.exit-codes");
     assert_upstream_claim("cli.outcome");

@@ -1,3 +1,4 @@
 {
-  "cli": ["send", "status"]
+  "cli": ["send", "status", "events"],
+  "mcp": ["send", "status", "events"]
 }

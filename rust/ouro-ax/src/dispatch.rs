@@ -193,13 +193,22 @@ impl CommandRegistry {
                 "unknown command",
             )
         })?;
-        if command.streams == Some(true) || command.loose == Some(true) || !command.runs {
+        if command.streams == Some(true) || command.loose == Some(true) {
             return Err(problem(
                 &self.catalog.name,
                 "not-callable",
                 2,
                 &command.name,
                 "this command is not available as an MCP call",
+            ));
+        }
+        if !command.runs {
+            return Err(problem(
+                &self.catalog.name,
+                "not-runnable",
+                1,
+                &command.name,
+                "this command has no run() in its definition",
             ));
         }
         let input = validate(&self.catalog, command, input, false)?;

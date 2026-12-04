@@ -1,7 +1,7 @@
 use ouro_ax::{
     ArgSpec, CliCatalog, CliDefinition, CommandDefinition, Effect, ExitTable, OutcomeDraft,
-    OutcomeState, WhyRequirement, canonical_json, error_json, error_line, next_step, outcome,
-    outcome_text,
+    OutcomeState, WhyRequirement, WorkEventContext, canonical_json, error_json, error_line,
+    next_step, outcome, outcome_text, work_event_of,
 };
 use serde_json::json;
 
@@ -20,8 +20,26 @@ fn main() {
             out(&json!({"status": "ok"}).to_string());
             0
         }
+        [command, flag] if command == "events" && flag == "--json" => {
+            let event = work_event_of(
+                &send_outcome(false),
+                WorkEventContext {
+                    id: "fixture-event".into(),
+                    actor: "agent:ax-core-fixture".into(),
+                    on_behalf_of: Some("Dana".into()),
+                    ..WorkEventContext::default()
+                },
+            )
+            .expect("a completed command emits a work event");
+            out(&serde_json::to_string(&[event]).expect("event serializes"));
+            0
+        }
         [command, flag] if command == "status" && flag == "--help" => {
             out("Usage: ax-core-fixture status --json");
+            0
+        }
+        [command, flag] if command == "events" && flag == "--help" => {
+            out("Usage: ax-core-fixture events --json");
             0
         }
         [command, rest @ ..] if command == "send" => {
@@ -213,11 +231,15 @@ fn print_help() {
         plan: None,
         runs: true,
     };
+    let mut events =
+        CommandDefinition::new("events", "List attributed work events.", Effect::Private);
+    events.read_only = Some(true);
+    events.output = Some("a list of work-event/1 envelopes".into());
     let catalog = CliCatalog::define(CliDefinition {
         name: "ax-core-fixture".into(),
         about: vec!["AX core black-box fixture.".into()],
         command: None,
-        commands: Some(vec![command, status]),
+        commands: Some(vec![command, status, events]),
         headings: None,
         exits: Some(ExitTable::default()),
     })
@@ -231,6 +253,7 @@ fn print_text_help() {
     out("Commands:");
     out("  send    Send a message to a conversation.");
     out("  status  Read the fixture status.");
+    out("  events  List attributed work events.");
 }
 
 fn out(line: &str) {
