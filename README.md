@@ -34,6 +34,7 @@ scripts/parity.mts                pnpm tokens:parity: dist/web/ against web's fi
 rust/ouro-ax/                     Rust AX library: command catalog, dispatch, help, wait and outcomes
 standard/hx/components.md         Ouro HX: what Button, Badge, Card, Item, Empty, Alert, Sheet, Toast, TextField, Avatar, PageHeader, Skeleton, Spinner, Progress, Separator, DescriptionList, SegmentedControl, Checkbox and SyncStatus promise, on every platform
 standard/hx/motion-craft.md       Ouro HX's motion and craft rules, tokens and check coverage
+standard/hx/updates.md            Ouro HX's rules for showing an app's update: its own window, never a Sheet, bar or modal
 templates/skills/                 reusable Ouro builder skills for motion review and UI stress testing
 standard/hx/components.claims.json  the same claims as data, published as dist/hx/components.claims.json
 standard/ax/surfaces/apple.md     Ouro AX for Apple: the App Intents surfaces and their claims
