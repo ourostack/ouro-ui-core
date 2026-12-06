@@ -371,7 +371,8 @@ test("the Rust crate install pin includes its MCP server and work events", async
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
   const readme = await readFile(new URL("../rust/ouro-ax/README.md", import.meta.url), "utf8");
   assert.match(readme, new RegExp(`tag = "v${pkg.version}"`));
-  assert.match(readme, new RegExp(`\`v${pkg.version}\` is the first release that includes the MCP server and work events\\.`));
+  // The pin follows each release; the first release with the server stays the one that shipped it.
+  assert.match(readme, /`v1\.14\.0` is the first release that includes the MCP server and work events\./);
 });
 
 test("Swift: one App Intent per agent door, Button(intent:), confirmation only when consequential, escaped strings", () => {
