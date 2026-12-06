@@ -33,8 +33,14 @@ test("the motion and craft rules identify their coverage and use real tokens", a
     assert.ok(row, `${id} is missing`);
     assert.match(row[2]!, rule, `${id} is incomplete`);
   }
-  for (const [, id, , coverage] of rows) {
-    assert.match(coverage!, /^(Review-only|\[Feel: settled-stillness\]\(https:\/\/github\.com\/ourostack\/ouro-ui\/blob\/[a-f0-9]+\/feel\/settled\.mts\))(; review.*)?$/, `${id}: name a verified check or review-only`);
+  // A check is a link to the file that holds it, pinned to a commit of the web kit; several are separated by commas, and what
+  // they leave to a person follows "; review".
+  const check = String.raw`\[[^\]]+\]\(https://github\.com/ourostack/ouro-ui/blob/[a-f0-9]{40}/[^)\s]+\)`;
+  const coverage = new RegExp(`^(Review-only|${check}(, ${check})*(; review .+)?)$`);
+  for (const [, id, , cell] of rows) assert.match(cell!, coverage, `${id}: name a verified check or review-only`);
+  // Rules a pull request's checks hold on the web kit name those checks.
+  for (const id of ["MC-15", "MC-16"]) {
+    assert.notEqual(rows.find((row) => row[1] === id)?.[3], "Review-only", `${id}: name the checks that hold it`);
   }
   const tokens = await readSet();
   const mentioned = [...page.matchAll(/`(ouro\.(?:duration|ease|spring)\.[a-z-]+)`/g)].map((match) => match[1]!);
@@ -78,6 +84,23 @@ test("the prior-art inventory dispositions every named source exactly once", asy
     assert.ok(detail!.length >= 70, `${source}: disposition needs a specific explanation`);
     if (disposition === "Adapted") assert.match(detail!, /MC-\d+|ouro\.(?:ease|duration)|templates\/skills\/|AGENTS\.md|Feel \[#51|ouro-ui(?:-apple)?\/pull\/\d+/);
   }
+});
+
+test("review-motion says which rules CI holds and which need a reviewer, as the standard's coverage does", async () => {
+  const page = await read("standard/hx/motion-craft.md");
+  const coverage = new Map([...page.matchAll(/^\| `(MC-\d+)` \| .+ \| (.+) \|$/gm)].map((row) => [row[1]!, row[2]!]));
+  const skill = await read("templates/skills/review-motion/SKILL.md");
+  const section = (heading: string) => {
+    const start = skill.indexOf(`## ${heading}\n`);
+    assert.ok(start >= 0, `the skill needs a "${heading}" section`);
+    const end = skill.indexOf("\n## ", start + 1);
+    return [...new Set([...skill.slice(start, end < 0 ? undefined : end).matchAll(/`(MC-\d+)`/g)].map((match) => match[1]!))];
+  };
+  const held = section("What CI holds");
+  const judged = section("What needs your judgement");
+  assert.deepEqual([...held, ...judged].sort(), [...coverage.keys()].sort(), "each rule is in exactly one of the two sections");
+  for (const id of held) assert.notEqual(coverage.get(id), "Review-only", `${id} is listed as held by CI, but the standard names no check`);
+  for (const [id, cell] of coverage) if (cell === "Review-only") assert.ok(judged.includes(id), `${id} is review-only, so a reviewer judges it`);
 });
 
 test("ask-ouro and use-ouro keep guidance grounded in core sources", async () => {
