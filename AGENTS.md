@@ -22,6 +22,10 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 - Platforms vendor `dist/hx/components/<name>.spec.json` by hash and render the component by hand; core never generates rendering. A removed or renamed property, value or slot bumps the spec's major version; an added one its minor.
 - A platform that differs says so in the spec's `platforms.<platform>.deviations`, with the reason.
 
+## No machine ids in anything a person sees
+
+- `standard/hx/machine-ids.md` is the rule: a commit hash, a GUID, an opaque id or a token is never shown, read out or named to a person, with no exemption for monospace or a label (Ari: "we are not machines"). Every kit gates it with its own check; web's is Ouro check's `machine-id` rule.
+
 ## Ouro Feel's spec
 
 - `standard/feel/feel.spec.json` is what every Feel driver shares: the scenario ids, launch stages, measure names and how they are judged, the seed and the report. `feel.md` beside it is its page, whose spec section `pnpm feel:page` renders from the JSON (a test fails when they differ). The design is `docs/decisions/2026-11-04-ouro-feel.md`.
