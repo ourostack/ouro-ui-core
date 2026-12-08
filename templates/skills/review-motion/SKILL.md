@@ -18,12 +18,13 @@ Read [Ouro's motion and craft standard](https://github.com/ourostack/ouro-ui-cor
 
 On a pull request to Ouro HX for web, CI runs the checks the standard's Coverage column names for these rules, and a finding fails the pull request. Confirm they ran and read their reports; spend your review on what each rule's "review" note leaves.
 
+- `MC-06`: the gesture check, which drags every touch-draggable surface in every story and fails one that doesn't follow the finger 1:1, keeps moving after it stops, jumps when caught or turns back after a flick. You still judge mouse and trackpad drags and gestures a surface handles in script.
 - `MC-15`: every story's Ouro check light and dark, its controls by pointer, keyboard, touch and forced colours, and screenshots light, dark and with reduced motion. You still judge platform conventions, real content and the interaction at normal speed.
 - `MC-16`: the resting-layer check, the registry's refusal of animation and gesture libraries, and the size ceilings. You still judge the measured reason for any raised ceiling.
 
 ## What needs your judgement
 
-No check holds these yet, or their check only reports: `MC-01`, `MC-02`, `MC-03`, `MC-04`, `MC-05`, `MC-06`, `MC-07`, `MC-08`, `MC-09`, `MC-10`, `MC-11`, `MC-12`, `MC-13` and `MC-14`. Review them with the steps above and keep the evidence. `MC-09`'s settled-stillness check reports without failing a pull request: run it as below.
+No check holds these yet, or their check only reports: `MC-01`, `MC-02`, `MC-03`, `MC-04`, `MC-05`, `MC-07`, `MC-08`, `MC-09`, `MC-10`, `MC-11`, `MC-12`, `MC-13` and `MC-14`. Review them with the steps above and keep the evidence. `MC-09`'s settled-stillness check reports without failing a pull request: run it as below.
 
 ## Verify
 
