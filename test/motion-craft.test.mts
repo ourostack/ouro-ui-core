@@ -39,7 +39,7 @@ test("the motion and craft rules identify their coverage and use real tokens", a
   const coverage = new RegExp(`^(Review-only|${check}(, ${check})*(; review .+)?)$`);
   for (const [, id, , cell] of rows) assert.match(cell!, coverage, `${id}: name a verified check or review-only`);
   // Rules a pull request's checks hold on the web kit name those checks.
-  for (const id of ["MC-06", "MC-13", "MC-15", "MC-16"]) {
+  for (const id of ["MC-06", "MC-13", "MC-14", "MC-15", "MC-16"]) {
     assert.notEqual(rows.find((row) => row[1] === id)?.[3], "Review-only", `${id}: name the checks that hold it`);
   }
   const tokens = await readSet();
