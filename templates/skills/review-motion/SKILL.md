@@ -20,6 +20,7 @@ On a pull request to Ouro HX for web, CI runs the checks the standard's Coverage
 
 - `MC-05`: the radius-snap measure, which fails a surface whose corner radius jumps by more than 4 CSS px in one frame while it fades, in every story in both engines. You still judge content that arrives late or escapes its container, and whether a sequence makes a relationship clearer.
 - `MC-06`: the gesture check, which drags every touch-draggable surface in every story and fails one that doesn't follow the finger 1:1, keeps moving after it stops, jumps when caught or turns back after a flick. You still judge mouse and trackpad drags and gestures a surface handles in script.
+- `MC-09`: the pinned-control-drift measure, which fails a control in a fixed or sticky bar that moves sideways while the page only scrolls up or down, in every story in both engines. The settled-stillness check reports without failing a pull request: run it as below. You still judge other interactions and late content.
 - `MC-10`: the capsule-overflow measure, which fails a capsule-shaped element that clips its content by scrolling it, in every story in both engines. You still judge focus indicators and touch targets during motion, at narrow widths and at large text sizes.
 - `MC-11`: the scroll-affordance measure, which fails a surface inside a component that scrolls with no scrollbar that takes room and no drawn sign that it scrolls, in every story in both engines, and the opaque scroll-shelf check, which fails an opaque full-width shelf above a scrolling pane with no separator, or one that pushes the pane's floating glass controls down, in every story. You still judge overlays and other chrome that cover the task or take its space.
 - `MC-13`: the origin check, which freezes every overlay every story opens at its first and last frame and fails a popup that enters from anywhere but its trigger's side, a sheet from another edge than its own, and an exit that leaves another way than the entrance came. You still judge motion between pages and views, and a shared element's flight.
@@ -29,7 +30,7 @@ On a pull request to Ouro HX for web, CI runs the checks the standard's Coverage
 
 ## What needs your judgement
 
-No check holds these yet, or their check only reports: `MC-01`, `MC-02`, `MC-03`, `MC-04`, `MC-07`, `MC-08`, `MC-09` and `MC-12`. Review them with the steps above and keep the evidence. `MC-09`'s settled-stillness check reports without failing a pull request: run it as below.
+No check holds these yet, or their check only reports: `MC-01`, `MC-02`, `MC-03`, `MC-04`, `MC-07`, `MC-08` and `MC-12`. Review them with the steps above and keep the evidence.
 
 ## Verify
 
