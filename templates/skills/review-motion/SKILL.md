@@ -18,7 +18,10 @@ Read [Ouro's motion and craft standard](https://github.com/ourostack/ouro-ui-cor
 
 On a pull request to Ouro HX for web, CI runs the checks the standard's Coverage column names for these rules, and a finding fails the pull request. Confirm they ran and read their reports; spend your review on what each rule's "review" note leaves.
 
+- `MC-05`: the radius-snap measure, which fails a surface whose corner radius jumps by more than 4 CSS px in one frame while it fades, in every story in both engines. You still judge content that arrives late or escapes its container, and whether a sequence makes a relationship clearer.
 - `MC-06`: the gesture check, which drags every touch-draggable surface in every story and fails one that doesn't follow the finger 1:1, keeps moving after it stops, jumps when caught or turns back after a flick. You still judge mouse and trackpad drags and gestures a surface handles in script.
+- `MC-10`: the capsule-overflow measure, which fails a capsule-shaped element that clips its content by scrolling it, in every story in both engines. You still judge focus indicators and touch targets during motion, at narrow widths and at large text sizes.
+- `MC-11`: the scroll-affordance measure, which fails a surface inside a component that scrolls with no scrollbar that takes room and no drawn sign that it scrolls, in every story in both engines. You still judge overlays and persistent chrome that cover the task or take its space.
 - `MC-13`: the origin check, which freezes every overlay every story opens at its first and last frame and fails a popup that enters from anywhere but its trigger's side, a sheet from another edge than its own, and an exit that leaves another way than the entrance came. You still judge motion between pages and views, and a shared element's flight.
 - `MC-14`: the resting off-pixel measure, which fails an edge at rest (a border, a ring, an outline, a text baseline) that a transform leaves between physical pixels, in every story in both engines. You still judge the focal action, quiet details and spacing.
 - `MC-15`: every story's Ouro check light and dark, its controls by pointer, keyboard, touch and forced colours, and screenshots light, dark and with reduced motion. You still judge platform conventions, real content and the interaction at normal speed.
@@ -26,7 +29,7 @@ On a pull request to Ouro HX for web, CI runs the checks the standard's Coverage
 
 ## What needs your judgement
 
-No check holds these yet, or their check only reports: `MC-01`, `MC-02`, `MC-03`, `MC-04`, `MC-05`, `MC-07`, `MC-08`, `MC-09`, `MC-10`, `MC-11` and `MC-12`. Review them with the steps above and keep the evidence. `MC-09`'s settled-stillness check reports without failing a pull request: run it as below.
+No check holds these yet, or their check only reports: `MC-01`, `MC-02`, `MC-03`, `MC-04`, `MC-07`, `MC-08`, `MC-09` and `MC-12`. Review them with the steps above and keep the evidence. `MC-09`'s settled-stillness check reports without failing a pull request: run it as below.
 
 ## Verify
 
