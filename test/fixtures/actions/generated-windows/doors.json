@@ -1,5 +1,5 @@
 {
-  "generator": "ouro-actions-windows 1.14.6",
+  "generator": "ouro-actions-windows 1.14.7",
   "set": "shopping",
   "actions": {
     "get_shopping_list": {
