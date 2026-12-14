@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "item-group",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A labelled list of Items, with a line between the rows, an optional numbering and a message when it has none.",
   "role": "group",
   "properties": [
@@ -59,6 +59,7 @@
   "claims": [
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "text.reflows"
   ],
   "accessibility": {

@@ -81,6 +81,15 @@ test("a card refuses, with the fix, a field that would break its shape or an id 
   assert.throws(() => choiceCard(null as never), /not \{ id, title, options \}.*Fix:/);
 });
 
+test("an option's label names its button, so it is a well-formed name: words, and no machine id (name.well-formed)", () => {
+  const card = (label: string) => choiceCard({ ...which, options: [{ label, effect: "It ships." }] });
+  assert.throws(() => card("👍"), /^Error: choice card L7: option 1's label holds no letter or number, so a screen reader reads out symbols and a person using voice control has nothing to say\. Fix: words/);
+  assert.throws(() => card("✓"), /option 1's label holds no letter or number/);
+  assert.throws(() => card("Ship 9fceb02"), /option 1's label holds a hex id, "9fceb02", which no person can read or say.*Fix:/);
+  assert.throws(() => card("Run 3f2504e0-4f89-11d3-9a0c-0305e82c3301"), /option 1's label holds a GUID/);
+  for (const label of ["👍 Yes", "Ship it", "Ouro 2", "保存"]) assert.equal(card(label).options[0]!.label, label);
+});
+
 test("the text form is the shape Ouroboros renders today, for a chat with no buttons", () => {
   // Byte for byte the block in ourostack/ouro-ui-core#150.
   assert.equal(textChoice(which), 'L7 · Slugger asks: Which name ships?\nIt is your product.\nOptions (from Ouro):\n1 Orca — Ship as Orca.\n2 Ouro — Ship as Ouro.\nReply "L7 1" or "L7 2".');

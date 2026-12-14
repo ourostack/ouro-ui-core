@@ -34,8 +34,47 @@ test("the checker catches a wrong claim list, an unknown token and a case outsid
   badge.cases[0]!.props["tone"] = "teal";
   badge.cases[0]!.props["size"] = "lg";
   const problems = checkSpec(badge, claims).join("\n");
-  assert.match(problems, /applies \["contrast\.text","name\.spoken","text\.reflows"\]/);
+  assert.match(problems, /applies \["contrast\.text","name\.spoken","name\.well-formed","text\.reflows"\]/);
   assert.match(problems, /"primary-ink", which is not a colour token/);
   assert.match(problems, /sets tone to "teal"/);
   assert.match(problems, /sets "size", which is not a property/);
+});
+
+test("the checker refuses a case whose names a screen reader couldn't speak well (name.well-formed)", () => {
+  const button = structuredClone(specs.find((s) => s.name === "button")!);
+  const [action, personOnly, outline] = button.cases as [ComponentSpec["cases"][number], ComponentSpec["cases"][number], ComponentSpec["cases"][number]];
+  action.agent.name = "";
+  personOnly.agent.name = "×";
+  outline.agent.name = "Delete";
+  const problems = checkSpec(button, claims).join("\n");
+  assert.match(problems, /button: case action-write's name is empty, so a screen reader says only what kind of thing it is\. Fix:/);
+  assert.match(problems, /button: case action-person-only's name holds no letter or number/);
+  // The case shows "Delete list", so voice control listens for those words.
+  assert.match(problems, /button: case destructive-outline's name leaves out "Delete list", the words it shows/);
+
+  const field = structuredClone(specs.find((s) => s.name === "text-field")!);
+  field.cases[0]!.agent.name = "Email, required, 3f2b1c9d8e7a6f5b4c3d2e1f0a9b8c7d6e5f4a3b";
+  field.cases[1]!.agent.children![0]!.name = "";
+  field.cases[2]!.agent.name = "Recipe\ntitle";
+  const fieldProblems = checkSpec(field, claims).join("\n");
+  assert.match(fieldProblems, /text-field: case email-with-description's name holds a hex id/);
+  assert.match(fieldProblems, /text-field: case password's child 1, a button, has a name that is empty/);
+  assert.match(fieldProblems, /text-field: case with-error's name breaks the line/);
+});
+
+test("the checker lets a group or words go unnamed, but names any it gives well formed", () => {
+  const header = specs.find((s) => s.name === "page-header")!;
+  assert.equal(header.cases[0]!.agent.name, "");
+  assert.deepEqual(checkSpec(header, claims), []);
+  const sheet = structuredClone(specs.find((s) => s.name === "sheet")!);
+  sheet.cases[0]!.agent.name = "";
+  sheet.cases[0]!.agent.children![0]!.name = "";
+  assert.deepEqual(checkSpec(sheet, claims), []);
+  sheet.cases[0]!.agent.children![1]!.name = "✕";
+  sheet.cases[1]!.agent.name = "Preview ▸";
+  assert.deepEqual(checkSpec(sheet, claims), ["sheet: case save-to-cookbook's child 2, a button, has a name that holds no letter or number, so a screen reader reads out symbols and a person using voice control has nothing to say. Fix: words, such as \"Close\" for ×."]);
+  const image = structuredClone(specs.find((s) => s.cases.some((c) => c.agent.role === "image"))!);
+  const pictured = image.cases.find((c) => c.agent.role === "image")!;
+  pictured.agent.name = " ";
+  assert.match(checkSpec(image, claims).join("\n"), new RegExp(`case ${pictured.id}'s name is empty`));
 });

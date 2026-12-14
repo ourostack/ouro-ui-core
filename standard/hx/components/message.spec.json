@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "message",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "One message in a conversation: who wrote it, when, and what it says.",
   "role": "label",
   "properties": [
@@ -83,6 +83,7 @@
   "claims": [
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "text.reflows"
   ],
   "accessibility": {

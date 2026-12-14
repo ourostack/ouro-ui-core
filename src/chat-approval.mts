@@ -10,7 +10,7 @@
 //
 // It imports only composed.mts. Apps vendor it from a release as `ouro-chat-approval.mts`, beside `ouro-composed.mts`.
 
-import { actionButtonProps, isObj, own, type Catalog, type Obj, type PersonPress, type ResolveOptions } from "./composed.mts";
+import { actionButtonProps, isObj, nameFault, own, type Catalog, type Obj, type PersonPress, type ResolveOptions } from "./composed.mts";
 
 /** One approval, as a person reads it in any chat. */
 export interface ApprovalCard {
@@ -42,14 +42,17 @@ const deepFreeze = <T,>(v: T): T => {
 
 /**
  * The card for a consequential action and the input an agent prepared. Throws, with the fix, for an action that
- * doesn't ask (a read or write runs; a person-only one refuses, with its refusal's words), an id a chat can't carry,
- * a required value left out, a value the catalog has no row for, or a value bound to a form, which a chat doesn't have.
+ * doesn't ask (a read or write runs; a person-only one refuses, with its refusal's words), an action whose label isn't
+ * a well-formed name (Ouro HX's accessible-name rule), since it names the yes button, an id a chat can't carry, a
+ * required value left out, a value the catalog has no row for, or a value bound to a form, which a chat doesn't have.
  */
 export function approvalCard(cat: Catalog, action: string, prepared: Obj, options: { id: string } & ResolveOptions): ApprovalCard {
   const a = own(cat.actions, action);
   if (a === undefined) throw new Error(`no action "${action}" in catalog ${cat.catalogId}. Fix: one of ${Object.keys(cat.actions).join(", ")}.`);
   if (a.personOnly) throw new Error(`${action}: ${a.personOnly.refusal.error.message}`);
   if (a.press !== "confirm") throw new Error(`${action} is ${a.consent}, which runs without asking; only a consequential action asks the person. Fix: run it, or declare it consequential.`);
+  const labelFault = nameFault(a.label);
+  if (labelFault) throw new Error(`${action}'s label names the card's yes button, and it ${labelFault}`);
   if (typeof options.id !== "string" || !ID.test(options.id)) throw new Error(`approval id ${JSON.stringify(options.id)}: a chat button carries letters, digits, _ and -, at most 48. Fix: such as "apr_42".`);
   if (!isObj(prepared)) throw new Error(`${action}: the prepared input is not an object. Fix: { field: value }.`);
   for (const [k, v] of Object.entries(prepared)) {

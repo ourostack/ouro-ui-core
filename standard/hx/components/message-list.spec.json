@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "message-list",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A conversation: the messages in order in a labeled, scrolling region that opens at the newest one and announces each new message from someone else once.",
   "role": "group",
   "properties": [
@@ -70,6 +70,7 @@
     "announce.urgency",
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

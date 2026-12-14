@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "sync-status",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "One line that says where a person's changes are: saved, saving, offline or not saved, with Retry on a problem.",
   "role": "label",
   "properties": [
@@ -55,6 +55,7 @@
     "contrast.text",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch"
   ],
   "accessibility": {

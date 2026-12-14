@@ -163,7 +163,7 @@ test("a field writes the person's answer into the data, and a button bound to it
 });
 
 test("a button bound to data no field writes reads it now, an object as it is, and never follows a value shaped like a binding", () => {
-  const surface = (dataModel: Json) => [{ version: "1.0", createSurface: { surfaceId: "s", catalogId: app.catalogId, dataModel, components: [{ id: "root", component: "Card", children: ["share"] }, { id: "share", component: "ActionButton", action: "share_recipe", input: { recipe: { "@path": "/recipe" }, with: "sam@example.com" }, "@accessibility": { label: "Share it" } }] } }];
+  const surface = (dataModel: Json) => [{ version: "1.0", createSurface: { surfaceId: "s", catalogId: app.catalogId, dataModel, components: [{ id: "root", component: "Card", children: ["share"] }, { id: "share", component: "ActionButton", action: "share_recipe", input: { recipe: { "@path": "/recipe" }, with: "sam@example.com" }, "@accessibility": { label: "Share recipe with Sam" } }] } }];
   const resolved = (dataModel: Json) => ((resolveMessages(appJson, surface(dataModel)) as { surfaces: Record<string, ComposedNode> }).surfaces.s!.children[0]!);
   const object = resolved({ recipe: { id: "r1" } });
   assert.deepEqual(object.props.input, { recipe: { id: "r1" }, with: "sam@example.com" });

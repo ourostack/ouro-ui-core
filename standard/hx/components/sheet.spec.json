@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "sheet",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A panel that slides in from an edge and is dragged back to dismiss, the touch form of a dialog.",
   "role": "group",
   "properties": [
@@ -96,6 +96,7 @@
     "dismiss.reachable",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

@@ -26,6 +26,12 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 
 - `standard/hx/machine-ids.md` is the rule: a commit hash, a GUID, an opaque id or a token is never shown, read out or named to a person, with no exemption for monospace or a label (Ari: "we are not machines"). Every kit gates it with its own check; web's is Ouro check's `machine-id` rule.
 
+## Accessible names
+
+- `standard/hx/accessible-names.md` is the rule, and `name.well-formed` its claim: a name a screen reader speaks is one line, holds a letter or a number, includes the words its control shows, in their order, and holds no machine id. `standard/hx/accessible-names.cases.json` is its test vector, for every kit's copy; bump its `version` when a case changes.
+- `src/accessible-name.mts` is the rule's source, released as `dist/hx/ouro-accessible-name.mts`. `src/actions.mts`, `src/composed.mts` and `src/chat-choice.mts` can't import it, so each carries its block byte for byte: edit the source, run `pnpm hx:names`, and commit the copies; a test fails when one differs.
+- Core refuses a malformed name wherever it builds a control: `defineAction`, `validateTree` (so the A2UI and MCP Apps adapters too), `loadCatalog`, `approvalCard`, `choiceCard`, and `checkSpec` for the specs' cases. Each kit enforces it in its own constructors and tests; the page links each kit's issue.
+
 ## Ouro Feel's spec
 
 - `standard/feel/feel.spec.json` is what every Feel driver shares: the scenario ids, launch stages, measure names and how they are judged, the seed and the report. `feel.md` beside it is its page, whose spec section `pnpm feel:page` renders from the JSON (a test fails when they differ). The design is `docs/decisions/2026-11-04-ouro-feel.md`.

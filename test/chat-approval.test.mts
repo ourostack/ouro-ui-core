@@ -35,6 +35,14 @@ test("only a consequential action asks; anything else, or a card that can't show
   assert.throws(() => approvalCard(cat, "share_shopping_list", prepared, { id: "x".repeat(49) }), /id.*Fix:/);
 });
 
+test("a card refuses an action whose label isn't a well-formed name, since it names the yes button (name.well-formed)", () => {
+  // loadCatalog refuses such a catalog, so this is one built by hand.
+  const relabelled = (label: string) => ({ ...cat, actions: { ...cat.actions, share_shopping_list: { ...cat.actions.share_shopping_list!, label } } });
+  assert.throws(() => approvalCard(relabelled("\u2192"), "share_shopping_list", prepared, { id: "a" }), /^Error: share_shopping_list's label names the card's yes button, and it holds no letter or number.*Fix:/);
+  assert.throws(() => approvalCard(relabelled("Share 9fceb02"), "share_shopping_list", prepared, { id: "a" }), /and it holds a hex id, "9fceb02"/);
+  assert.equal(approvalCard(relabelled("Share list"), "share_shopping_list", prepared, { id: "a" }).approve, "Share list");
+});
+
 test("an id shows the app's name for it, as the composed confirm sheet does", () => {
   const named = approvalCard(cat, "share_shopping_list", prepared, { id: "a", label: ({ field, value }) => (field === "with" ? `Sam (${value})` : undefined) });
   // with has no shownAs, so only an id field takes a name: every other row shows exactly what will be sent.

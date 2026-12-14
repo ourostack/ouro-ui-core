@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "confirm-dialog",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A centered question that asks the person to confirm an action before it runs, with Cancel focused first.",
   "role": "group",
   "properties": [
@@ -85,6 +85,7 @@
     "contrast.text",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

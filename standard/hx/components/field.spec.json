@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "field",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A form control with its label, description and error wired to it, in that order.",
   "role": "group",
   "properties": [
@@ -69,6 +69,7 @@
   "claims": [
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "text.reflows"
   ],
   "accessibility": {

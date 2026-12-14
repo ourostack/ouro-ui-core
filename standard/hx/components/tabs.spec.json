@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "tabs",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A row or column of tabs that switches which panel of content shows in place, with a line that slides to the selected tab.",
   "role": "control",
   "properties": [
@@ -78,6 +78,7 @@
     "contrast.text",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

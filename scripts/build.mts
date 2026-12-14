@@ -8,6 +8,8 @@
 //   dist/ax/apple.claims.json     Ouro AX for Apple's claim set, byte for byte from standard/ax/surfaces/
 //   dist/hx/components/*.json     Ouro HX's component specs and their schema, byte for byte from standard/hx/components/
 //   dist/hx/components.claims.json  Ouro HX's component claims, byte for byte from standard/hx/
+//   dist/hx/ouro-accessible-name.mts  Ouro HX's accessible-name rule, byte for byte from src/accessible-name.mts, for kits and apps to vendor
+//   dist/hx/accessible-names.cases.json  the rule's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/feel/feel.spec.json      Ouro Feel's spec, byte for byte from standard/feel/
 //   dist/actions/ouro-actions.mts the one action model's generator, byte for byte from src/actions.mts, for apps to vendor
 //   dist/actions/ouro-actions-windows.mts  the Windows projections (App Actions, the MCP bundle, OuroActions.g.cs), from src/actions-windows.mts importing ./ouro-actions.mts
@@ -28,6 +30,7 @@ import { ACTIONS_VERSION } from "../src/actions.mts";
 import { loadActionClaimSet } from "../src/action-claims.mts";
 import { loadAppleClaimSet } from "../src/ax-claims.mts";
 import { loadFeelSpec } from "../src/feel-spec.mts";
+import { nameProblems } from "../src/accessible-name.mts";
 import { loadHxClaimSet } from "../src/hx-claims.mts";
 import { checkSpec, type ComponentSpec } from "../src/hx-specs.mts";
 import { renderAndroid } from "../src/android.mts";
@@ -35,6 +38,7 @@ import { renderApple } from "../src/apple.mts";
 import { renderSwatches } from "../src/swatches.mts";
 import { renderWindowsCs, renderWindowsXaml } from "../src/windows.mts";
 import { renderWeb } from "../src/web.mts";
+import { nameRuleCopies } from "./hx-names.mts";
 
 const root = new URL("../", import.meta.url);
 const { version } = JSON.parse(await readFile(new URL("package.json", root), "utf8")) as { version: string };
@@ -84,6 +88,16 @@ files.set("composed/ouro-composed.mts", await vendored("src/composed.mts", []));
 files.set("composed/ouro-mcp-app.mts", await vendored("src/mcp-app.mts", ["composed"]));
 files.set("composed/ouro-chat-approval.mts", await vendored("src/chat-approval.mts", ["composed"]));
 files.set("composed/ouro-chat-choice.mts", await vendored("src/chat-choice.mts", []));
+// Ouro HX's accessible-name rule imports nothing either. The modules that carry a copy of it must carry it unchanged, and
+// its cases ship only when the rule gives every one of them, so a kit that ports the rule tests against what core passes.
+const staleNames = (await nameRuleCopies()).filter((c) => !c.same).map((c) => c.file);
+if (staleNames.length) throw new Error(`${staleNames.join(", ")} carry an old copy of the accessible-name rule. Fix: pnpm hx:names.`);
+files.set("hx/ouro-accessible-name.mts", await vendored("src/accessible-name.mts", []));
+const nameCases = await readFile(new URL("standard/hx/accessible-names.cases.json", root), "utf8");
+for (const c of (JSON.parse(nameCases) as { cases: { why: string; name: string; visible?: string; problems: string[] }[] }).cases) {
+  if (JSON.stringify(nameProblems(c.name, c.visible)) !== JSON.stringify(c.problems)) throw new Error(`standard/hx/accessible-names.cases.json: the rule doesn't give the case "${c.why}" its problems. Fix: the rule or the case.`);
+}
+files.set("hx/accessible-names.cases.json", nameCases);
 files.set("a2ui/ouro-a2ui.mts", await vendored("src/a2ui.mts", ["composed", "mcp-app"]));
 // The Windows projection runs as a CLI, so it imports node: modules too, and otherwise only the action model.
 const actionsWindows = (await readFile(new URL("src/actions-windows.mts", root), "utf8")).replace('from "./actions.mts"', 'from "./ouro-actions.mts"');

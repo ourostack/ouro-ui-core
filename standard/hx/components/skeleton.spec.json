@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "skeleton",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "The outline of something that is loading, in the place it will arrive.",
   "role": "label",
   "properties": [
@@ -56,7 +56,8 @@
   },
   "claims": [
     "motion.reduced",
-    "name.spoken"
+    "name.spoken",
+    "name.well-formed"
   ],
   "accessibility": {
     "name": "Loading, once for the group.",

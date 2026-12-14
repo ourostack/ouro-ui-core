@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "page-header",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "The top of a page or a section: its title, a line above that says where it sits, a sentence under it, and the page's actions.",
   "role": "group",
   "properties": [
@@ -82,6 +82,7 @@
   "claims": [
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "text.reflows"
   ],
   "accessibility": {
