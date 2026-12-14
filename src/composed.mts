@@ -454,7 +454,7 @@ function confirmFields(action: string, a: CatalogAction, input: Obj, options: Re
       const bound = input[k];
       if (isBinding(bound)) return { label: f.label, value: "", bind: bound["@path"] };
       const raw = asText(input[k]);
-      const sibling = f.shownAs !== undefined ? input[f.shownAs] : undefined;
+      const sibling = f.shownAs !== undefined ? own(input, f.shownAs) : undefined;
       const prepared = typeof sibling === "string" && sibling.trim() !== "" ? sibling.trim() : undefined;
       // Only an id field (one with shownAs) shows a name; every other row shows exactly what will be sent.
       const value = (f.shownAs !== undefined ? (options.label?.({ action, field: k, value: raw, input }) ?? prepared) : undefined) ?? raw;
@@ -637,8 +637,12 @@ export function validateTree(cat: Catalog, node: unknown, path = ""): TreeProble
       if (!a || typeof id !== "string") problems.push({ path: `${at}/props/action`, message: `${JSON.stringify(id)} is not one of the app's actions: ${Object.keys(cat.actions).join(", ")}.` });
       else {
         const input = props.input;
+        // A field the input only inherits is in no row and passes no check here, yet the app's handler reads it like
+        // its own (ouro-ui-core#90); a value JSON drops or changes reaches the app as something else.
+        const notJson = isObj(input) ? nonJsonAt(input, `${at}/props/input`, new Set()) : undefined;
         if (!isObj(input)) problems.push({ path: `${at}/props/input`, message: "input is an object of field values." });
         else if (a.personOnly && Object.keys(input).length) problems.push({ path: `${at}/props/input`, message: a.personOnly.refusal.summary, refusal: a.personOnly.refusal });
+        else if (notJson !== undefined) problems.push({ path: notJson, message: "input is JSON: text, finite numbers, true, false, null, lists and plain objects, so no field reaches the app unchecked." });
         else {
           for (const [k, v] of Object.entries(input)) {
             // A field the catalog doesn't carry would be sent without a row on the confirm sheet.

@@ -77,6 +77,30 @@ export const EXTENSION = "bot_ouroboros_hx";
 /** The action-egress extension key on every A2UI `action` a composed button sends. */
 export const ACTION_EXTENSION = "bot_ouroboros_action";
 
+// Windows' and Android's kits have the same three limits, with the same words (ourostack/ouro-ui-windows#22 and #25,
+// ourostack/ouro-ui-android#17), so they and this adapter refuse the same streams (ouro-ui-core#100).
+
+/**
+ * How many components deep a surface's tree may go, each component counted at the depth where the walk from root
+ * first meets it, as the kits count. A stream names children by id, so no JSON nesting limit bounds the tree's depth;
+ * validateMessages refuses a stream past it, so a long chain can't exhaust the stack.
+ */
+export const MAX_DEPTH = 24;
+
+/**
+ * How many nodes one surface may resolve to. A child that components share, or a template over a list, resolves once
+ * for each place it appears; a surface past it is refused, so no stream can exhaust memory or hang the screen.
+ */
+export const MAX_NODES = 5000;
+
+/**
+ * How much one surface may copy out of its data model and its messages. Each value a node shows or sends costs one, a
+ * text one more per character, a list one more per item, and an object one more per key and per character of the key;
+ * each item and each key's value then costs its own. A value bound to the data is copied into every node that shows
+ * it, so a template over a long list multiplies it; a surface past it is refused, so no stream can exhaust memory.
+ */
+export const MAX_SIZE = 1_000_000;
+
 // ---------------------------------------------------------------------------------------------------------------
 // Reading a catalog back (renderers and the validator take the JSON, not the action set)
 // ---------------------------------------------------------------------------------------------------------------
@@ -178,7 +202,8 @@ function checkInput(w: Walk, action: CatalogAction, id: string, input: unknown, 
     if (!ok) w.problems.push({ code: "VALIDATION_FAILED", surfaceId: w.surfaceId, path: at, message: `${f.label} is ${f.kind === "enum" ? `one of ${(f.values ?? []).join(", ")}` : f.kind === "integer" ? "an integer" : `a ${f.kind}`}, got ${JSON.stringify(v)}.` });
   }
   for (const [name, f] of Object.entries(action.input)) {
-    if (!f.optional && !(name in given)) w.problems.push({ code: "VALIDATION_FAILED", surfaceId: w.surfaceId, path, message: `${id} needs ${name} (${f.label}) prepared before the person can press it.` });
+    // `in` would find a required field named constructor or toString on every object (ouro-ui-core#90).
+    if (!f.optional && !Object.hasOwn(given, name)) w.problems.push({ code: "VALIDATION_FAILED", surfaceId: w.surfaceId, path, message: `${id} needs ${name} (${f.label}) prepared before the person can press it.` });
   }
 }
 
@@ -355,12 +380,19 @@ export function validateMessages(catalogJson: unknown, messages: unknown): Probl
       }
     }
     const seen = new Set<string>();
+    let deep = false;
     const visit = (id: string, stack: string[]): void => {
       if (stack.includes(id)) {
         problems.push({ code: "VALIDATION_FAILED", surfaceId, path: byId.get(id)!.path, message: `The tree loops: ${[...stack, id].join(" > ")}.` });
         return;
       }
       if (seen.has(id) || !byId.has(id)) return;
+      // The first component past MAX_DEPTH is reported, once a surface, and the walk goes no deeper.
+      if (stack.length >= MAX_DEPTH) {
+        if (!deep) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: byId.get(id)!.path, message: `The tree is more than ${MAX_DEPTH} components deep at ${id}; nest less.` });
+        deep = true;
+        return;
+      }
       for (const [child] of childRefs(byId.get(id)!.comp, "")) visit(child, [...stack, id]);
       seen.add(id);
     };
@@ -371,7 +403,14 @@ export function validateMessages(catalogJson: unknown, messages: unknown): Probl
   // so a name bound to the data meets Ouro HX's accessible-name rule (name.well-formed) as a written one does.
   for (const [surfaceId, s] of applyMessages(messages)) {
     const byId = surfaces.get(surfaceId);
-    const tree = resolveSurface(catalogJson, s);
+    let tree: Resolved | null;
+    try {
+      tree = resolveSurface(catalogJson, s);
+    } catch (e) {
+      if (!(e instanceof TooBig)) throw e;
+      problems.push({ code: "VALIDATION_FAILED", surfaceId, path: "", message: `Surface ${surfaceId} ${e.rest}` });
+      continue;
+    }
     if (!tree || !byId) continue;
     for (const p of validateTree(cat, tree)) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: streamPath(tree, p.path, byId), message: p.message, ...(p.refusal ? { refusal: p.refusal } : {}) });
   }
@@ -436,12 +475,51 @@ function resolveValue(data: Json, scope: string, v: unknown): Json | undefined {
   return v as Json;
 }
 
-/** One surface as every renderer must show it. */
+/** A surface past MAX_NODES or MAX_SIZE; `rest` follows "Surface <id>" in the problem validateMessages reports. */
+class TooBig extends Error {
+  readonly rest: string;
+  constructor(rest: string) {
+    super(`A surface ${rest}`);
+    this.rest = rest;
+  }
+}
+
+/**
+ * One surface as every renderer must show it, from a stream validateMessages accepts: it recurses once per level of the
+ * tree and leaves MAX_DEPTH to the validator. Throws, as validateMessages reports, when the surface resolves to more
+ * than MAX_NODES nodes or copies more than MAX_SIZE of data, so even a stream nobody validated can't exhaust memory.
+ */
 export function resolveSurface(catalogJson: unknown, surface: Surface, options: ResolveOptions = {}): Resolved | null {
   const cat = loadCatalog(catalogJson);
   const root = surface.components.get("root");
   if (!root) return null;
+  let nodes = 0;
+  let left = MAX_SIZE;
+  const spend = (cost: number): void => {
+    left -= cost;
+    if (left < 0) throw new TooBig(`resolves to more than ${MAX_SIZE} characters of data; show less of it, or fewer list items.`);
+  };
+  // A value the tree copies, charged before it is copied; the walk stops as soon as the budget runs out.
+  const take = <T,>(v: T): T => {
+    const todo: unknown[] = [v];
+    while (todo.length) {
+      const x = todo.pop();
+      spend(1);
+      if (typeof x === "string") spend(x.length);
+      else if (Array.isArray(x)) {
+        spend(x.length);
+        for (const y of x) todo.push(y);
+      } else if (isObj(x)) {
+        for (const [k, y] of Object.entries(x)) {
+          spend(k.length + 1);
+          todo.push(y);
+        }
+      }
+    }
+    return v;
+  };
   const node = (comp: Record<string, unknown>, scope: string): Resolved => {
+    if (++nodes > MAX_NODES) throw new TooBig(`resolves to more than ${MAX_NODES} components; show fewer, or fewer list items.`);
     const name = String(comp.component);
     const spec = cat.components[name]!;
     const props: Obj = {};
@@ -451,10 +529,11 @@ export function resolveSurface(catalogJson: unknown, surface: Surface, options: 
       const t = p.type;
       switch (t.kind) {
         case "string":
-          if (raw !== undefined || p.required) props[key] = asText(resolveValue(surface.data, scope, raw));
+          if (raw !== undefined) props[key] = asText(take(resolveValue(surface.data, scope, raw)));
+          else if (p.required) props[key] = "";
           break;
         case "strings": {
-          const v = resolveValue(surface.data, scope, raw);
+          const v = take(resolveValue(surface.data, scope, raw));
           props[key] = Array.isArray(v) ? v.map((x) => asText(x)) : [];
           break;
         }
@@ -470,12 +549,12 @@ export function resolveSurface(catalogJson: unknown, surface: Surface, options: 
           props[key] = typeof raw === "number" ? raw : t.default;
           break;
         case "terms": {
-          const v = resolveValue(surface.data, scope, raw);
+          const v = take(resolveValue(surface.data, scope, raw));
           const base = isBinding(raw) ? scoped(scope, raw["@path"]) : scope;
           props[key] = Array.isArray(v)
             ? v.map((it, i) => ({
-                term: asText(resolveValue(surface.data, isBinding(raw) ? `${base}/${i}` : scope, isObj(it) ? it.term : undefined)),
-                detail: asText(resolveValue(surface.data, isBinding(raw) ? `${base}/${i}` : scope, isObj(it) ? it.detail : undefined)),
+                term: asText(take(resolveValue(surface.data, isBinding(raw) ? `${base}/${i}` : scope, isObj(it) ? it.term : undefined))),
+                detail: asText(take(resolveValue(surface.data, isBinding(raw) ? `${base}/${i}` : scope, isObj(it) ? it.detail : undefined))),
               }))
             : [];
           break;
@@ -505,14 +584,16 @@ export function resolveSurface(catalogJson: unknown, surface: Surface, options: 
     if (name === "ActionButton") {
       // Bindings stay bindings here; once the tree is whole, live() reads those no field writes and adds the catalog's props.
       const id = String(comp.action);
-      const input: Obj = {};
-      if (!cat.actions[id]!.personOnly && isObj(comp.input)) for (const [k, v] of Object.entries(comp.input)) input[k] = isBinding(v) ? { "@path": absolute(scoped(scope, v["@path"])) } : ((v as Json) ?? null);
+      // Object.fromEntries keeps a key named __proto__ as a field the validator sees, where assigning it would set the
+      // input's prototype (ouro-ui-core#90).
+      const given = !cat.actions[id]!.personOnly && isObj(comp.input) ? Object.entries(comp.input) : [];
+      const input: Obj = Object.fromEntries(given.map(([k, v]) => [k, isBinding(v) ? { "@path": absolute(scoped(scope, v["@path"])) } : take((v as Json) ?? null)]));
       Object.assign(props, { action: id, input });
     }
-    if (isObj(comp["@accessibility"]) && comp["@accessibility"].label !== undefined) props["@label"] = asText(resolveValue(surface.data, scope, comp["@accessibility"].label));
+    if (isObj(comp["@accessibility"]) && comp["@accessibility"].label !== undefined) props["@label"] = asText(take(resolveValue(surface.data, scope, comp["@accessibility"].label)));
     return { id: String(comp.id), component: name, props, children };
   };
-  return live(cat, node(root, ""), surface.data, options);
+  return live(cat, node(root, ""), surface.data, options, take);
 }
 
 /** A pointer that starts at the data model's root. */
@@ -522,7 +603,7 @@ const absolute = (p: string) => (p.startsWith("/") ? p : `/${p}`);
  * The tree with each button input bound to a path no field writes read from the data now, as before fields existed;
  * one bound to a field the person fills in stays bound, so a press sends their answer (composed.mts resolveButton).
  */
-function live(cat: Catalog, tree: Resolved, data: Json, options: ResolveOptions): Resolved {
+function live(cat: Catalog, tree: Resolved, data: Json, options: ResolveOptions, take: <T>(v: T) => T): Resolved {
   const written = new Set<string>();
   const collect = (n: Resolved): void => {
     if (INPUT_COMPONENTS.includes(n.component) && typeof n.props.value === "string") written.add(n.props.value);
@@ -535,7 +616,7 @@ function live(cat: Catalog, tree: Resolved, data: Json, options: ResolveOptions)
     const { action, input: prepared, "@label": label, ...rest } = n.props;
     // A value read from the data is a value: one shaped like a binding is sent as its text, never followed.
     const read = (p: string): Json => {
-      const v = getPointer(data, p) ?? null;
+      const v = take(getPointer(data, p)) ?? null;
       return isBinding(v) ? asText(v) : v;
     };
     const input: Obj = Object.fromEntries(Object.entries(prepared as Obj).map(([k, v]) => [k, isBinding(v) && !written.has(v["@path"]) ? read(v["@path"]) : v]));

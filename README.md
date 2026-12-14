@@ -54,7 +54,7 @@ standard/ax/actions.claims.json   the same claims as data, published as dist/ax/
 src/composed.mts                  Ouro's composed UI: the components, the consent rules, the tree every renderer draws and its validator
 src/a2ui.mts                      the A2UI adapter: the A2UI catalog, validator and resolver into the composed tree
 src/mcp-app.mts                   the MCP Apps adapter: the ui:// resource, the tool link and a result carrying the tree
-standard/hx/a2ui/                 Ouro HX's A2UI catalog and the conformance cases web and Apple both pass
+standard/hx/a2ui/                 Ouro HX's A2UI catalog and the conformance cases every renderer must pass
 standard/feel/feel.md             Ouro Feel's spec: the scenarios, launch stages, measures, seed and report every driver shares
 standard/feel/feel.spec.json      the same spec as data, published as dist/feel/feel.spec.json
 docs/ci-resources.md              the free CI and build resources Ouro can use, and how to switch each on

@@ -92,6 +92,34 @@ test("a name a sender chooses is the catalog's only when the catalog itself has 
   }
 });
 
+test("a button's input is its own JSON fields, so no field is sent without its row on the confirm sheet (ouro-ui-core#90)", () => {
+  const withInput = (input: unknown): ComposedNode => {
+    const b = clone(share);
+    b.props.input = input as Json;
+    b.props.confirm = actionButtonProps(app, "share_recipe", input as Record<string, Json>).confirm!;
+    return card([b]);
+  };
+  // The issue's own input: constructor is a field the catalog doesn't declare, so it has no row and is refused.
+  const named = validateTree(app, withInput(JSON.parse('{"recipe":"rcp_123","with":"sam@example.com","constructor":"x"}')));
+  assert.deepEqual(named.map((p) => p.path), ["/children/0/props/input/constructor"]);
+  assert.match(named[0]!.message, /share_recipe has no input constructor/);
+  // A field the input inherits: Object.keys and the confirm sheet miss it, but a for...in over the press finds it.
+  const inherited = Object.assign(Object.create({ everyone: true }), { recipe: "rcp_123", with: "sam@example.com" });
+  assert.deepEqual(validateTree(app, withInput(inherited)), [{ path: "/children/0/props/input", message: "input is JSON: text, finite numbers, true, false, null, lists and plain objects, so no field reaches the app unchecked." }]);
+  // A value JSON drops or changes: the sheet would show it, but the app would get null or nothing.
+  for (const value of [NaN, Infinity, undefined, () => "sam@example.com"]) {
+    assert.deepEqual(validateTree(app, withInput({ recipe: "rcp_123", with: value })).map((p) => p.path), ["/children/0/props/input/with"], String(value));
+  }
+  assert.deepEqual(validateTree(app, withInput({ recipe: "rcp_123", with: { to: "sam@example.com", also: Object.create({ everyone: true }) } })).map((p) => p.path), ["/children/0/props/input/with/also"]);
+  assert.deepEqual(validateTree(app, withInput(Object.assign(Object.create(null), { recipe: "rcp_123", with: "sam@example.com" }))), [], "an object with no prototype inherits nothing");
+});
+
+test("a confirm sheet names an id only from the input's own fields", () => {
+  const inherited = Object.assign(Object.create({ recipeTitle: "Lemon orzo" }), { recipe: "rcp_123", with: "sam@example.com" });
+  const rows = (actionButtonProps(app, "share_recipe", inherited).confirm as { fields: Json[] }).fields;
+  assert.deepEqual(rows[0], { label: "Recipe", value: "rcp_123" }, "a recipeTitle the input only inherits is no name");
+});
+
 test("a pointer never reaches an object's prototype: reads find nothing, writes write nothing, and the validators refuse it", () => {
   const before = Object.getOwnPropertyNames(Object.prototype).sort();
   for (const p of ["/__proto__/polluted", "/constructor/prototype/polluted", "/a/__proto__/toString"]) {

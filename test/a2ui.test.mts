@@ -12,6 +12,9 @@ import {
   HX_CATALOG_ID,
   loadCatalog,
   localComponentProblems,
+  MAX_DEPTH,
+  MAX_NODES,
+  MAX_SIZE,
   MCP_APP_MIME,
   mcpAppResource,
   mcpAppToolMeta,
@@ -19,10 +22,13 @@ import {
   resolveMessages,
   resolveSurface,
   validateMessages,
+  type Json,
   type Obj,
   type Resolved,
 } from "../src/a2ui.mts";
 import { catalog, main, renderCatalog } from "../src/a2ui-catalog.mts";
+import { defineAction, defineActions, field } from "../src/actions.mts";
+import { validateTree } from "../src/composed.mts";
 import recipe from "./fixtures/a2ui/recipe.actions.mts";
 
 const root = new URL("../", import.meta.url);
@@ -90,6 +96,64 @@ test("the validator takes a component, action or input name from the catalog onl
     assert.ok(validateMessages(app, create([{ id: "root", component: "ActionButton", action: name }])).some((p) => p.message.includes("not one of the app's actions")), `action ${name}`);
     assert.ok(validateMessages(app, create([{ id: "root", component: "ActionButton", action: "share_recipe", input: JSON.parse(`{"recipe":"r","with":"s@e.com",${JSON.stringify(name)}:true}`) }])).some((p) => p.message.includes(`share_recipe has no input ${name}`)), `input ${name}`);
   }
+});
+
+test("a required input named after an object's built-in counts as prepared only when the stream gives it (ouro-ui-core#90)", () => {
+  for (const name of ["constructor", "toString", "valueOf"]) {
+    const note = defineAction({ id: "share_note", consent: "write", label: "Share note", description: "Share a note.", agent: "Share one note with the person's team.", input: { [name]: field.string({ label: "Note", description: "The note's id." }) }, output: {}, cli: "note share" });
+    const cat = JSON.parse(renderCatalog(defineActions("notes", [note], { tool: "notes" })));
+    const button = (input: Obj) => [{ version: "1.0", createSurface: { surfaceId: "s", catalogId: cat.catalogId, components: [{ id: "root", component: "ActionButton", action: "share_note", input }] } }];
+    assert.deepEqual(validateMessages(cat, button({})).map((p) => p.message), [`share_note needs ${name} (Note) prepared before the person can press it.`], name);
+    assert.deepEqual(validateMessages(cat, button({ [name]: "n1" })), [], name);
+  }
+  // A key named __proto__ stays a field, even in a stream nobody validated, so validateTree sees it and refuses it.
+  const stream = create([{ id: "root", component: "ActionButton", action: "share_recipe", input: JSON.parse('{"recipe":"r","with":"s@e.com","__proto__":{"everyone":true}}') }]);
+  const tree = resolveSurface(app, applyMessages(stream).get("s")!)!;
+  assert.equal(Object.getPrototypeOf(tree.props.input), Object.prototype);
+  assert.ok(Object.hasOwn(tree.props.input as Obj, "__proto__"));
+  assert.ok(validateTree(loadCatalog(app), tree).some((p) => p.message.includes("share_recipe has no input __proto__")));
+});
+
+test("a stream too deep, too wide or too big to draw is refused, never a crash (ouro-ui-core#100)", () => {
+  const cards = (count: number, children: (i: number) => string[]) => create(Array.from({ length: count }, (_, i) => ({ id: i === 0 ? "root" : `c${i}`, component: "Card", children: children(i) })));
+  const chain = (count: number) => cards(count, (i) => (i === count - 1 ? [] : [`c${i + 1}`]));
+  const refused = (message: string) => [{ code: "VALIDATION_FAILED", surfaceId: "s", path: "", message }];
+  const tooMany = refused(`Surface s resolves to more than ${MAX_NODES} components; show fewer, or fewer list items.`);
+  const tooMuch = refused(`Surface s resolves to more than ${MAX_SIZE} characters of data; show less of it, or fewer list items.`);
+  assert.deepEqual([MAX_DEPTH, MAX_NODES, MAX_SIZE], [24, 5000, 1_000_000], "the limits Windows and Android refuse past");
+
+  // The issue's three streams. A chain of 20,000 components, each naming the next as its only child:
+  const deep = chain(20000);
+  assert.deepEqual(validateMessages(app, deep), [{ code: "VALIDATION_FAILED", surfaceId: "s", path: "/0/createSurface/components/24", message: "The tree is more than 24 components deep at c24; nest less." }]);
+  assert.ok("problems" in resolveMessages(app, deep));
+  assert.deepEqual(validateMessages(app, chain(24)), [], "24 deep is the limit");
+  // 20 components, each naming the next twice, which resolve to a million nodes:
+  const wide = cards(20, (i) => (i === 19 ? [] : [`c${i + 1}`, `c${i + 1}`]));
+  assert.deepEqual(validateMessages(app, wide), tooMany);
+  assert.deepEqual(resolveMessages(app, wide), { problems: tooMany });
+  // A template over 2,000 rows, each a List of the same 1,000 items: 2,001 nodes, but two million values copied.
+  const big = create([{ id: "root", component: "Stack", children: { componentId: "row", path: "/rows" } }, { id: "row", component: "List", items: { "@path": "/big" } }], { rows: Array.from({ length: 2000 }, (_, i) => i), big: Array(1000).fill("item") });
+  assert.deepEqual(validateMessages(app, big), tooMuch);
+
+  // Exactly at each limit draws; one past it doesn't.
+  const rows = (count: number) => create([{ id: "root", component: "Stack", children: { componentId: "row", path: "/rows" } }, { id: "row", component: "Text", text: "x" }], { rows: Array(count).fill(0) });
+  assert.deepEqual(validateMessages(app, rows(MAX_NODES - 1)), [], "the root and 4,999 rows");
+  assert.deepEqual(validateMessages(app, rows(MAX_NODES)), tooMany);
+  // A value costs one, a text one more per character, a list one more per item, and an object one more per key and
+  // per character of the key; each item and each key's value then costs its own. The pad Text costs one more than its
+  // length, so the surface is exactly at the limit when the pad is MAX_SIZE - 1 - cost long.
+  const shows = (value: Json, pad: number) => create([{ id: "root", component: "Card", children: ["pad", "v"] }, { id: "pad", component: "Text", text: "x".repeat(pad) }, { id: "v", component: "Text", text: { "@path": "/v" } }], { v: value });
+  for (const [value, cost] of [["", 1], [null, 1], [[], 1], [{}, 1], ["ab", 3], [["ab", 7], 7], [{ k: ["ab"] }, 8], [{ "": null }, 3]] as [Json, number][]) {
+    assert.deepEqual(validateMessages(app, shows(value, MAX_SIZE - 1 - cost)), [], `${JSON.stringify(value)} costs ${cost}`);
+    assert.deepEqual(validateMessages(app, shows(value, MAX_SIZE - cost)), tooMuch, `${JSON.stringify(value)} costs ${cost}`);
+  }
+  // A button's input read from the data once the tree is whole costs what it copies too.
+  const press = create([{ id: "root", component: "ActionButton", action: "share_recipe", input: { recipe: { "@path": "/r" }, with: "sam@example.com" } }], { r: "x".repeat(MAX_SIZE) });
+  assert.deepEqual(validateMessages(app, press), tooMuch);
+
+  // resolveSurface stops at the same node and size limits, so a caller that skips the validator can't exhaust memory.
+  assert.throws(() => resolveSurface(app, applyMessages(wide).get("s")!), { message: `A surface resolves to more than ${MAX_NODES} components; show fewer, or fewer list items.` });
+  assert.throws(() => resolveSurface(app, applyMessages(big).get("s")!), { message: `A surface resolves to more than ${MAX_SIZE} characters of data; show less of it, or fewer list items.` });
 });
 
 test("a stream can't write to an object's prototype through updateDataModel, and a catalog can't name a built-in as a component (ouro-ui-core#91)", () => {
