@@ -46,3 +46,4 @@ New decision records go here. Each has a "Prior art" section linking every find 
 | 2026-11-22 | [A chat asks for approval with a card from the action model](2026-11-22-chat-approval-cards.md) |
 | 2026-11-23 | [Ouro UI is the whole, Ouro HX is its components, and every public surface leads with one north star](2026-11-23-names-and-public-story.md) |
 | 2026-11-29 | [MessageList grows upward with a column-reverse scroller, and keeps `scrollTop` meaning what it always did](2026-11-29-messagelist-column-reverse.md) |
+| 2026-12-13 | [A chat asks a person to choose with a card of 1 to 5 options, and a reader takes back their answer](2026-12-13-chat-choice-cards.md) |
