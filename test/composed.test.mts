@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { loadCatalog, resolveMessages } from "../src/a2ui.mts";
-import { actionButtonProps, applyTreeUpdate, COMPONENTS, componentsFor, getPointer, INPUT_COMPONENTS, isDataPointer, personPress, PRESS_ORIGINS, resolveButton, setPointer, treeUpdateProblems, validateTree, type ComposedNode, type Json, type TreeProblem } from "../src/composed.mts";
+import { actionButtonProps, applyTreeUpdate, COMPONENTS, componentsFor, getPointer, INPUT_COMPONENTS, isDataPointer, MAX_NESTING, personPress, PRESS_ORIGINS, resolveButton, setPointer, treeUpdateProblems, validateTree, type ComposedNode, type Json, type TreeProblem } from "../src/composed.mts";
 import { PRESS_ORIGINS as ACTION_PRESS_ORIGINS } from "../src/actions.mts";
 import { MCP_APP_MIME, mcpAppResource, mcpAppToolMeta, mcpAppTreeResult, mcpAppTreeUpdateResult } from "../src/mcp-app.mts";
 
@@ -357,6 +357,59 @@ test("an update is JSON all the way down, and a tree given broken gives problems
   for (const broken of [{ id: "root", component: "Card", props: {} }, card([null as unknown as ComposedNode])]) {
     assert.ok(problemsOf(applyTreeUpdate(app, broken as ComposedNode, undefined, { nodes: [heading] })).length > 0);
   }
+});
+
+test("a tree or an update nested more than 256 lists and objects deep is refused, never a RangeError (ouro-ui-core#205)", () => {
+  const nested = (n: number): Json => JSON.parse("[".repeat(n) + "]".repeat(n));
+  const tooNested = (path: string): TreeProblem[] => [{ path, message: "This value is more than 256 lists and objects deep; nest less." }];
+  const tooLong = (path: string): TreeProblem[] => [{ path, message: "This pointer goes more than 256 lists and objects deep; nest less." }];
+  const chain = (count: number): ComposedNode => {
+    let top = card([]);
+    for (let i = 1; i < count; i++) top = card([top]);
+    return top;
+  };
+  assert.equal(MAX_NESTING, 256);
+
+  // The issue's three places. A button's input: the tree's root is one deep, so the button is three and its input five.
+  const shopping = (value: Json): ComposedNode => {
+    const b = clone(shop);
+    b.props.input = { recipe: value };
+    return card([b]);
+  };
+  for (const n of [1000, 5000, 20000]) assert.deepEqual(validateTree(app, shopping(nested(n))), tooNested(`/children/0/props/input/recipe${"/0".repeat(251)}`), `${n} deep`);
+  // A tree's children: each Card is two deep, itself and its children, so the 129th Card is the 257th.
+  assert.deepEqual(validateTree(app, chain(128)), [], "128 Cards, whose last children are 256 deep, is the limit");
+  for (const n of [129, 5000]) assert.deepEqual(validateTree(app, chain(n)), tooNested("/children/0".repeat(128)), `${n} Cards`);
+  // A tree that holds itself nests without end, so it is refused where it first holds itself.
+  const self = card([]);
+  self.children.push(self);
+  assert.deepEqual(validateTree(app, self), tooNested("/children/0"));
+  // An update: its data is two deep and each entry three, so a value is four.
+  const value = (n: number) => ({ data: [{ path: "/notes", value: nested(n) }] });
+  assert.deepEqual(treeUpdateProblems(app, value(253)), []);
+  for (const n of [254, 5000, 20000]) {
+    assert.deepEqual(treeUpdateProblems(app, value(n)), tooNested(`/data/0/value${"/0".repeat(253)}`), `${n} deep`);
+    assert.deepEqual(applyTreeUpdate(app, plan, {}, value(n)), { problems: tooNested(`/data/0/value${"/0".repeat(253)}`) });
+  }
+
+  // A pointer puts the value it writes one level deeper per segment, so a long one nests the data model as deep.
+  const at = (segments: number, v: Json) => ({ data: [{ path: "/a".repeat(segments), value: v }] });
+  assert.deepEqual(treeUpdateProblems(app, at(256, 1)), [], "a value 256 deep is the limit");
+  assert.deepEqual(treeUpdateProblems(app, at(257, 1)), tooLong("/data/0/path"));
+  assert.deepEqual(treeUpdateProblems(app, at(257, null)), tooLong("/data/0/path"), "setPointer makes each object on the way, even to delete");
+  assert.deepEqual(treeUpdateProblems(app, at(256, [])), tooNested("/data/0/value"));
+  // Before this limit, the next update cloned the 3,000-deep data model a write had left, and threw.
+  assert.deepEqual(applyTreeUpdate(app, plan, {}, at(3000, 1)), { problems: tooLong("/data/0/path") });
+  const deep = applyTreeUpdate(app, plan, {}, at(256, 1)) as { data: Json };
+  assert.deepEqual(problemsOf(applyTreeUpdate(app, plan, deep.data, { data: [{ path: "/b", value: 1 }] })), []);
+  // A field writes the person's answer at its value, so its pointer is held to the same depth.
+  const field = (segments: number): ComposedNode => card([{ id: "f", component: "TextField", props: { label: "Note", value: "/a".repeat(segments), type: "text", multiline: false }, children: [] }]);
+  assert.deepEqual(validateTree(app, field(256)), []);
+  assert.deepEqual(validateTree(app, field(257)), tooLong("/children/0/props/value"));
+  // The data an MCP Apps tree result starts its fields from is held to the same depth, at the sender.
+  const notes = (n: number) => () => mcpAppTreeResult({ text: "Notes", catalog: app, tree: plan, data: { notes: nested(n) } });
+  assert.doesNotThrow(notes(255), "the data is one deep, so its last list is the 256th");
+  for (const n of [256, 5000]) assert.throws(notes(n), { message: `the composed tree doesn't validate: /data/notes${"/0".repeat(255)} This value is more than 256 lists and objects deep; nest less.` });
 });
 
 test("MCP Apps carries an update to the tree the view draws, checked at the sender", () => {

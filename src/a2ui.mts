@@ -30,7 +30,10 @@ import {
   own,
   personPress,
   setPointer,
+  tooNested,
+  tooNestedAt,
   validateTree,
+  writeTooNested,
   type Catalog,
   type CatalogAction,
   type ComponentSpec,
@@ -51,6 +54,7 @@ export {
   INPUT_COMPONENTS,
   isBinding,
   localComponentProblems,
+  MAX_NESTING,
   PRESS_ORIGINS,
   pressOf,
   resolveButton,
@@ -78,14 +82,20 @@ export const EXTENSION = "bot_ouroboros_hx";
 export const ACTION_EXTENSION = "bot_ouroboros_action";
 
 // Windows' and Android's kits have the same three limits, with the same words (ourostack/ouro-ui-windows#22 and #25,
-// ourostack/ouro-ui-android#17), so they and this adapter refuse the same streams (ouro-ui-core#100).
+// ourostack/ouro-ui-android#17), so they and this adapter refuse the same streams (ouro-ui-core#100). A stream nested
+// past MAX_NESTING (composed.mts) is refused before any of them is counted.
 
 /**
- * How many components deep a surface's tree may go, each component counted at the depth where the walk from root
- * first meets it, as the kits count. A stream names children by id, so no JSON nesting limit bounds the tree's depth;
- * validateMessages refuses a stream past it, so a long chain can't exhaust the stack.
+ * How many components deep a surface's tree may go. A stream names children by id, so no JSON nesting limit bounds the
+ * tree's depth. validateMessages counts it on its walk from root, where it first meets each component, as the kits
+ * count; resolveSurface counts it in the tree it resolves, where a child two components share sits under each of them
+ * and can go deeper (ouro-ui-core#204). Past it, a stream is refused, so neither a long chain nor a shared child can
+ * exhaust the stack.
  */
 export const MAX_DEPTH = 24;
+
+/** The problem at the first component past MAX_DEPTH, in the words the kits share. */
+const deepAt = (id: string) => `The tree is more than ${MAX_DEPTH} components deep at ${id}; nest less.`;
 
 /**
  * How many nodes one surface may resolve to. A child that components share, or a template over a list, resolves once
@@ -302,6 +312,9 @@ export function validateMessages(catalogJson: unknown, messages: unknown): Probl
   const cat = loadCatalog(catalogJson);
   const problems: Problem[] = [];
   if (!Array.isArray(messages)) return [{ code: "VALIDATION_FAILED", path: "", message: "Send a list of A2UI messages." }];
+  // Checked first, without recursion, so no walk below can exhaust the stack (ouro-ui-core#205).
+  const nested = tooNestedAt(messages);
+  if (nested !== undefined) return [{ code: "VALIDATION_FAILED", ...tooNested(nested) }];
   const surfaces = new Map<string, Map<string, { comp: Record<string, unknown>; path: string }>>();
   messages.forEach((m, i) => {
     const at = `/${i}`;
@@ -351,7 +364,13 @@ export function validateMessages(catalogJson: unknown, messages: unknown): Probl
       return;
     }
     if (key === "updateDataModel") {
-      if (body.path !== undefined && (typeof body.path !== "string" || (body.path !== "" && !isDataPointer(body.path)))) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: `${at}/updateDataModel/path`, message: "path is a JSON pointer starting with /." });
+      const pointer = body.path === undefined ? "" : body.path;
+      if (typeof pointer !== "string" || (pointer !== "" && !isDataPointer(pointer))) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: `${at}/updateDataModel/path`, message: "path is a JSON pointer starting with /." });
+      else if ("value" in body) {
+        // The value lands one level deeper for each segment of its pointer, so the data model stays within MAX_NESTING.
+        const deep = writeTooNested(pointer, body.value, `${at}/updateDataModel/path`, `${at}/updateDataModel/value`);
+        if (deep) problems.push({ code: "VALIDATION_FAILED", surfaceId, ...deep });
+      }
       if (!("value" in body)) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: `${at}/updateDataModel/value`, message: "updateDataModel needs value (null deletes)." });
       return;
     }
@@ -389,7 +408,7 @@ export function validateMessages(catalogJson: unknown, messages: unknown): Probl
       if (seen.has(id) || !byId.has(id)) return;
       // The first component past MAX_DEPTH is reported, once a surface, and the walk goes no deeper.
       if (stack.length >= MAX_DEPTH) {
-        if (!deep) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: byId.get(id)!.path, message: `The tree is more than ${MAX_DEPTH} components deep at ${id}; nest less.` });
+        if (!deep) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: byId.get(id)!.path, message: deepAt(id) });
         deep = true;
         return;
       }
@@ -407,8 +426,10 @@ export function validateMessages(catalogJson: unknown, messages: unknown): Probl
     try {
       tree = resolveSurface(catalogJson, s);
     } catch (e) {
-      if (!(e instanceof TooBig)) throw e;
-      problems.push({ code: "VALIDATION_FAILED", surfaceId, path: "", message: `Surface ${surfaceId} ${e.rest}` });
+      // A child two components share resolves under each, so the resolved tree can go deeper than the walk above counts.
+      if (e instanceof TooDeep) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: byId?.get(e.id)?.path ?? "", message: e.message });
+      else if (e instanceof TooBig) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: "", message: `Surface ${surfaceId} ${e.rest}` });
+      else throw e;
       continue;
     }
     if (!tree || !byId) continue;
@@ -484,10 +505,20 @@ class TooBig extends Error {
   }
 }
 
+/** A surface that resolves deeper than MAX_DEPTH; `id` is the first component past it. */
+class TooDeep extends Error {
+  readonly id: string;
+  constructor(id: string) {
+    super(deepAt(id));
+    this.id = id;
+  }
+}
+
 /**
  * One surface as every renderer must show it, from a stream validateMessages accepts: it recurses once per level of the
- * tree and leaves MAX_DEPTH to the validator. Throws, as validateMessages reports, when the surface resolves to more
- * than MAX_NODES nodes or copies more than MAX_SIZE of data, so even a stream nobody validated can't exhaust memory.
+ * tree. Throws, as validateMessages reports, when the surface resolves more than MAX_DEPTH components deep, to more than
+ * MAX_NODES nodes or copies more than MAX_SIZE of data, so even a stream nobody validated can't exhaust the stack or
+ * memory.
  */
 export function resolveSurface(catalogJson: unknown, surface: Surface, options: ResolveOptions = {}): Resolved | null {
   const cat = loadCatalog(catalogJson);
@@ -518,7 +549,9 @@ export function resolveSurface(catalogJson: unknown, surface: Surface, options: 
     }
     return v;
   };
-  const node = (comp: Record<string, unknown>, scope: string): Resolved => {
+  // `depth` counts the node itself, so root is 1 and the first node past MAX_DEPTH is refused before it resolves.
+  const node = (comp: Record<string, unknown>, scope: string, depth: number): Resolved => {
+    if (depth > MAX_DEPTH) throw new TooDeep(String(comp.id));
     if (++nodes > MAX_NODES) throw new TooBig(`resolves to more than ${MAX_NODES} components; show fewer, or fewer list items.`);
     const name = String(comp.component);
     const spec = cat.components[name]!;
@@ -563,13 +596,13 @@ export function resolveSurface(catalogJson: unknown, surface: Surface, options: 
           if (Array.isArray(raw)) {
             for (const id of raw) {
               const c = surface.components.get(String(id));
-              if (c) children.push(node(c, scope));
+              if (c) children.push(node(c, scope, depth + 1));
             }
           } else if (isObj(raw)) {
             const base = scoped(scope, String(raw.path));
             const list = getPointer(surface.data, base);
             const tpl = surface.components.get(String(raw.componentId));
-            if (Array.isArray(list) && tpl) list.forEach((_, i) => children.push(node(tpl, `${base}/${i}`)));
+            if (Array.isArray(list) && tpl) list.forEach((_, i) => children.push(node(tpl, `${base}/${i}`, depth + 1)));
           }
           break;
         }
@@ -593,7 +626,7 @@ export function resolveSurface(catalogJson: unknown, surface: Surface, options: 
     if (isObj(comp["@accessibility"]) && comp["@accessibility"].label !== undefined) props["@label"] = asText(take(resolveValue(surface.data, scope, comp["@accessibility"].label)));
     return { id: String(comp.id), component: name, props, children };
   };
-  return live(cat, node(root, ""), surface.data, options, take);
+  return live(cat, node(root, "", 1), surface.data, options, take);
 }
 
 /** A pointer that starts at the data model's root. */

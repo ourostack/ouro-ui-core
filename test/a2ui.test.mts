@@ -13,6 +13,7 @@ import {
   loadCatalog,
   localComponentProblems,
   MAX_DEPTH,
+  MAX_NESTING,
   MAX_NODES,
   MAX_SIZE,
   MCP_APP_MIME,
@@ -154,6 +155,67 @@ test("a stream too deep, too wide or too big to draw is refused, never a crash (
   // resolveSurface stops at the same node and size limits, so a caller that skips the validator can't exhaust memory.
   assert.throws(() => resolveSurface(app, applyMessages(wide).get("s")!), { message: `A surface resolves to more than ${MAX_NODES} components; show fewer, or fewer list items.` });
   assert.throws(() => resolveSurface(app, applyMessages(big).get("s")!), { message: `A surface resolves to more than ${MAX_SIZE} characters of data; show less of it, or fewer list items.` });
+});
+
+test("a child two components share counts as deep as it resolves, so no stream resolves more than 24 deep (ouro-ui-core#204)", () => {
+  const depthOf = (n: Resolved): number => 1 + Math.max(0, ...n.children.map(depthOf));
+  // The issue's stream: root holds 20 chains of 22 Cards, and each chain ends in the first Card of the chain before it.
+  // The walk from root meets every Card within 24 levels; the first chain then resolves again under the second.
+  const components: Record<string, unknown>[] = [];
+  const rootKids: string[] = [];
+  for (let k = 0; k < 20; k++) {
+    const len = k === 0 ? 23 : 22;
+    for (let j = 0; j < len; j++) components.push({ id: `k${k}_${j}`, component: "Card", children: j < len - 1 ? [`k${k}_${j + 1}`] : k === 0 ? [] : [`k${k - 1}_0`] });
+    rootKids.push(`k${k}_0`);
+  }
+  const chains = create([{ id: "root", component: "Card", children: rootKids }, ...components]);
+  const atK01 = [{ code: "VALIDATION_FAILED", surfaceId: "s", path: "/0/createSurface/components/2", message: "The tree is more than 24 components deep at k0_1; nest less." }];
+  assert.deepEqual(validateMessages(app, chains), atK01, "under k1_21 > k0_0, k0_1 resolves 25 deep");
+  assert.deepEqual(resolveMessages(app, chains), { problems: atK01 });
+  assert.throws(() => resolveSurface(app, applyMessages(chains).get("s")!), { message: atK01[0]!.message });
+
+  // The smallest such stream: root holds c1, the first of a chain of Cards, and d, whose only child is c1 too.
+  const shared = (count: number) => create([{ id: "root", component: "Card", children: ["c1", "d"] }, ...Array.from({ length: count }, (_, i) => ({ id: `c${i + 1}`, component: "Card", children: i + 1 < count ? [`c${i + 2}`] : [] })), { id: "d", component: "Card", children: ["c1"] }]);
+  const exact = resolveMessages(app, shared(22)) as { surfaces: Record<string, Resolved> };
+  assert.equal(depthOf(exact.surfaces.s!), MAX_DEPTH, "under d, c22 resolves exactly 24 deep");
+  assert.deepEqual(validateMessages(app, shared(23)), [{ code: "VALIDATION_FAILED", surfaceId: "s", path: "/0/createSurface/components/23", message: "The tree is more than 24 components deep at c23; nest less." }]);
+
+  // resolveSurface counts it too, so a loop nobody validated stops at the limit instead of exhausting the stack.
+  const loop = create([{ id: "root", component: "Card", children: ["a"] }, { id: "a", component: "Card", children: ["root"] }]);
+  assert.throws(() => resolveSurface(app, applyMessages(loop).get("s")!), { message: "The tree is more than 24 components deep at root; nest less." });
+});
+
+test("a stream nested more than 256 lists and objects deep is refused, never a RangeError (ouro-ui-core#205)", () => {
+  const nested = (n: number): Json => JSON.parse("[".repeat(n) + "]".repeat(n));
+  const tooNested = (path: string, surfaceId?: string) => [{ code: "VALIDATION_FAILED", ...(surfaceId ? { surfaceId } : {}), path, message: "This value is more than 256 lists and objects deep; nest less." }];
+  const tooLong = (path: string) => [{ code: "VALIDATION_FAILED", surfaceId: "s", path, message: "This pointer goes more than 256 lists and objects deep; nest less." }];
+  assert.equal(MAX_NESTING, 256);
+  // The issue's stream: a component's @metadata nested n lists deep. The stream's list is one deep and the component
+  // five, so @metadata's outermost list is six deep and its 251st list inside that is the 257th.
+  const metadata = (n: number) => create([{ id: "root", component: "Text", text: "hi", "@metadata": nested(n) }]);
+  assert.deepEqual(validateMessages(app, metadata(251)), [], "256 deep is the limit");
+  for (const n of [252, 1000, 5000, 20000]) {
+    assert.deepEqual(validateMessages(app, metadata(n)), tooNested(`/0/createSurface/components/0/@metadata${"/0".repeat(251)}`), `${n} deep`);
+    assert.ok("problems" in resolveMessages(app, metadata(n)));
+  }
+
+  // A pointer puts the value it writes one level deeper per segment, so a long one nests the data model as deep as a
+  // nested value would, with the stream itself shallow.
+  const write = (path: string, value: Json) => [...create([{ id: "root", component: "Text", text: "hi" }]), { version: "1.0", updateDataModel: { surfaceId: "s", path, value } }];
+  const pointer = (segments: number) => "/a".repeat(segments);
+  assert.deepEqual(validateMessages(app, write(pointer(256), 1)), [], "a value 256 deep is the limit");
+  assert.deepEqual(validateMessages(app, write(pointer(256), null)), [], "null deletes, and deletes nothing deeper");
+  assert.deepEqual(validateMessages(app, write(pointer(257), 1)), tooLong("/1/updateDataModel/path"));
+  assert.deepEqual(validateMessages(app, write(pointer(257), null)), tooLong("/1/updateDataModel/path"), "setPointer makes each object on the way, even to delete");
+  assert.deepEqual(validateMessages(app, write(pointer(256), [])), tooNested("/1/updateDataModel/value", "s"));
+  assert.deepEqual(validateMessages(app, write(pointer(250), nested(7))), tooNested(`/1/updateDataModel/value${"/0".repeat(6)}`, "s"));
+  // Before this limit, a second write cloned the 3,000-deep data model the first had left, and threw.
+  const twice = [...write(pointer(3000), 1), { version: "1.0", updateDataModel: { surfaceId: "s", path: "/b", value: 1 } }];
+  assert.deepEqual(validateMessages(app, twice), tooLong("/1/updateDataModel/path"));
+  // A field writes the person's answer at its value, so its pointer is held to the same depth.
+  const field = (segments: number) => create([{ id: "root", component: "TextField", label: "Note", value: { "@path": pointer(segments) } }]);
+  assert.deepEqual(validateMessages(app, field(256)), []);
+  assert.deepEqual(validateMessages(app, field(257)), tooLong("/0/createSurface/components/0/value"));
 });
 
 test("a stream can't write to an object's prototype through updateDataModel, and a catalog can't name a built-in as a component (ouro-ui-core#91)", () => {

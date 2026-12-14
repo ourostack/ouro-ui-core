@@ -13,6 +13,16 @@ import { applyTreeUpdate, type ComposedNode, type Json } from "../src/composed.m
 import { renderCatalog } from "../src/a2ui-catalog.mts";
 import recipe from "../test/fixtures/a2ui/recipe.actions.mts";
 
+// A case's text is JSON.stringify's with two spaces an indent, except that a list or an object more than 32 levels deep
+// is written on one line, so a case nested past MAX_NESTING (invalid-too-nested) stays a few kilobytes.
+function caseText(v: unknown, indent = ""): string {
+  if (typeof v !== "object" || v === null || indent.length >= 64) return JSON.stringify(v) ?? "null";
+  const inner = `${indent}  `;
+  const items = Array.isArray(v) ? v.map((x) => caseText(x, inner)) : Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => `${JSON.stringify(k)}: ${caseText(x, inner)}`);
+  const [open, close] = Array.isArray(v) ? "[]" : "{}";
+  return items.length ? `${open}\n${inner}${items.join(`,\n${inner}`)}\n${indent}${close}` : `${open}${close}`;
+}
+
 const dir = new URL("../standard/hx/a2ui/", import.meta.url).pathname;
 const check = process.argv.includes("--check");
 const files = new Map<string, string>([
@@ -31,7 +41,7 @@ for (const name of (await readdir(casesDir)).filter((f) => f.endsWith(".json")).
   if (!cat) throw new Error(`${name}: catalog ${c.catalog} is not one of ${Object.keys(catalogs).join(", ")}.`);
   const expect = resolveMessages(cat, c.messages);
   if (name.startsWith("invalid-") !== "problems" in expect) throw new Error(`${name}: ${"problems" in expect ? `doesn't validate: ${JSON.stringify(expect.problems)}` : "validates, but its name says it shouldn't"}.`);
-  files.set(path, `${JSON.stringify({ description: c.description, ...(c.source ? { source: c.source } : {}), catalog: c.catalog, messages: c.messages, expect }, null, 2)}\n`);
+  files.set(path, `${caseText({ description: c.description, ...(c.source ? { source: c.source } : {}), catalog: c.catalog, messages: c.messages, expect })}\n`);
 }
 const updatesDir = new URL("../standard/hx/composed/updates/", import.meta.url).pathname;
 const updates = (await readdir(updatesDir)).filter((f) => f.endsWith(".json")).sort();
@@ -42,7 +52,7 @@ for (const name of updates) {
   if (!cat) throw new Error(`${name}: catalog ${c.catalog} is not one of ${Object.keys(catalogs).join(", ")}.`);
   const expect = applyTreeUpdate(loadCatalog(cat), c.tree, c.data, c.update);
   if (name.startsWith("invalid-") !== "problems" in expect) throw new Error(`${name}: ${"problems" in expect ? `doesn't apply: ${JSON.stringify(expect.problems)}` : "applies, but its name says it shouldn't"}.`);
-  files.set(path, `${JSON.stringify({ description: c.description, catalog: c.catalog, tree: c.tree, ...(c.data !== undefined ? { data: c.data } : {}), update: c.update, expect }, null, 2)}\n`);
+  files.set(path, `${caseText({ description: c.description, catalog: c.catalog, tree: c.tree, ...(c.data !== undefined ? { data: c.data } : {}), update: c.update, expect })}\n`);
 }
 let drift = 0;
 for (const [path, text] of files) {
