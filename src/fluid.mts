@@ -255,7 +255,8 @@ function parseVal(v: Json | undefined, at: string, cx: Ctx): Val | undefined {
 
 /** A list read from a reference: text that isn't a reference would be one word, never a list, so it is refused here. */
 function parseSource(v: string, at: string, cx: Ctx): Val | undefined {
-  if (!isRefText(v)) return no(cx, at, `${JSON.stringify(v)} is not a reference to a list. Fix: a pointer such as /recipe/steps, an item's ./steps, or a written-out list.`);
+  // A state is text, a flag, an index or a timer, and a press's value is text: neither is ever a list.
+  if (!isRefText(v) || v.startsWith("@") || v.startsWith("$")) return no(cx, at, `${JSON.stringify(v)} is not a reference to a list. Fix: a pointer such as /recipe/steps, an item's ./steps, or a written-out list.`);
   return parseVal(v, at, cx);
 }
 
@@ -1084,7 +1085,9 @@ function valueFits(type: StateType, v: unknown): boolean {
   if (type === "index") return Number.isSafeInteger(v) && (v as number) >= 0;
   if (v === null) return true;
   if (!isObj(v) || Object.keys(v).length !== 1) return false;
-  return Object.hasOwn(v, "endsAt") ? Number.isSafeInteger(v.endsAt) : Number.isSafeInteger(v.left) && (v.left as number) > 0;
+  // Own keys only: a value with another prototype never passes on a key it inherits.
+  if (Object.hasOwn(v, "endsAt")) return Number.isSafeInteger(v.endsAt);
+  return Object.hasOwn(v, "left") && Number.isSafeInteger(v.left) && (v.left as number) > 0;
 }
 
 /** Whether a frame names one of this program's views: the part of a frame carryRun can keep. */
