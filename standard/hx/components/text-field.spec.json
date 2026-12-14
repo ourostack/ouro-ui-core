@@ -137,6 +137,8 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
     "name.well-formed",
     "target.touch",
@@ -165,7 +167,13 @@
         "role": "textbox",
         "name": "Email, required",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Email, required"
+        }
+      ]
     },
     {
       "id": "password",
@@ -185,7 +193,17 @@
             "name": "Show password"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Password"
+        },
+        {
+          "role": "button",
+          "name": "Show password"
+        }
+      ]
     },
     {
       "id": "with-error",
@@ -198,7 +216,13 @@
         "role": "textbox",
         "name": "Recipe title",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Recipe title"
+        }
+      ]
     }
   ],
   "platforms": {

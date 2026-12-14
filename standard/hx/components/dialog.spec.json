@@ -101,6 +101,9 @@
   "claims": [
     "contrast.text",
     "dismiss.reachable",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
     "name.well-formed",
@@ -147,7 +150,19 @@
             "name": "Close"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        },
+        {
+          "slot": "footer"
+        },
+        {
+          "role": "button",
+          "name": "Close"
+        }
+      ]
     },
     {
       "id": "hidden-title",
@@ -166,7 +181,13 @@
             "name": "Close"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Close"
+        }
+      ]
     }
   ],
   "platforms": {

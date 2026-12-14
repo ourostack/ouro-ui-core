@@ -84,6 +84,8 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
     "name.well-formed",
     "target.touch",
@@ -127,7 +129,24 @@
             "name": "Cookbooks"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "slot": "header"
+        },
+        {
+          "role": "button",
+          "name": "Recipes"
+        },
+        {
+          "role": "button",
+          "name": "Inbox 12"
+        },
+        {
+          "role": "button",
+          "name": "Cookbooks"
+        }
+      ]
     },
     {
       "id": "collapsed-rail",
@@ -153,7 +172,17 @@
             "name": "Cookbooks"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Recipes"
+        },
+        {
+          "role": "button",
+          "name": "Cookbooks"
+        }
+      ]
     }
   ],
   "platforms": {

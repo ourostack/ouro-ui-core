@@ -52,6 +52,7 @@
     "lg": 32
   },
   "claims": [
+    "focus.order",
     "name.spoken",
     "name.well-formed",
     "theme.same-tree"
@@ -74,7 +75,8 @@
         "role": "status",
         "name": "Saving recipe",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

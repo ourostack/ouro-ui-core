@@ -94,6 +94,8 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
     "name.well-formed",
@@ -121,7 +123,13 @@
         "role": "checkbox",
         "name": "I agree to the terms, required",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "checkbox",
+          "name": "I agree to the terms, required"
+        }
+      ]
     },
     {
       "id": "mixed",
@@ -134,7 +142,13 @@
         "role": "checkbox",
         "name": "Whole basket",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "checkbox",
+          "name": "Whole basket"
+        }
+      ]
     }
   ],
   "platforms": {

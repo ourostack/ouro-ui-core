@@ -81,6 +81,8 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
     "name.well-formed",
@@ -120,7 +122,13 @@
             "name": "Grid"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "List"
+        }
+      ]
     }
   ],
   "platforms": {

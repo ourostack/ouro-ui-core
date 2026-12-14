@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ourostack/ouro-ui-core/blob/main/standard/hx/components/component.schema.json",
   "title": "Ouro HX component spec",
-  "description": "One component, specified once: its API, states, the tokens each part uses, the claims that apply, the accessibility contract on each platform, and conformance cases every platform renders and reads back. Each platform vendors the spec by hash and writes only the native rendering (docs/decisions/2026-11-14-native-kits.md). src/hx-specs.mts checks what a schema can't: claims, token names and cases against the API.",
+  "description": "One component, specified once: its API, states, the tokens each part uses, the claims that apply, the accessibility contract on each platform, and conformance cases every platform renders and reads back. Each platform vendors the spec by hash and writes only the native rendering (docs/decisions/2026-11-14-native-kits.md). src/hx-specs.mts checks what a schema can't: claims, token names, cases against the API, and each case's focus order against its agent tree.",
   "type": "object",
   "required": ["name", "version", "summary", "role", "properties", "slots", "events", "states", "tokens", "metrics", "claims", "accessibility", "cases", "platforms"],
   "additionalProperties": false,
@@ -84,12 +84,12 @@
       }
     },
     "cases": {
-      "description": "Conformance cases: an input, and what a person and an agent must observe. The agent reads the platform's accessibility tree.",
+      "description": "Conformance cases: an input, and what a person and an agent must observe. The agent reads the platform's accessibility tree; the focus order is where Tab goes.",
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["id", "props", "person", "agent"],
+        "required": ["id", "props", "person", "agent", "focusOrder"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
@@ -103,8 +103,18 @@
             "properties": {
               "role": { "enum": ["button", "text", "heading", "group", "listitem", "textbox", "image", "progressbar", "status", "checkbox"] },
               "name": { "type": "string" },
-              "focusable": { "type": "boolean" },
+              "focusable": { "description": "Whether Tab can reach it. A button, a checkbox or a text box can unless this is false.", "type": "boolean" },
               "children": { "type": "array", "items": { "type": "object", "required": ["role", "name"], "additionalProperties": false, "properties": { "role": { "enum": ["button", "text", "heading", "group", "listitem", "textbox", "image", "progressbar", "status", "checkbox"] }, "name": { "type": "string" } } } }
+            }
+          },
+          "focusOrder": {
+            "description": "The case's tab stops, in the order Tab reaches them; Shift+Tab goes back through them (claim focus.order). Each is a node of the agent tree, by its role and name, or a slot, which stands for the tab stops the app puts in it, in their own order. Empty when Tab passes it by.",
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "type": "object", "required": ["role", "name"], "additionalProperties": false, "properties": { "role": { "description": "Something a person operates: a button, a checkbox, a text box, or a row of a list the arrow keys move through. Words, headings and pictures are read, not stopped on.", "enum": ["button", "checkbox", "textbox", "listitem"] }, "name": { "type": "string", "minLength": 1 } } },
+                { "type": "object", "required": ["slot"], "additionalProperties": false, "properties": { "slot": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" } } }
+              ]
             }
           }
         }

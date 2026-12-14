@@ -55,6 +55,7 @@
     "placeholderContrast": 1.3
   },
   "claims": [
+    "focus.order",
     "motion.reduced",
     "name.spoken",
     "name.well-formed",
@@ -78,7 +79,8 @@
         "role": "text",
         "name": "Loading",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

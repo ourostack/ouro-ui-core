@@ -37,6 +37,7 @@
   },
   "claims": [
     "content.holds-still",
+    "focus.order",
     "motion.reduced",
     "theme.same-tree"
   ],
@@ -79,7 +80,25 @@
             "name": "Favourite"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Close"
+        },
+        {
+          "role": "button",
+          "name": "Share"
+        },
+        {
+          "role": "button",
+          "name": "Edit"
+        },
+        {
+          "role": "button",
+          "name": "Favourite"
+        }
+      ]
     },
     {
       "id": "hidden",
@@ -94,7 +113,8 @@
       "agent": {
         "role": "group",
         "name": ""
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

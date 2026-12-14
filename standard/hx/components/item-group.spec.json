@@ -58,6 +58,7 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
     "name.spoken",
     "name.well-formed",
     "text.reflows",
@@ -99,7 +100,8 @@
             "name": "Miso soup"
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "empty-message",
@@ -112,7 +114,8 @@
         "role": "text",
         "name": "No recipes yet",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

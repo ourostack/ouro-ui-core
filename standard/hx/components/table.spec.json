@@ -132,6 +132,8 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
     "name.well-formed",
     "target.touch",
@@ -187,7 +189,8 @@
             "name": "Rye bread, 18 h, 8"
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "hidden-caption",
@@ -230,7 +233,8 @@
             "name": "Rye bread, 18 h, 8"
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "sortable",
@@ -273,7 +277,17 @@
             "name": "Rye bread, 18 h, 8"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Recipe"
+        },
+        {
+          "role": "button",
+          "name": "Serves"
+        }
+      ]
     },
     {
       "id": "sorted",
@@ -318,7 +332,17 @@
             "name": "Herb salad, 10 min, 2"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Recipe"
+        },
+        {
+          "role": "button",
+          "name": "Serves, sorted descending"
+        }
+      ]
     },
     {
       "id": "row-links",
@@ -361,7 +385,21 @@
             "name": "Rye bread"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Braised short ribs"
+        },
+        {
+          "role": "button",
+          "name": "Herb salad"
+        },
+        {
+          "role": "button",
+          "name": "Rye bread"
+        }
+      ]
     },
     {
       "id": "empty",
@@ -392,7 +430,8 @@
             "name": "Nothing here yet."
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "empty-custom",
@@ -424,7 +463,8 @@
             "name": "No recipes match."
           }
         ]
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

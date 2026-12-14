@@ -103,6 +103,8 @@
     "outlineInset": 16
   },
   "claims": [
+    "keyboard.operable",
+    "focus.order",
     "name.spoken",
     "name.well-formed",
     "text.reflows",
@@ -133,7 +135,13 @@
         "role": "button",
         "name": "Braised short ribs",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Braised short ribs"
+        }
+      ]
     },
     {
       "id": "static-row",
@@ -146,7 +154,8 @@
         "role": "group",
         "name": "Lemon orzo",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

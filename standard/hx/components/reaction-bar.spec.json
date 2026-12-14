@@ -78,6 +78,8 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
     "name.well-formed",
     "target.touch",
@@ -116,7 +118,17 @@
             "name": "Love, 1"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Like, 3"
+        },
+        {
+          "role": "button",
+          "name": "Love, 1"
+        }
+      ]
     },
     {
       "id": "with-add",
@@ -142,7 +154,17 @@
             "name": "Add reaction"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Like, 2"
+        },
+        {
+          "role": "button",
+          "name": "Add reaction"
+        }
+      ]
     },
     {
       "id": "disabled",
@@ -164,7 +186,8 @@
             "name": "Like, 2"
           }
         ]
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

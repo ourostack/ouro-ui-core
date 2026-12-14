@@ -82,6 +82,7 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
     "name.spoken",
     "name.well-formed",
     "text.reflows",
@@ -109,7 +110,8 @@
         "role": "listitem",
         "name": "Ana, 9:41, See you at noon.",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "own-failed",
@@ -127,7 +129,8 @@
         "role": "listitem",
         "name": "You, 9:42, On my way., Not sent",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "system",
@@ -143,7 +146,8 @@
         "role": "listitem",
         "name": "Ouro, Ana joined the conversation.",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

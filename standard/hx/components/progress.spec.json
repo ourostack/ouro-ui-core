@@ -84,6 +84,7 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
     "name.spoken",
     "name.well-formed",
     "text.reflows",
@@ -109,7 +110,8 @@
         "role": "progressbar",
         "name": "Uploading photos",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "unknown",
@@ -121,7 +123,8 @@
         "role": "progressbar",
         "name": "Preparing your cookbook",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

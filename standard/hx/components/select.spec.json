@@ -104,6 +104,9 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
     "name.well-formed",
@@ -135,7 +138,13 @@
         "role": "button",
         "name": "Course, required",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Course, required"
+        }
+      ]
     },
     {
       "id": "chosen-with-error",
@@ -152,7 +161,13 @@
         "role": "button",
         "name": "Course",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Course"
+        }
+      ]
     }
   ],
   "platforms": {

@@ -80,7 +80,7 @@ docs/decisions/                   decision records, with their history from ouro
 
 ## What the components promise
 
-[`standard/hx/components.md`](standard/hx/components.md) holds eleven claims for Ouro HX's components on every platform: 44-point targets, no animated movement under Reduce Motion, names a screen reader speaks, names that are well formed (one line, with a letter or number, including the words shown, and no machine id), text that wraps at the largest sizes, 4.5:1 contrast (7:1 with increased contrast), announcements by urgency, toasts with an action that wait, a close control a screen reader can reach, content that holds still when controls show over it, and the same accessibility tree in every theme, in light and dark and with increased contrast. Each names the tests that prove it on each platform that does.
+[`standard/hx/components.md`](standard/hx/components.md) holds fourteen claims for Ouro HX's components on every platform: 44-point targets, a keyboard that does whatever a pointer does, a tab order each spec case fixes, focus that goes back to what opened a popup, no animated movement under Reduce Motion, names a screen reader speaks, names that are well formed (one line, with a letter or number, including the words shown, and no machine id), text that wraps at the largest sizes, 4.5:1 contrast (7:1 with increased contrast), announcements by urgency, toasts with an action that wait, a close control a screen reader can reach, content that holds still when controls show over it, and the same accessibility tree in every theme, in light and dark and with increased contrast. Each names the tests that prove it on each platform that does.
 
 ## Ouro AX for Apple
 

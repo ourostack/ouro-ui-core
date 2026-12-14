@@ -43,6 +43,7 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
     "name.spoken",
     "name.well-formed",
     "text.reflows",
@@ -75,7 +76,8 @@
             "name": "Serves, 6"
           }
         ]
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {
