@@ -1,6 +1,8 @@
 // Checks the shopping fixture's generated Swift: every door calls the one handler, the person-only action has no
-// App Intent and refuses with the typed refusal, and Reins' actions come from the same declarations.
+// App Intent and refuses with the typed refusal, Reins' actions come from the same declarations, and a press by a
+// pointer, the keyboard or assistive technology makes one identical call that only its record tells apart.
 import AppIntents
+import AppKit
 import Foundation
 import OuroReins
 
@@ -108,8 +110,71 @@ func check() async throws {
     expect(RemoveShoppingListItemIntent(RemoveShoppingListItemInput(id: "i1")).input == RemoveShoppingListItemInput(id: "i1"), "a list field stays off the Swift input and the intent")
     expect(ReinsAction.removeShoppingListItem().input == .object(properties: ["id": .string], required: ["id"]), "a list field stays off Reins")
 
+    // The person's door: one action pressed by a pointer, by the keyboard and by assistive technology makes one
+    // identical call, and only the record says which origin pressed it.
+    expect(OuroPressOrigin.allCases.map(\.rawValue) == ["pointer", "keyboard", "assistive-technology"], "the origins are core's PRESS_ORIGINS, in order")
+    var recorded: [OuroActionCall] = []
+    var recordedErrors: [Bool] = []
+    OuroActions.called = { call, error in
+        recorded.append(call)
+        recordedErrors.append(error != nil)
+    }
+    calls.removeAll()
+    let flour = AddShoppingListItemInput(name: "flour", quantity: 500, unit: "g")
+    let button = AddShoppingListItemButton(flour)
+    for origin in OuroPressOrigin.allCases { await button.press(origin) }
+    expect(calls == [flour, flour, flour], "a pointer, the keyboard and assistive technology make one identical call")
+    expect(
+        recorded == OuroPressOrigin.allCases.map { OuroActionCall(action: "add_shopping_list_item", door: .person($0)) },
+        "each press is recorded at the person's door with its own origin"
+    )
+    expect(recorded.map(\.origin) == [.pointer, .keyboard, .assistiveTechnology] && recordedErrors == [false, false, false], "the record reads each origin, and no error")
+
+    // An App Intent is an agent's door, with no origin; Reins, the test door, calls the handler with no record.
+    recorded.removeAll()
+    _ = try await AddShoppingListItemIntent(flour).perform()
+    expect(recorded == [OuroActionCall(action: "add_shopping_list_item", door: .agent)] && recorded.first?.origin == nil, "the App Intent records the agent's door and no origin")
+    recorded.removeAll()
+    _ = await session.perform("addShoppingListItem", input: .object(["name": .string("eggs")]))
+    expect(recorded.isEmpty && calls.last?.name == "eggs", "Reins runs the handler with no record")
+
+    // A press that fails hands its error to failed, and the record hears it too.
+    struct Broken: Error {}
+    var failedWith: [String] = []
+    AddShoppingListItemAction.perform = { _ in throw Broken() }
+    AddShoppingListItemAction.failed = { error in failedWith.append(String(describing: type(of: error))) }
+    recorded.removeAll()
+    recordedErrors.removeAll()
+    await button.press(.keyboard)
+    expect(failedWith == ["Broken"], "a failed press hands its error to failed")
+    expect(recorded == [OuroActionCall(action: "add_shopping_list_item", door: .person(.keyboard))] && recordedErrors == [true], "a failed press is recorded, with its error")
+
+    // The person-only action has no intent, and its button is still the person's door, by every origin.
+    var orders: [PlaceGroceryOrderInput] = []
+    PlaceGroceryOrderAction.perform = { input in orders.append(input); return PlaceGroceryOrderOutput() }
+    recorded.removeAll()
+    let order = PlaceGroceryOrderButton(PlaceGroceryOrderInput(store: .corner))
+    for origin in OuroPressOrigin.allCases { await order.press(origin) }
+    expect(orders == Array(repeating: PlaceGroceryOrderInput(store: .corner), count: 3), "a person-only button makes one identical call from every origin")
+    expect(recorded.map(\.door) == [.person(.pointer), .person(.keyboard), .person(.assistiveTechnology)], "a person-only press is recorded at the person's door")
+    OuroActions.called = nil
+
+    // On macOS the button reads the event that ran its action: a key press is the keyboard, a click a pointer.
+    expect(OuroPressOrigin.ofButtonAction() == .pointer, "with no event to read, a button's action is a pointer's")
+    _ = NSApplication.shared
+    func origin(after event: NSEvent) -> OuroPressOrigin? {
+        NSApp.postEvent(event, atStart: true)
+        guard NSApp.nextEvent(matching: .any, until: .distantPast, inMode: .default, dequeue: true) != nil else { return nil }
+        return OuroPressOrigin.ofButtonAction()
+    }
+    let space = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)
+    let click = NSEvent.mouseEvent(with: .leftMouseUp, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0)
+    expect(space.flatMap { origin(after: $0) } == .keyboard, "Space on the focused button is the keyboard")
+    expect(click.flatMap { origin(after: $0) } == .pointer, "a click is a pointer")
+
     if failures.isEmpty {
         print("ok    generated Swift: one handler behind the intent, the button and Reins; person-only refuses")
+        print("ok    generated Swift: a pointer, the keyboard and assistive technology press one action into one identical call")
     } else {
         for failure in failures { print("FAIL  \(failure)") }
         exit(1)

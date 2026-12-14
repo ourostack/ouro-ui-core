@@ -36,6 +36,7 @@ pub use wait::{
     format_duration, is_wait, parse_duration, validate_wait, wait, wait_exit, wait_for, wait_text,
 };
 pub use work_event::{
-    WORK_EVENT_VERSION, WORK_KINDS, WorkActor, WorkEvent, WorkEventContext, WorkEventProblem,
-    WorkFold, WorkKind, actor_of, check_work_event, fold_work, work_event_of,
+    PRESS_ORIGINS, PressOrigin, WORK_EVENT_VERSION, WORK_KINDS, WorkActor, WorkEvent,
+    WorkEventContext, WorkEventProblem, WorkFold, WorkKind, actor_of, check_work_event, fold_work,
+    work_event_of,
 };

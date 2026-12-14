@@ -2,7 +2,7 @@
 
 For an app team (Spoonjoy first) moving its actions onto one declaration each. The why is [the decision record of 2026-11-13](../decisions/2026-11-13-agents-use-agent-interfaces.md); the design is [the spec](../superpowers/specs/2026-11-13-one-action-model-design.md); the promises are [the action claims](../../standard/ax/actions.md).
 
-You declare each action once in TypeScript. `ouro-actions.mts generate` writes its CLI command, MCP and WebMCP tools, web control props and component AX entry, App Intent, SwiftUI `Button(intent:)` and Reins action into a folder you commit. `check` and `compare-mcp` fail your CI when anything drifts from the declarations.
+You declare each action once in TypeScript. `ouro-actions.mts generate` writes its CLI command, MCP and WebMCP tools, web control props and component AX entry, App Intent, SwiftUI button and Reins action into a folder you commit. `check` and `compare-mcp` fail your CI when anything drifts from the declarations.
 
 ## 1. Vendor the generator
 
@@ -109,7 +109,7 @@ const ui = bindAx(shoppingListAx, twins);   // into the X-ray inventory's `ui`
 
 **MCP.** Serve your tools from `mcp.json`, and answer a call to a name in its `refusals` with that refusal. `mcp.json` is the one MCP door: don't also run web's `mcpTools()` over the commands, which would publish the same actions under other names (`list_add`) and descriptions, a second door that drifts.
 
-**Apple.** Add both Swift files to the app target. `OuroActions.swift` needs iOS 17 and macOS 14 (for `Button(intent:)`); `OuroActionsReins.swift` needs ouro-ui-apple's `OuroReins`, which needs iOS 18 and macOS 15, so put it in the target that already links Reins. Set each handler once at launch; the intent, the button and Reins all call it:
+**Apple.** Add both Swift files to the app target. `OuroActions.swift` needs iOS 17 and macOS 14; `OuroActionsReins.swift` needs ouro-ui-apple's `OuroReins`, which needs iOS 18 and macOS 15, so put it in the target that already links Reins. Set each handler once at launch; the intent, the button and Reins all call it:
 
 ```swift
 AddShoppingListItemAction.perform = { input in
@@ -138,7 +138,29 @@ struct Declined: Error {}
 ShareShoppingListAction.confirm = { input in if input.canEdit == true { throw Declined() } }   // in a test
 ```
 
+The generated button is the person's door. Its action and its accessibility action each call `<Action>Action.press(_:origin:)`, which runs the handler with the input alone, so every press makes the same call. It doesn't run the App Intent, so a consequential action's button doesn't ask the confirm question: the person's press is their yes, as on web, Windows and Android. Siri and Shortcuts run the intent, which still asks. A press that fails goes to `<Action>Action.failed`.
+
 An action that runs before its handler is set throws `OuroActionNotBound`. Reins includes person-only actions, because Reins stands in for the person's finger in tests; no production agent door does.
+
+### How a press arrived
+
+A call comes in by the person's door or an agent's (`CALL_DOORS`), and a press at the person's door also says how it arrived: `pointer`, `keyboard` or `assistive-technology` (`PRESS_ORIGINS`). The handler never gets the origin. The call's record does, so an audit entry or a work event can say how each action started. `actionCallProblems(call)` checks a record and names the fix for each broken rule.
+
+An origin is a hint, not proof that a person acted. A program can move the pointer, send keystrokes or drive the accessibility API, so never decide who acted, or what they may do, from an origin ([decision](../decisions/2026-12-13-press-origin.md)).
+
+- **Apple.** Set `OuroActions.called` to keep the record. It gets each call after the handler returns or throws, with the error. On macOS a key press records `keyboard`; on other Apple platforms a hardware keyboard's press records `pointer`, because SwiftUI's Button action doesn't say what pressed it. The App Intent records the agent's door whoever runs it (Siri, Shortcuts or a widget's button), and Reins calls the handler without a record.
+
+  ```swift
+  OuroActions.called = { call, error in
+      audit.record(action: call.action, origin: call.origin?.rawValue, failed: error != nil)
+  }
+  ```
+
+- **Composed UI.** Pass the origin to `personPress(button, confirmed, data, origin)` when your renderer knows it. A2UI's `actionMessage({ ..., origin })` sends it as `metadata.bot_ouroboros_action.origin`.
+- **Rust.** Set `WorkEventContext::origin` for a person's press, and `work_event_of` puts it on the work event. `check_work_event` refuses an unknown origin, and an origin on an agent's event.
+- **Web, Windows and Android** fill in their own press paths: [ourostack/ouro-ui#6188](https://github.com/ourostack/ouro-ui/issues/6188), [ourostack/ouro-ui-windows#96](https://github.com/ourostack/ouro-ui-windows/issues/96) and [ourostack/ouro-ui-android#103](https://github.com/ourostack/ouro-ui-android/issues/103).
+
+Checked by: test/actions.test.mts ("the press origins and the call doors are core's names, in order, and frozen"; "the Rust work event's press origins are the action model's, in order"; "a call's record: a person's press has an origin, an agent's call has none, and each broken rule names its fix"; "Swift: a press by any origin runs one handler with the same input; only the call's record has the door and origin"), `pnpm apple:check` ("generated Swift: a pointer, the keyboard and assistive technology press one action into one identical call"), test/composed.test.mts ("a press may say how it arrived; every origin sends the same action and input, and an unknown origin is refused"), test/a2ui.test.mts ("a pressed button's action message says how the press arrived, and every origin sends the same action and input") and rust/ouro-ax/tests/work_event.rs (`a_persons_press_carries_its_origin_and_every_origin_makes_the_same_event`, `origin_validation_names_the_problem_and_its_fix`).
 
 ## 5. Check in CI
 

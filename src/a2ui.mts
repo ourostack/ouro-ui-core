@@ -35,6 +35,7 @@ import {
   type ComposedNode,
   type Json,
   type Obj,
+  type PressOrigin,
   type Refusal,
   type ResolveOptions,
 } from "./composed.mts";
@@ -48,6 +49,7 @@ export {
   INPUT_COMPONENTS,
   isBinding,
   localComponentProblems,
+  PRESS_ORIGINS,
   pressOf,
   resolveButton,
   setPointer,
@@ -58,6 +60,7 @@ export {
   type LabelContext,
   type Obj,
   type Press,
+  type PressOrigin,
   type Prop,
   type PropKind,
   type Refusal,
@@ -522,10 +525,11 @@ export function resolveMessages(catalogJson: unknown, messages: readonly unknown
 
 /**
  * The A2UI `action` message a composed button sends when the person presses it (after confirming, for a
- * consequential one). A person-only button never sends one: it hands the person to the app's own screen.
+ * consequential one). A person-only button never sends one: it hands the person to the app's own screen. `origin`, how
+ * the press arrived, rides in Ouro's extension beside the consent, for the app's record of the call.
  */
-export function actionMessage(args: { surfaceId: string; sourceComponentId: string; button: Resolved; timestamp: string; confirmed?: boolean }): Obj {
-  const press = personPress(args.button, args.confirmed);
+export function actionMessage(args: { surfaceId: string; sourceComponentId: string; button: Resolved; timestamp: string; confirmed?: boolean; origin?: PressOrigin }): Obj {
+  const press = personPress(args.button, args.confirmed, undefined, args.origin);
   return {
     version: A2UI_VERSION,
     action: {
@@ -535,7 +539,7 @@ export function actionMessage(args: { surfaceId: string; sourceComponentId: stri
       timestamp: args.timestamp,
       userMessage: press.label,
       context: press.input,
-      metadata: { extensions: { [ACTION_EXTENSION]: { consent: press.consent, by: press.by, ...(press.confirmed ? { confirmed: true } : {}) } } },
+      metadata: { extensions: { [ACTION_EXTENSION]: { consent: press.consent, by: press.by, ...(press.confirmed ? { confirmed: true } : {}), ...(press.origin ? { origin: press.origin } : {}) } } },
     },
   };
 }
