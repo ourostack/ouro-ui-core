@@ -101,9 +101,9 @@ export interface FluidRun {
  */
 export interface FluidPress {
   on: string;
-  value?: string;
-  from?: string;
-  anchor?: string;
+  value?: string | undefined;
+  from?: string | undefined;
+  anchor?: string | undefined;
 }
 
 /** A problem: a JSON pointer into what was given (a program, a patch, a press or a write), and one sentence. */
