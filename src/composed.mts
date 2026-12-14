@@ -158,6 +158,23 @@ export const ACTION_BUTTON: ComponentSpec = {
   },
 };
 
+/**
+ * A button that changes what a surface shows, such as the next step or a look at the ingredients, and asks the app to
+ * do nothing: pressing it sends one of the surface's own events to its Fluid program (src/fluid.mts), never an action,
+ * so it needs no consent. It joins a catalog with a program (`fluidCatalog`), not HX's components, until Apple's tree
+ * view draws it. Decision: docs/decisions/2026-12-14-ouro-fluid.md.
+ */
+export const VIEW_BUTTON: ComponentSpec = {
+  description: "A button that changes what this surface shows, such as the next step or a look at the ingredients; it never asks the app to do anything.",
+  props: {
+    label: { description: "What pressing it shows, in a few words, such as \"Next step\".", required: true, type: { kind: "string" } },
+    event: { description: "The surface's own event it sends, by name.", required: true, type: { kind: "string" } },
+    value: { description: "What it sends with the event, such as the name of the item it picks.", type: { kind: "string" } },
+    emphasis: { description: "primary for the one main control on a surface; secondary for the rest.", type: { kind: "enum", values: ["primary", "secondary"], default: "secondary" } },
+    current: { description: "true when it stands for what the surface shows now, such as the item picked.", type: { kind: "boolean", default: false } },
+  },
+};
+
 // ---------------------------------------------------------------------------------------------------------------
 // The action and consent rules for a composed button
 // ---------------------------------------------------------------------------------------------------------------
@@ -222,7 +239,7 @@ export function localComponentProblems(local: unknown): string[] {
   for (const [name, spec] of Object.entries(local)) {
     const at = `component ${name}`;
     if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) problems.push(`${at}: a name starts with a capital letter and holds letters and digits.`);
-    if (Object.hasOwn(COMPONENTS, name) || name === "ActionButton") problems.push(`${at}: ${name} is Ouro HX's. Fix: give your own component another name, such as App${name}.`);
+    if (Object.hasOwn(COMPONENTS, name) || name === "ActionButton" || name === "ViewButton") problems.push(`${at}: ${name} is Ouro HX's. Fix: give your own component another name, such as App${name}.`);
     if (!isObj(spec) || typeof spec.description !== "string" || !spec.description || !isObj(spec.props)) {
       problems.push(`${at}: is { description, props }.`);
       continue;
@@ -522,9 +539,9 @@ export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 
 export const own = <T,>(record: Readonly<Record<string, T>>, key: string): T | undefined => (Object.hasOwn(record, key) ? record[key] : undefined);
 const BUTTON_PROPS = ["action", "label", "consent", "press", "input", "confirm", "handoff", "emphasis", "@label"];
 /** The prop holding the words each component shows as its own, which an `@label` naming it must include (WCAG 2.5.3). */
-const SHOWN_WORDS: Readonly<Record<string, string>> = Object.freeze({ ActionButton: "label", TextField: "label", Checkbox: "label", Select: "label", Heading: "text", Text: "text", Badge: "text", Alert: "title" });
+const SHOWN_WORDS: Readonly<Record<string, string>> = Object.freeze({ ActionButton: "label", ViewButton: "label", TextField: "label", Checkbox: "label", Select: "label", Heading: "text", Text: "text", Badge: "text", Alert: "title" });
 /** The prop that names each control and picture when no `@label` does: what a screen reader speaks for it. */
-const NAMED_BY: Readonly<Record<string, string>> = Object.freeze({ ActionButton: "label", TextField: "label", Checkbox: "label", Select: "label", Image: "description" });
+const NAMED_BY: Readonly<Record<string, string>> = Object.freeze({ ActionButton: "label", ViewButton: "label", TextField: "label", Checkbox: "label", Select: "label", Image: "description" });
 
 /**
  * A node's names against Ouro HX's accessible-name rule (`name.well-formed`): its `@label`, which includes the words the

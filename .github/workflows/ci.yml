@@ -85,6 +85,8 @@ jobs:
         run: pnpm actions:tools:check
       - name: Ouro HX's A2UI catalogs and conformance cases match their sources
         run: pnpm a2ui:check
+      - name: Ouro Fluid's conformance cases and program schema match the reference runtime
+        run: pnpm fluid:check
 
   rust-ax-core:
     name: Rust AX core
