@@ -249,3 +249,9 @@ test("a host part draws the app's own component, and a surface reads only throug
   const hxPart = compileFluid(cat, { ...p, views: { v: [{ part: "Heading", props: { text: "x" } }] } });
   assert.ok("problems" in hxPart && /Ouro HX's are blocks of their own/.test(hxPart.problems[0]!.message));
 });
+
+test("fluid.mts declares no top-level name the composed module or its adapters declare, so an app can bundle them as one file", async () => {
+  const declared = async (path: string) => new Set([...(await readFile(new URL(path, root), "utf8")).matchAll(/^(?:export\s+)?(?:const|let|function|interface|type|class|enum)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]!));
+  const fluid = await declared("src/fluid.mts");
+  for (const other of ["src/composed.mts", "src/mcp-app.mts", "src/a2ui.mts"]) assert.deepEqual([...(await declared(other))].filter((n) => fluid.has(n)), [], other);
+});
