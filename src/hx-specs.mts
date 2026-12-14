@@ -2,12 +2,14 @@
 // cases), which each platform vendors by hash and renders by hand (docs/decisions/2026-11-14-native-kits.md).
 // standard/hx/components/component.schema.json is the shape; this checks what a schema can't: that the claims are
 // exactly the ones whose appliesTo names the component, that every token exists, that every case uses the API, that
-// every name a case's agent reads is well formed (Ouro HX's accessible-name rule, standard/hx/accessible-names.md), and
+// every name a case's agent reads is well formed (Ouro HX's accessible-name rule, standard/hx/accessible-names.md),
 // that every case's focus order is stops of its agent tree in the order the tree reads, or slots it fills
-// (docs/decisions/2026-12-13-keyboard-and-focus.md).
+// (docs/decisions/2026-12-13-keyboard-and-focus.md), and that every behaviour case starts from a case, presses and
+// lands on what that case renders, and says where focus is around every key (standard/hx/behaviour.md).
 import { nameFault } from "./accessible-name.mts";
 import { APPLE_COLORS } from "./apple.mts";
 import type { HxClaimSet } from "./hx-claims.mts";
+import { INPUT_ORIGINS, type BehaviourCase, type ReplayTarget } from "./replay.mts";
 
 export interface SpecProperty { name: string; type: "string" | "boolean" | "number" | "enum" | "action"; description: string; required?: boolean; values?: string[]; default?: string | boolean | number }
 /** One tab stop of a case: a node of its agent tree, by role and name, or a slot, for the stops the app puts in it. */
@@ -25,6 +27,8 @@ export interface ComponentSpec {
   claims: string[];
   accessibility: { name: string; keyboard?: string; web: string; apple: string; windows: string; android?: string };
   cases: { id: string; props: Record<string, unknown>; slots?: Record<string, string>; person: string; agent: { role: string; name: string; focusable?: boolean; children?: { role: string; name: string }[] }; focusOrder: FocusStop[] }[];
+  /** Behaviour cases each kit replays (standard/hx/behaviour.md). */
+  behaviour?: BehaviourCase[];
 }
 
 /** The roles an agent reads as something a person presses or fills in, or as a picture: each needs a name. */
@@ -87,6 +91,7 @@ export function checkSpec(spec: ComponentSpec, claims: HxClaimSet): string[] {
     });
     problems.push(...focusOrderProblems(spec, c));
   }
+  problems.push(...behaviourProblems(spec));
   return problems;
 }
 
@@ -119,5 +124,83 @@ function focusOrderProblems(spec: ComponentSpec, c: ComponentSpec["cases"][numbe
     else read = index;
   }
   if (c.agent.focusable !== false && CONTROL_ROLES.includes(c.agent.role) && !c.focusOrder.some((s) => !("slot" in s) && s.role === c.agent.role && s.name === c.agent.name)) problems.push(`${at} leaves out the ${c.agent.role} "${c.agent.name}", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`);
+  return problems;
+}
+
+/** The state keys that read a property of the same name: a case can only change what the component has. */
+const STATE_PROPS = ["checked", "value"] as const;
+
+/**
+ * Behaviour cases: each starts from one of the spec's cases, and every target it presses or lands focus on is a node
+ * of that case's agent tree, its opener, or a slot the case fills. A key goes where focus is, so the case says where
+ * focus is before and after every key. Every event it says the app hears is one of the spec's, and a press carries the
+ * origin of the input that made it; on a control with a change event, such as a switch or a select, a press is how a
+ * person operates it and the app hears the change, so a case never lists the press. A spec's cases between them replay
+ * an input from every origin, since each origin must do what the others do.
+ */
+function behaviourProblems(spec: ComponentSpec): string[] {
+  const behaviour = spec.behaviour ?? [];
+  const problems: string[] = [];
+  const changes = spec.role === "control" && spec.events.some((e) => e.name === "change");
+  const ids = new Set<string>();
+  for (const b of behaviour) {
+    const at = `${spec.name}: behaviour ${b.id}`;
+    if (ids.has(b.id)) problems.push(`${at} is listed twice. Fix: give each behaviour case its own id.`);
+    ids.add(b.id);
+    const c = spec.cases.find((x) => x.id === b.start.case);
+    if (!c) {
+      problems.push(`${at} starts from case "${b.start.case}", which the spec doesn't have. Fix: use ${spec.cases.map((x) => x.id).join(", ")}.`);
+      continue;
+    }
+    const nodes = [c.agent, ...(c.agent.children ?? [])];
+    const { opener } = b.start;
+    if (opener && nodes.some((n) => n.role === opener.role && n.name === opener.name)) problems.push(`${at}'s opener is the ${opener.role} "${opener.name}", which case ${c.id}'s agent tree has too. Fix: name the opener apart from the component.`);
+    /** Why a target isn't something the case renders, with its fix; undefined when it is. */
+    const missing = (t: ReplayTarget): string | undefined => {
+      if (!("slot" in t)) {
+        if (nodes.some((n) => n.role === t.role && n.name === t.name) || (opener?.role === t.role && opener.name === t.name)) return undefined;
+        return `the ${t.role} "${t.name}", which is neither a node of case ${c.id}'s agent tree nor the opener. Fix: name one of them by its role and name, or a slot.`;
+      }
+      const slot = spec.slots.find((s) => s.name === t.slot);
+      if (!slot) return `slot "${t.slot}", which the spec doesn't have. Fix: use ${spec.slots.map((s) => s.name).join(", ") || "no slots"}.`;
+      if (slot.decorative) return `slot "${t.slot}", which is hidden from assistive technology, so nothing in it can be pressed or take focus. Fix: name something else.`;
+      const filled = c.slots?.[t.slot];
+      if (filled === undefined) return `slot "${t.slot}", which case ${c.id} leaves empty. Fix: start from a case that fills it.`;
+      if (t.name !== undefined && !filled.split(", ").includes(t.name)) return `"${t.name}" in slot ${t.slot}, which case ${c.id} fills with ${JSON.stringify(filled)}. Fix: name one of its items.`;
+      return undefined;
+    };
+    const stateProblems = (where: string, state: BehaviourCase["start"]["state"]) => {
+      for (const key of STATE_PROPS) if (state?.[key] !== undefined && !spec.properties.some((p) => p.name === key)) problems.push(`${at}${where} says what an agent reads as ${key}, but the spec has no ${key} property. Fix: leave it out.`);
+    };
+    stateProblems("'s start", b.start.state);
+    const startFocus = b.start.focus && missing(b.start.focus);
+    if (startFocus) problems.push(`${at} starts with focus on ${startFocus}`);
+    let focused = b.start.focus !== undefined;
+    b.steps.forEach(({ input, then }, i) => {
+      const step = `${at}'s step ${i + 1}`;
+      if ("key" in input) {
+        if (!focused) problems.push(`${step} presses ${input.key}, but the case doesn't say where focus is before it. Fix: give ${i === 0 ? "start.focus" : `step ${i}'s focus`}.`);
+        if (!then.focus) problems.push(`${step} presses ${input.key}, but doesn't say where focus lands. Fix: give its focus, since the next key goes there.`);
+      }
+      if ("press" in input && input.press !== "outside") {
+        const pressed = missing(input.press);
+        if (pressed) problems.push(`${step} presses ${pressed}`);
+      }
+      const landed = then.focus && missing(then.focus);
+      if (landed) problems.push(`${step} lands focus on ${landed}`);
+      stateProblems(`'s step ${i + 1}`, then.state);
+      for (const f of then.fires) {
+        if (!spec.events.some((e) => e.name === f.event)) problems.push(`${step} fires "${f.event}", which is not one of the spec's events. Fix: use ${spec.events.map((e) => e.name).join(", ") || "no events"}.`);
+        else if (f.event === "press" && changes) problems.push(`${step} fires press, but on a control with a change event a press is how a person operates it, and the app hears the change. Fix: list the change it makes, or nothing.`);
+        if (f.origin !== undefined && f.origin !== input.origin) problems.push(`${step} fires ${f.event} with origin "${f.origin}", but its input's origin is "${input.origin}". Fix: a press carries the origin it arrived by.`);
+      }
+      focused = then.focus !== undefined;
+    });
+  }
+  if (behaviour.length) {
+    const used = new Set<string>(behaviour.flatMap((b) => b.steps.map((s) => s.input.origin)));
+    const unused = INPUT_ORIGINS.filter((o) => !used.has(o));
+    if (unused.length) problems.push(`${spec.name}: no behaviour case replays an input from ${unused.join(" or ")}. Fix: add one, since every origin must do what the others do.`);
+  }
   return problems;
 }

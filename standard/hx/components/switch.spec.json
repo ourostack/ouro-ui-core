@@ -50,7 +50,7 @@
   "events": [
     {
       "name": "press",
-      "description": "The row is pressed."
+      "description": "The row is pressed, which turns it on or off: the app hears that as change, not as a press."
     },
     {
       "name": "change",
@@ -146,6 +146,122 @@
       ]
     }
   ],
+  "behaviour": [
+    {
+      "id": "space-turns-it-on-and-off",
+      "start": {
+        "case": "backups",
+        "focus": {
+          "role": "checkbox",
+          "name": "Nightly backups, required"
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Space"
+          },
+          "then": {
+            "state": {
+              "checked": true
+            },
+            "fires": [
+              {
+                "event": "change",
+                "value": true
+              }
+            ],
+            "focus": {
+              "role": "checkbox",
+              "name": "Nightly backups, required"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Space"
+          },
+          "then": {
+            "state": {
+              "checked": false
+            },
+            "fires": [
+              {
+                "event": "change",
+                "value": false
+              }
+            ],
+            "focus": {
+              "role": "checkbox",
+              "name": "Nightly backups, required"
+            },
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "pointer-turns-it-off",
+      "start": {
+        "case": "wifi"
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "pointer",
+            "press": {
+              "role": "checkbox",
+              "name": "Wi-Fi"
+            }
+          },
+          "then": {
+            "state": {
+              "checked": false
+            },
+            "fires": [
+              {
+                "event": "change",
+                "value": false
+              }
+            ],
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "assistive-technology-turns-it-off",
+      "start": {
+        "case": "wifi"
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "assistive-technology",
+            "press": {
+              "role": "checkbox",
+              "name": "Wi-Fi"
+            }
+          },
+          "then": {
+            "state": {
+              "checked": false
+            },
+            "fires": [
+              {
+                "event": "change",
+                "value": false
+              }
+            ],
+            "announce": []
+          }
+        }
+      ]
+    }
+  ],
   "platforms": {
     "web": {
       "type": "Switch (registry/ouro/components/ouro/switch)",
@@ -154,13 +270,13 @@
       ]
     },
     "apple": {
-      "type": "OuroSwitch (not yet built)"
+      "type": "OuroSwitch, bound to isOn"
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroSwitch (not yet built)"
+      "type": "Ouro.UI.Windows.OuroSwitch, a WinUI ToggleButton"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroSwitch (not yet built)"
+      "type": "bot.ouro.ui.hx.OuroSwitch, in Jetpack Compose (ourostack/ouro-ui-android)"
     }
   }
 }

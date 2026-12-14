@@ -39,6 +39,8 @@ standard/hx/motion-craft.md       Ouro HX's motion and craft rules, tokens and c
 standard/hx/updates.md            Ouro HX's rules for showing an app's update: its own window, never a Sheet, bar or modal
 templates/skills/                 reusable Ouro builder skills for motion review and UI stress testing
 standard/hx/components.claims.json  the same claims as data, published as dist/hx/components.claims.json
+standard/hx/behaviour.md          Ouro HX: the behaviour cases each kit replays on its Button, Switch, Select and Dialog, with inputs from a pointer, the keyboard and assistive technology
+src/replay.mts                    the comparison of what a kit observes as it replays a case with what the case says, with its cases in standard/hx/replay.cases.json
 standard/hx/accessible-names.md   Ouro HX: a name a screen reader speaks is one line, has a letter or number, includes the words shown and holds no machine id
 src/accessible-name.mts           that rule as code, with its cases in standard/hx/accessible-names.cases.json; pnpm hx:names copies it where it can't be imported
 standard/hx/same-tree.md          Ouro HX: in every theme, light and dark, and with increased contrast, each case reads the same accessibility tree
@@ -70,6 +72,7 @@ docs/decisions/                   decision records, with their history from ouro
 - `dist/windows/OuroTokens.cs` and `dist/windows/OuroTokens.xaml`: WinUI 3. `OuroTokens.Theme(OuroThemeName.Pearl).Colors(dark).Primary` is a `Windows.UI.Color`, `OuroTokens.Duration.Fast` is milliseconds, and `OuroTokens.Spring` gives Composition's `DampingRatio` and `Period`. The XAML is the default theme as a `ResourceDictionary`: `Ouro<Name>Color` and `Ouro<Name>Brush` in Light and Dark, `OuroRadius`, and a HighContrast dictionary that hands every brush to the system's contrast colours. WinUI's `Color` has no Display P3, so a colour outside sRGB is clipped and says so. Every colour equals Apple's to within one 8-bit step (`test/windows.test.mts`). Theme extras are Apple-only for now.
 - `dist/ax/apple.claims.json`: Ouro AX for Apple's claim set, byte for byte, for `ouro-ax-xray` in ouro-ui-apple.
 - `dist/hx/components.claims.json`: Ouro HX's component claims, byte for byte, which each platform's tests prove.
+- `dist/hx/ouro-replay.mts` and `dist/hx/replay.cases.json`: Ouro HX's comparison of what a kit observes as it replays a spec's behaviour cases with what each case says, byte for byte from `src/replay.mts`, and the cases every kit's copy of it passes ([the behaviour cases](standard/hx/behaviour.md)).
 - `dist/hx/ouro-accessible-name.mts` and `dist/hx/accessible-names.cases.json`: Ouro HX's accessible-name rule, byte for byte from `src/accessible-name.mts`, and the cases every kit's copy of it passes ([the rule](standard/hx/accessible-names.md)).
 - `dist/hx/ouro-same-tree.mts` and `dist/hx/same-tree.cases.json`: Ouro HX's comparison of a case's accessibility trees across themes, light and dark, and increased contrast, byte for byte from `src/same-tree.mts`, and the cases every kit's copy of it passes ([the rule](standard/hx/same-tree.md)).
 - `dist/hx/ouro-same-screen.mts`, `dist/hx/same-screen.cases.json` and `dist/hx/journeys/`: Ouro HX's comparison of a native screen's reading with web's and the command that runs it, byte for byte from `src/same-screen.mts`, the cases every kit's copy of it passes, and the journeys every kit runs ([the rule](standard/hx/same-screen.md)).
@@ -85,6 +88,8 @@ docs/decisions/                   decision records, with their history from ouro
 ## What the components promise
 
 [`standard/hx/components.md`](standard/hx/components.md) holds fourteen claims for Ouro HX's components on every platform: 44-point targets, a keyboard that does whatever a pointer does, a tab order each spec case fixes, focus that goes back to what opened a popup, no animated movement under Reduce Motion, names a screen reader speaks, names that are well formed (one line, with a letter or number, including the words shown, and no machine id), text that wraps at the largest sizes, 4.5:1 contrast (7:1 with increased contrast), announcements by urgency, toasts with an action that wait, a close control a screen reader can reach, content that holds still when controls show over it, and the same accessibility tree in every theme, in light and dark and with increased contrast. Each names the tests that prove it on each platform that does.
+
+The specs of Button, Switch, Select and Dialog also hold behaviour cases ([`standard/hx/behaviour.md`](standard/hx/behaviour.md)): a start, inputs from a pointer, the keyboard or assistive technology, and what must follow each, in what an agent reads, what the app hears, where focus lands and what is announced. Each kit replays them on its own components and prints a line per case for the cross-kit grid; the page links each kit's issue.
 
 ## Ouro AX for Apple
 

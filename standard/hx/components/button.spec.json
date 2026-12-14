@@ -195,6 +195,110 @@
       ]
     }
   ],
+  "behaviour": [
+    {
+      "id": "enter-and-space-press-it",
+      "start": {
+        "case": "action-write",
+        "focus": {
+          "role": "button",
+          "name": "Add to list"
+        }
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Enter"
+          },
+          "then": {
+            "fires": [
+              {
+                "event": "press",
+                "origin": "keyboard"
+              }
+            ],
+            "focus": {
+              "role": "button",
+              "name": "Add to list"
+            },
+            "announce": []
+          }
+        },
+        {
+          "input": {
+            "origin": "keyboard",
+            "key": "Space"
+          },
+          "then": {
+            "fires": [
+              {
+                "event": "press",
+                "origin": "keyboard"
+              }
+            ],
+            "focus": {
+              "role": "button",
+              "name": "Add to list"
+            },
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "pointer-presses-it",
+      "start": {
+        "case": "action-write"
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "pointer",
+            "press": {
+              "role": "button",
+              "name": "Add to list"
+            }
+          },
+          "then": {
+            "fires": [
+              {
+                "event": "press",
+                "origin": "pointer"
+              }
+            ],
+            "announce": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "assistive-technology-presses-it",
+      "start": {
+        "case": "action-write"
+      },
+      "steps": [
+        {
+          "input": {
+            "origin": "assistive-technology",
+            "press": {
+              "role": "button",
+              "name": "Add to list"
+            }
+          },
+          "then": {
+            "fires": [
+              {
+                "event": "press",
+                "origin": "assistive-technology"
+              }
+            ],
+            "announce": []
+          }
+        }
+      ]
+    }
+  ],
   "platforms": {
     "web": {
       "type": "Button (registry/ouro/components/ouro/button)",
