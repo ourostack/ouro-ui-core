@@ -34,7 +34,7 @@ export function replayCase(catalog: unknown, c: FluidCase): { problems: FluidPro
   const lowered = compileFluid(cat, c.program);
   if ("problems" in lowered) return { problems: lowered.problems };
   let f: CompiledFluid = lowered.fluid;
-  let program = c.program as FluidProgram;
+  let program = c.program as unknown as FluidProgram;
   let run: FluidRun = startRun(f);
   return c.script.map((entry) => {
     let problems: FluidProblem[] | undefined;
@@ -173,7 +173,7 @@ export function paneSizes(counts: readonly number[] = [1, 2, 4, 8, 16, 32]): { l
   const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
   const catalog = loadCatalog(JSON.parse(readFileSync(new URL("../standard/hx/a2ui/conformance/recipe.catalog.json", import.meta.url), "utf8")));
   const items = (at: string, where?: unknown) => ({ for: at, ...(where ? { where } : {}), key: "./name", each: [{ button: "{./name}", on: "open", with: "./name" }] });
-  const board = (blocks: unknown[]) => ({ fluid: 1, start: "board", state: { opened: { text: null } }, views: { board: blocks }, on: { open: [{ set: "opened", to: "$value" }] } }) as FluidProgram;
+  const board = (blocks: unknown[]) => ({ fluid: 1, start: "board", state: { opened: { text: null } }, views: { board: blocks }, on: { open: [{ set: "opened", to: "$value" }] } }) as unknown as FluidProgram;
   const local = {
     program: (panes: number) => board([{ row: Array.from({ length: panes }, (_, i) => ({ card: [{ heading: `Pane {/panes/${i}/title}`, level: 2 }, items(`/panes/${i}/items`)], id: `pane${i}` })), id: "panes" }]),
     delta: { state: { filter: { text: "" } }, blocks: { pane0: { card: [{ field: "Filter", bind: "@filter" }, items("/panes/0/items", { has: ["./name", "@filter"] })] } } },

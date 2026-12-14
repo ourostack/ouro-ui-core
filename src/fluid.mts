@@ -817,9 +817,8 @@ const truthy = (v: Json | undefined): boolean => !(v === undefined || v === null
 
 function evalCond(f: CompiledFluid, c: Cond, s: Scope): boolean {
   if ("truthy" in c) return truthy(evalRef(f, c.truthy, s)) !== (c.not === true);
-  if (c.op === "not") return !evalCond(f, c.c, s);
-  if (c.op === "all") return c.cs.every((x) => evalCond(f, x, s));
-  if (c.op === "any") return c.cs.some((x) => evalCond(f, x, s));
+  if ("c" in c) return !evalCond(f, c.c, s);
+  if ("cs" in c) return c.op === "all" ? c.cs.every((x) => evalCond(f, x, s)) : c.cs.some((x) => evalCond(f, x, s));
   const a = evalVal(f, c.a, s);
   const b = evalVal(f, c.b, s);
   if (c.op === "eq") return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

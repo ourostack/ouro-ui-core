@@ -34,6 +34,11 @@ const press = (f: CompiledFluid, run: FluidRun, on: string, now: number, extra: 
   if ("problems" in r) throw new Error(JSON.stringify(r.problems));
   return r;
 };
+const write = (f: CompiledFluid, run: FluidRun, pointer: string, value: Json): FluidRun => {
+  const r = writeFluid(f, run, pointer, value);
+  if ("problems" in r) throw new Error(JSON.stringify(r.problems));
+  return r.run;
+};
 const nodes = (n: ComposedNode): ComposedNode[] => [n, ...n.children.flatMap(nodes)];
 const words = (n: ComposedNode) => nodes(n).map((x) => x.props.text ?? x.props.label ?? x.props.title).filter((w): w is string => typeof w === "string");
 const find = (n: ComposedNode, id: string) => nodes(n).find((x) => x.id === id);
@@ -58,7 +63,7 @@ test("peek and resume: the person returns to the same step, with the timer still
   assert.deepEqual(run.values.timer, { endsAt: 603000 });
   const peek = press(f, run, "peekIngredients", 4000, { from: "peek-ingredients", anchor: "instruction" });
   assert.equal(peek.focus, "ingredients");
-  run = writeFluid(f, peek.run, "/@/query", "thyme").run as FluidRun;
+  run = write(f, peek.run, "/@/query", "thyme");
   assert.deepEqual(words(show(f, run, 5000).tree).filter((w) => w.includes(",")), ["Lemon thyme, 4 sprigs"]);
   const back = press(f, run, "back", 63000, { from: "back-to-step" });
   assert.deepEqual([back.focus, back.anchor], ["peek-ingredients", "instruction"]);
@@ -126,7 +131,7 @@ test("the same program lowers ahead and live alike, and a novel edit lowered liv
   const live = lower(JSON.parse(JSON.stringify(program)));
   let run = startRun(ahead);
   for (const [on, at] of [["next", 1], ["next", 2], ["startTimer", 3]] as const) run = press(ahead, run, on, at).run;
-  run = writeFluid(ahead, run, "/@/query", "lem").run as FluidRun;
+  run = write(ahead, run, "/@/query", "lem");
   assert.deepEqual(show(live, run, 10).tree, show(ahead, run, 10).tree);
   // A novel interaction the program never had: favourites, picked from the step and listed beside it.
   const patch: FluidPatch = {
