@@ -567,6 +567,11 @@ function checkProp(problems: TreeProblem[], key: string, p: Prop, v: unknown, at
       break;
     case "path":
       if (typeof v !== "string" || !isDataPointer(v)) bad("a JSON pointer into the data model, such as /servings");
+      else {
+        // The renderer writes the person's answer there (text, a number, true or false), so it is held to the same depth.
+        const deep = writeTooNested(v, null, at, at);
+        if (deep) problems.push(deep);
+      }
       break;
     case "terms":
       if (!Array.isArray(v) || !v.every((it) => isObj(it) && typeof it.term === "string" && typeof it.detail === "string" && Object.keys(it).length === 2)) bad("a list of { term, detail } text");
@@ -600,12 +605,68 @@ function confirmRowProblems(problems: TreeProblem[], id: string, a: CatalogActio
 }
 
 /**
+ * How many lists and objects deep a value core's validators read may nest (ouro-ui-core#205). It is counted from the
+ * value a validator is given (a stream, a tree or an update), which is one deep when it is a list or an object, and a
+ * value that holds itself nests without end. Each validator checks it first, without recursion, so none of its walks
+ * that recurse can exhaust the stack. A value written into the data model counts one level more for each segment of
+ * its pointer, so nothing a validator accepts leaves the data model deeper either. Every kit refuses past it with the
+ * same words once it adopts it (ourostack/ouro-ui-windows#102, ourostack/ouro-ui-android#109,
+ * ourostack/ouro-ui-apple#316); its JSON reader must read deeper than this, so that its validator does the refusing.
+ */
+export const MAX_NESTING = 256;
+
+/**
+ * Where a value first nests more than MAX_NESTING lists and objects deep, in the order JSON.stringify writes it, or
+ * undefined. `above` is how many lists and objects the value sits inside. The walk keeps its own stack, so a value of
+ * any depth gets an answer, and a list or object inside itself is too deep where it first holds itself.
+ */
+export function tooNestedAt(value: unknown, at = "", above = 0): string | undefined {
+  const open = new Set<object>();
+  const stack: { node: Record<string, unknown>; keys: string[]; next: number; at: string }[] = [];
+  const enter = (v: unknown, p: string): string | undefined => {
+    if (typeof v !== "object" || v === null) return undefined;
+    if (above + stack.length >= MAX_NESTING || open.has(v)) return p;
+    open.add(v);
+    stack.push({ node: v as Record<string, unknown>, keys: Object.keys(v), next: 0, at: p });
+    return undefined;
+  };
+  let found = enter(value, at);
+  while (found === undefined && stack.length) {
+    const top = stack[stack.length - 1]!;
+    const key = top.keys[top.next++];
+    if (key === undefined) {
+      open.delete(top.node);
+      stack.pop();
+    } else found = enter(top.node[key], `${top.at}/${key.replace(/~/g, "~0").replace(/\//g, "~1")}`);
+  }
+  return found;
+}
+
+/** The problem every validator gives where a value nests past MAX_NESTING, in the words every kit shares. */
+export const tooNested = (path: string): TreeProblem => ({ path, message: `This value is more than ${MAX_NESTING} lists and objects deep; nest less.` });
+
+/**
+ * The problem with writing `value` at `pointer` when it would leave the data model nested past MAX_NESTING, or undefined.
+ * setPointer puts the value inside one list or object per segment, making each the data lacks, even to delete. A
+ * pointer that alone goes past the limit is refused at `pointerAt`; otherwise the value is, where it first goes past.
+ */
+export function writeTooNested(pointer: string, value: unknown, pointerAt: string, valueAt: string): TreeProblem | undefined {
+  const depth = pointer === "" || pointer === "/" ? 0 : segments(pointer).length;
+  if (depth > MAX_NESTING) return { path: pointerAt, message: `This pointer goes more than ${MAX_NESTING} lists and objects deep; nest less.` };
+  const at = tooNestedAt(value, valueAt, depth);
+  return at === undefined ? undefined : tooNested(at);
+}
+
+/**
  * Every problem in a composed tree against a catalog: each component is the catalog's, each prop is resolved and of its
  * kind, each name is well formed (Ouro HX's accessible-name rule), and each ActionButton is exactly what the catalog
- * says its action's button is, so no adapter and no sender can relabel a button or loosen its consent. An empty list
- * means it renders.
+ * says its action's button is, so no adapter and no sender can relabel a button or loosen its consent. A tree nested
+ * past MAX_NESTING has that one problem. An empty list means it renders.
  */
 export function validateTree(cat: Catalog, node: unknown, path = ""): TreeProblem[] {
+  // Checked first, without recursion, so the walk below can't exhaust the stack.
+  const nested = tooNestedAt(node, path);
+  if (nested !== undefined) return [tooNested(nested)];
   const problems: TreeProblem[] = [];
   const visit = (n: unknown, at: string): void => {
     if (!isObj(n) || typeof n.id !== "string" || typeof n.component !== "string" || !isObj(n.props) || !Array.isArray(n.children)) {
@@ -737,12 +798,16 @@ export interface TreeUpdate {
 
 /**
  * Every problem in an update that needs no tree: its shape, each node against the catalog (`validateTree`, at
- * `/nodes/<i>`) and each data path, which is absolute and never names an object's prototype (`isDataPointer`). A sender
- * checks this; `applyTreeUpdate` checks it too, then the ids and the tree it gives.
+ * `/nodes/<i>`) and each data path, which is absolute and never names an object's prototype (`isDataPointer`). An update
+ * nested past MAX_NESTING has that one problem, and so does a write that would leave the data model nested past it. A
+ * sender checks this; `applyTreeUpdate` checks it too, then the ids and the tree it gives.
  */
 export function treeUpdateProblems(cat: Catalog, update: unknown): TreeProblem[] {
   const shape = "An update is { nodes?, data? }: nodes replace the tree's nodes by id, and data sets values by JSON pointer.";
   if (!isObj(update)) return [{ path: "", message: shape }];
+  // Checked first, without recursion, so the walks below can't exhaust the stack.
+  const nested = tooNestedAt(update);
+  if (nested !== undefined) return [tooNested(nested)];
   const notJson = nonJsonAt(update, "", new Set());
   if (notJson !== undefined) return [{ path: notJson, message: "An update is JSON: text, finite numbers, true, false, null, lists and objects." }];
   const problems: TreeProblem[] = [];
@@ -758,6 +823,10 @@ export function treeUpdateProblems(cat: Catalog, update: unknown): TreeProblem[]
       data.forEach((d, i) => {
         if (!isObj(d) || !("value" in d) || d.value === undefined || Object.keys(d).some((k) => k !== "path" && k !== "value")) problems.push({ path: `/data/${i}`, message: "A data entry is { path, value }: value is JSON, and null deletes." });
         else if (typeof d.path !== "string" || !isDataPointer(d.path)) problems.push({ path: `/data/${i}/path`, message: "path is a JSON pointer into the data model, such as /servings, and never names __proto__, constructor or prototype." });
+        else {
+          const deep = writeTooNested(d.path, d.value, `/data/${i}/path`, `/data/${i}/value`);
+          if (deep) problems.push(deep);
+        }
       });
   }
   return problems;
