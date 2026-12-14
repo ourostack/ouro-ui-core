@@ -27,7 +27,7 @@ After each step, once its animations have settled, a kit reads the screen the wa
 - `focus`: its place in the focus order, from 1, when Tab reaches it. A step's stops are numbered 1, 2, 3 and on, each once, and at most one node is `focused`.
 - `box`: its `x`, `y`, `width` and `height` in points from the top-left corner of the journey's screen.
 
-Web's reading is the reference. Web records it in core beside the journey, as `journeys/<name>.web.json`, and web's CI keeps its live reading equal to it. Each native kit compares its live reading with web's recorded one.
+Web's reading is the reference. Web records it in core beside the journey, as `journeys/<name>.web.json` (the list journey's is [`list.web.json`](journeys/list.web.json)), and web's CI keeps its live reading equal to it. Each native kit compares its live reading with web's recorded one.
 
 ## How readings are compared
 
