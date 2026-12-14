@@ -196,6 +196,19 @@ test("sameScreenProblems says each difference nothing allows, with its fix, and 
   assert.deepEqual(sameScreenProblems(web, reading("android", {})), ['Android has no reading of step "open", which web read. Fix: read the screen after every step of the journey, on both.']);
 });
 
+test("web's recorded reading of each journey beside it is one readingProblems accepts, read at the journey's size", async () => {
+  const readings = (await readdir(new URL("standard/hx/journeys/", root))).filter((f) => f.endsWith(".web.json")).sort();
+  assert.ok(readings.includes("list.web.json"));
+  for (const file of readings) {
+    const journey = journeys.get(file.replace(/\.web\.json$/, ".journey.json"));
+    assert.ok(journey, `${file} reads no journey beside it`);
+    const reading = JSON.parse(await readFile(new URL(`standard/hx/journeys/${file}`, root), "utf8"));
+    assert.deepEqual(readingProblems(journey, reading), [], file);
+    assert.equal(reading.platform, "web", file);
+    assert.deepEqual(reading.screen, { width: journey.screen.width, height: journey.screen.height }, file);
+  }
+});
+
 test("journeyProblems accepts the journeys, and says what's wrong with a malformed one and how to fix it", () => {
   assert.ok(journeys.size >= 1);
   for (const [file, journey] of journeys) {
