@@ -15,11 +15,23 @@
   "$defs": {
     "name": {
       "type": "string",
-      "pattern": "^[a-z][A-Za-z0-9]*$"
+      "pattern": "^[a-z][A-Za-z0-9]*$",
+      "not": {
+        "enum": [
+          "constructor",
+          "prototype"
+        ]
+      }
     },
     "id": {
       "type": "string",
-      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+      "not": {
+        "enum": [
+          "constructor",
+          "prototype"
+        ]
+      }
     },
     "condition": {
       "oneOf": [
@@ -855,7 +867,13 @@
         "views": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype"
+              ]
+            }
           },
           "additionalProperties": {
             "$ref": "#/$defs/blocks"
@@ -865,7 +883,13 @@
         "state": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^[a-z][A-Za-z0-9]*$"
+            "pattern": "^[a-z][A-Za-z0-9]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype"
+              ]
+            }
           },
           "additionalProperties": {
             "$ref": "#/$defs/state"
@@ -874,7 +898,13 @@
         "on": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^[a-z][A-Za-z0-9]*$"
+            "pattern": "^[a-z][A-Za-z0-9]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype"
+              ]
+            }
           },
           "additionalProperties": {
             "type": "array",
@@ -910,7 +940,13 @@
         "views": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype"
+              ]
+            }
           },
           "additionalProperties": {
             "oneOf": [
@@ -926,7 +962,13 @@
         "state": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^[a-z][A-Za-z0-9]*$"
+            "pattern": "^[a-z][A-Za-z0-9]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype"
+              ]
+            }
           },
           "additionalProperties": {
             "oneOf": [
@@ -942,7 +984,13 @@
         "on": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^[a-z][A-Za-z0-9]*$"
+            "pattern": "^[a-z][A-Za-z0-9]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype"
+              ]
+            }
           },
           "additionalProperties": {
             "oneOf": [
@@ -961,7 +1009,13 @@
         "blocks": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype"
+              ]
+            }
           },
           "additionalProperties": {
             "oneOf": [
@@ -1003,7 +1057,13 @@
         "values": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^[a-z][A-Za-z0-9]*$"
+            "pattern": "^[a-z][A-Za-z0-9]*$",
+            "not": {
+              "enum": [
+                "constructor",
+                "prototype"
+              ]
+            }
           },
           "additionalProperties": {}
         },

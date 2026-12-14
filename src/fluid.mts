@@ -144,8 +144,12 @@ export type FluidStateType = "text" | "flag" | "index" | "timer";
 type StateType = FluidStateType;
 const STATE_TYPES: readonly StateType[] = ["text", "flag", "index", "timer"];
 const STATE_PROPS: Readonly<Record<StateType, readonly string[]>> = { text: [""], flag: [""], index: ["", "n", "count", "first", "last"], timer: ["", "left", "running", "paused", "done"] };
-const NAME = /^[a-z][A-Za-z0-9]*$/;
-const ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
+const NAME_SHAPE = /^[a-z][A-Za-z0-9]*$/;
+const ID_SHAPE = /^[A-Za-z][A-Za-z0-9_-]*$/;
+/** Names a pointer never follows (isSafePointer), so no state, event, view or block may take one. */
+const RESERVED = new Set(["constructor", "prototype"]);
+const NAME = { test: (name: string) => NAME_SHAPE.test(name) && !RESERVED.has(name) };
+const ID = { test: (name: string) => ID_SHAPE.test(name) && !RESERVED.has(name) };
 
 /** Whether a component is Ouro HX's own (or a button), which a program places with a block of its own, never a part. */
 const isHxName = (name: string) => Object.hasOwn(COMPONENTS, name) || name === "ActionButton" || name === "ViewButton";
@@ -247,6 +251,12 @@ function parseVal(v: Json | undefined, at: string, cx: Ctx): Val | undefined {
     return ref ? { ref } : undefined;
   }
   return { lit: v };
+}
+
+/** A list read from a reference: text that isn't a reference would be one word, never a list, so it is refused here. */
+function parseSource(v: string, at: string, cx: Ctx): Val | undefined {
+  if (!isRefText(v)) return no(cx, at, `${JSON.stringify(v)} is not a reference to a list. Fix: a pointer such as /recipe/steps, an item's ./steps, or a written-out list.`);
+  return parseVal(v, at, cx);
 }
 
 function parseTpl(v: Json | undefined, at: string, cx: Ctx): Tpl | undefined {
@@ -421,7 +431,7 @@ function compileBlock(b: Json, at: string, cx: BlockCtx): CBlock | undefined {
   for (const need of def.needs ?? []) if (b[need] === undefined) cx.problems.push({ path: `${at}/${need}`, message: `${kind} needs ${need}.` });
   const out: CBlock = { kind, at, props: {} };
   if (b.id !== undefined) {
-    if (typeof b.id !== "string" || !ID.test(b.id)) cx.problems.push({ path: `${at}/id`, message: "An id starts with a letter and holds letters, digits, - and _." });
+    if (typeof b.id !== "string" || !ID.test(b.id)) cx.problems.push({ path: `${at}/id`, message: "An id starts with a letter and holds letters, digits, - and _, and is never constructor or prototype." });
     else if (cx.ids.has(b.id)) cx.problems.push({ path: `${at}/id`, message: `${b.id} is also the id at ${cx.ids.get(b.id)}; an id names one block or view.` });
     else {
       cx.ids.set(b.id, at);
@@ -468,7 +478,7 @@ function compileBlock(b: Json, at: string, cx: BlockCtx): CBlock | undefined {
       break;
     case "list":
       if (typeof value === "string") {
-        out.source = parseVal(value, here, cx);
+        out.source = parseSource(value, here, cx);
         out.itemTpl = parseTpl(b.item ?? "{.}", `${at}/item`, { ...cx, item: true });
       } else if (Array.isArray(value)) {
         if (b.item !== undefined) cx.problems.push({ path: `${at}/item`, message: "item formats a list read from a reference; this list is written out." });
@@ -502,7 +512,7 @@ function compileBlock(b: Json, at: string, cx: BlockCtx): CBlock | undefined {
       else out.bind = bind;
       if (kind === "choose") {
         if (typeof b.options === "string") {
-          out.source = parseVal(b.options, `${at}/options`, cx);
+          out.source = parseSource(b.options, `${at}/options`, cx);
           out.itemTpl = [{ ref: { kind: "item", segs: [] } }];
         } else if (Array.isArray(b.options)) out.items = b.options.map((t, i) => parseTpl(t, `${at}/options/${i}`, cx) ?? []);
         else if (b.options !== undefined) cx.problems.push({ path: `${at}/options`, message: "options is a list of text, or a reference to one." });
@@ -561,7 +571,7 @@ function compileBlock(b: Json, at: string, cx: BlockCtx): CBlock | undefined {
             if (cond) out.partProps.push([key, { cond }]);
           }
         } else if ((t.kind === "strings" || t.kind === "terms") && typeof v === "string") {
-          const val = parseVal(v, where, cx);
+          const val = parseSource(v, where, cx);
           if (val) out.partProps.push([key, { val }]);
         } else if (t.kind === "strings" && Array.isArray(v)) out.partProps.push([key, { tpls: v.map((x, i) => parseTpl(x, `${where}/${i}`, cx) ?? []) }]);
         else {
@@ -580,7 +590,7 @@ function compileBlock(b: Json, at: string, cx: BlockCtx): CBlock | undefined {
     }
     case "for": {
       if (typeof value !== "string") cx.problems.push({ path: here, message: "for is a reference to a list." });
-      else out.source = parseVal(value, here, cx);
+      else out.source = parseSource(value, here, cx);
       const inner: BlockCtx = { ...cx, item: true };
       out.where = parseCond(b.where, `${at}/where`, inner);
       out.sort = parseVal(b.sort, `${at}/sort`, inner);
@@ -703,7 +713,7 @@ export function compileFluid(cat: Catalog, program: unknown): { fluid: CompiledF
       const at = `/state/${ptrEscape(name)}`;
       const types = isObj(decl) ? Object.keys(decl) : [];
       const type = types[0] as StateType | undefined;
-      if (!NAME.test(name)) problems.push({ path: at, message: "A state's name starts with a lower-case letter and holds letters and digits." });
+      if (!NAME.test(name)) problems.push({ path: at, message: "A state's name starts with a lower-case letter and holds letters and digits, and is never constructor or prototype." });
       else if (!isObj(decl) || types.length !== 1 || !STATE_TYPES.includes(type!)) problems.push({ path: at, message: 'A state is one of {"text": "" or null}, {"flag": false}, {"index": "/a/list"} or {"timer": null}.' });
       else {
         const start = decl[type!] as Json;
@@ -734,7 +744,7 @@ export function compileFluid(cat: Catalog, program: unknown): { fluid: CompiledF
   const ids = new Map<string, string>([[FLUID_ROOT, "the surface's own root"]]);
   for (const v of viewNames) {
     if (ids.has(v)) problems.push({ path: `/views/${ptrEscape(v)}`, message: `${v} is the surface's own root; give the view another name.` });
-    if (!ID.test(v)) problems.push({ path: `/views/${ptrEscape(v)}`, message: "A view's name starts with a letter and holds letters, digits, - and _." });
+    if (!ID.test(v)) problems.push({ path: `/views/${ptrEscape(v)}`, message: "A view's name starts with a letter and holds letters, digits, - and _, and is never constructor or prototype." });
     ids.set(v, `/views/${ptrEscape(v)}`);
   }
   const bx: BlockCtx = { ...base, cat: full, events: eventNames, ids, count: { blocks: 0 } };
@@ -758,7 +768,7 @@ export function compileFluid(cat: Catalog, program: unknown): { fluid: CompiledF
   const events: Record<string, CStep[]> = {};
   if (isObj(on))
     for (const [e, steps] of Object.entries(on)) {
-      if (!NAME.test(e)) problems.push({ path: `/on/${ptrEscape(e)}`, message: "An event's name starts with a lower-case letter and holds letters and digits." });
+      if (!NAME.test(e)) problems.push({ path: `/on/${ptrEscape(e)}`, message: "An event's name starts with a lower-case letter and holds letters and digits, and is never constructor or prototype." });
       events[e] = compileSteps(steps as Json, `/on/${ptrEscape(e)}`, { ...base, value: true }, viewNames);
     }
   if (problems.length) return { problems };
@@ -1056,17 +1066,29 @@ export function runProblems(f: CompiledFluid, run: unknown): FluidProblem[] {
   const stack = run.stack as unknown[];
   if (stack.length < 1 || stack.length > FLUID_MAX_STACK) problems.push({ path: "/stack", message: `A run's stack holds 1 to ${FLUID_MAX_STACK} views; this one holds ${stack.length}.` });
   stack.forEach((fr, i) => {
-    if (!isObj(fr) || typeof fr.view !== "string" || !Object.hasOwn(f.views, fr.view) || Object.keys(fr).some((k) => !["view", "focus", "anchor"].includes(k)) || (fr.focus !== undefined && typeof fr.focus !== "string") || (fr.anchor !== undefined && typeof fr.anchor !== "string")) problems.push({ path: `/stack/${i}`, message: `A frame is { view, focus?, anchor? }, its view one of this program's: ${Object.keys(f.views).join(", ")}.` });
+    if (!frameFits(f, fr) || Object.keys(fr as object).some((k) => !["view", "focus", "anchor"].includes(k)) || ((fr as Obj).focus !== undefined && typeof (fr as Obj).focus !== "string") || ((fr as Obj).anchor !== undefined && typeof (fr as Obj).anchor !== "string")) problems.push({ path: `/stack/${i}`, message: `A frame is { view, focus?, anchor? }, its view one of this program's: ${Object.keys(f.views).join(", ")}.` });
   });
   const values = run.values as Obj;
   for (const key of Object.keys(values)) if (!Object.hasOwn(f.states, key)) problems.push({ path: `/values/${ptrEscape(key)}`, message: `${key} is no state of this program. Fix: carryRun.` });
   for (const [name, type] of Object.entries(f.states)) {
     const v = values[name];
-    const ok = type === "text" ? typeof v === "string" || v === null : type === "flag" ? typeof v === "boolean" : type === "index" ? Number.isSafeInteger(v) && (v as number) >= 0 : v === null || (isObj(v) && Object.keys(v).length === 1 && (Number.isSafeInteger(v.endsAt) || (Number.isSafeInteger(v.left) && (v.left as number) > 0)));
-    if (!ok) problems.push({ path: `/values/${ptrEscape(name)}`, message: `${name} is ${type === "text" ? "text or null" : type === "flag" ? "true or false" : type === "index" ? "a whole number from 0" : "null, { endsAt } in whole milliseconds, or { left } in whole seconds above 0"}.` });
+    if (!valueFits(type, v)) problems.push({ path: `/values/${ptrEscape(name)}`, message: `${name} is ${type === "text" ? "text or null" : type === "flag" ? "true or false" : type === "index" ? "a whole number from 0" : "null, { endsAt } in whole milliseconds, or { left } in whole seconds above 0"}.` });
   }
   return problems;
 }
+
+/** Whether a value is one a state of this type holds: text or null, true or false, a whole number from 0, or a timer. */
+function valueFits(type: StateType, v: unknown): boolean {
+  if (type === "text") return typeof v === "string" || v === null;
+  if (type === "flag") return typeof v === "boolean";
+  if (type === "index") return Number.isSafeInteger(v) && (v as number) >= 0;
+  if (v === null) return true;
+  if (!isObj(v) || Object.keys(v).length !== 1) return false;
+  return Object.hasOwn(v, "endsAt") ? Number.isSafeInteger(v.endsAt) : Number.isSafeInteger(v.left) && (v.left as number) > 0;
+}
+
+/** Whether a frame names one of this program's views: the part of a frame carryRun can keep. */
+const frameFits = (f: CompiledFluid, fr: unknown): fr is Obj & { view: string } => isObj(fr) && typeof fr.view === "string" && Object.hasOwn(f.views, fr.view);
 
 /** Every problem with what a call was given: the time, the run, and data no deeper than MAX_NESTING. */
 function givenProblems(f: CompiledFluid, data: Json, run: FluidRun, now: number): FluidProblem[] {
@@ -1164,12 +1186,17 @@ export function pressFluid(f: CompiledFluid, data: Json, run: FluidRun, press: F
       }
       case "start": {
         const t = next.values[step.name];
+        let endsAt: number;
         if (step.seconds) {
           const given = evalVal(f, step.seconds, s);
           const secs = numberOf(given);
           if (secs === undefined || secs <= 0) return refuse(i, `start ${step.name} takes seconds above 0, as a number or as text such as "60"; got ${JSON.stringify(given ?? null)}.`);
-          next.values[step.name] = { endsAt: now + Math.round(secs * 1000) };
-        } else if (isObj(t) && typeof t.left === "number") next.values[step.name] = { endsAt: now + t.left * 1000 };
+          endsAt = now + Math.round(secs * 1000);
+        } else if (isObj(t) && typeof t.left === "number") endsAt = now + t.left * 1000;
+        else break;
+        // A deadline past what a whole number of milliseconds holds exactly would leave the run malformed.
+        if (!Number.isSafeInteger(endsAt)) return refuse(i, `start ${step.name} would end later than a run can hold. Fix: fewer seconds.`);
+        next.values[step.name] = { endsAt };
         break;
       }
       case "pause": {
@@ -1231,14 +1258,19 @@ export function writeFluid(f: CompiledFluid, run: FluidRun, pointer: string, val
  * type stays, a new state starts at its start value, a removed one goes, and the person stays on each view that is
  * still there (the start view when none is).
  */
-export function carryRun(f: CompiledFluid, run: FluidRun): FluidRun {
+export function carryRun(f: CompiledFluid, run: unknown): FluidRun {
+  const given = isObj(run) && isObj(run.values) ? run.values : {};
   const values: { [name: string]: Json } = {};
   for (const [name, type] of Object.entries(f.states)) {
-    const v = run.values?.[name];
-    const fits = type === "text" ? typeof v === "string" || v === null : type === "flag" ? typeof v === "boolean" : type === "index" ? typeof v === "number" && Number.isInteger(v) && v >= 0 : v === null || (isObj(v) && (typeof v.endsAt === "number" || typeof v.left === "number"));
-    values[name] = fits && v !== undefined ? structuredClone(v) : structuredClone(f.starts[name] ?? null);
+    const v = own(given, name);
+    values[name] = structuredClone((valueFits(type, v) ? v : f.starts[name]) as Json);
   }
-  const stack = (Array.isArray(run.stack) ? run.stack : []).filter((fr) => isObj(fr) && typeof fr.view === "string" && Object.hasOwn(f.views, fr.view)).slice(-FLUID_MAX_STACK).map((fr) => structuredClone(fr));
+  // Each frame keeps its view, and its focus and anchor only where they are text, so the run it gives is well formed.
+  const frames = isObj(run) && Array.isArray(run.stack) ? (run.stack as unknown[]) : [];
+  const stack = frames
+    .filter((fr) => frameFits(f, fr))
+    .slice(-FLUID_MAX_STACK)
+    .map((fr) => ({ view: fr.view, ...(typeof fr.focus === "string" ? { focus: fr.focus } : {}), ...(typeof fr.anchor === "string" ? { anchor: fr.anchor } : {}) }));
   return { values, stack: stack.length ? stack : [{ view: f.program.start }] };
 }
 
@@ -1320,7 +1352,7 @@ function replaceBlock(views: Obj, id: string, by: Json): boolean {
  * The composed update (`TreeUpdate`) that turns one render into the next, for a renderer that applies Ouro's updates
  * (`applyTreeUpdate`) and runs no program itself: each node whose own props or children's ids changed is replaced, and
  * each top-level data key that changed is set, or deleted with null. A key whose new value is null, which an update can't
- * set apart from deleting it, sends the whole data model instead. Trees with different roots, or an id twice, have no
+ * set apart from deleting it, or the empty key, whose pointer names the whole data model, sends the whole data model. Trees with different roots, or an id twice, have no
  * update by id: a problem says to send the next tree whole.
  */
 export function updateBetween(prevTree: ComposedNode, prevData: Obj, nextTree: ComposedNode, nextData: Obj): { update: TreeUpdate } | { problems: FluidProblem[] } {
@@ -1346,7 +1378,8 @@ export function updateBetween(prevTree: ComposedNode, prevData: Obj, nextTree: C
   };
   visit(prevTree, nextTree);
   const keys = [...new Set([...Object.keys(prevData), ...Object.keys(nextData)])].filter((k) => !sameJson(prevData[k], nextData[k]));
-  const nulls = keys.some((k) => Object.hasOwn(nextData, k) && nextData[k] === null);
-  const data = nulls ? [{ path: "/", value: structuredClone(nextData) as Json }] : keys.map((k) => ({ path: `/${ptrEscape(k)}`, value: Object.hasOwn(nextData, k) ? structuredClone(nextData[k]!) : null }));
+  // An update writes null as deleting, and the pointer of an empty key, "/", as the whole data model: either sends it whole.
+  const whole = keys.some((k) => k === "" || (Object.hasOwn(nextData, k) && nextData[k] === null));
+  const data = whole ? [{ path: "/", value: structuredClone(nextData) as Json }] : keys.map((k) => ({ path: `/${ptrEscape(k)}`, value: Object.hasOwn(nextData, k) ? structuredClone(nextData[k]!) : null }));
   return { update: { ...(nodes.length ? { nodes } : {}), ...(data.length ? { data } : {}) } };
 }

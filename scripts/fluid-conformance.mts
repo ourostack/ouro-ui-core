@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadCatalog as loadCatalogTs } from "../src/a2ui.mts";
 import type { ComposedNode, Json } from "../src/composed.mts";
 import { MAX_NESTING } from "../src/composed.mts";
@@ -87,7 +87,8 @@ export function replayCase(catalog: unknown, c: FluidCase, api: FluidApi = coreA
 export function fluidSchema(): Record<string, unknown> {
   const ref = (name: string) => ({ $ref: `#/$defs/${name}` });
   const nullable = (name: string) => ({ oneOf: [ref(name), { type: "null" }] });
-  const byName = (value: unknown, pattern = "^[a-z][A-Za-z0-9]*$") => ({ type: "object", propertyNames: { pattern }, additionalProperties: value });
+  const reserved = { not: { enum: ["constructor", "prototype"] } };
+  const byName = (value: unknown, pattern = "^[a-z][A-Za-z0-9]*$") => ({ type: "object", propertyNames: { pattern, ...reserved }, additionalProperties: value });
   const mod: Record<string, unknown> = {
     id: ref("id"),
     when: ref("condition"),
@@ -153,8 +154,8 @@ export function fluidSchema(): Record<string, unknown> {
     "x-ouro-limits": { maxBytes: FLUID_MAX_BYTES, maxDepth: FLUID_MAX_DEPTH, maxBlocks: FLUID_MAX_BLOCKS, maxNodes: FLUID_MAX_NODES, maxStack: FLUID_MAX_STACK, maxNesting: MAX_NESTING },
     $ref: "#/$defs/program",
     $defs: {
-      name: { type: "string", pattern: "^[a-z][A-Za-z0-9]*$" },
-      id: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9_-]*$" },
+      name: { type: "string", pattern: "^[a-z][A-Za-z0-9]*$", ...reserved },
+      id: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9_-]*$", ...reserved },
       condition: { oneOf: [{ type: "string" }, { type: "object", minProperties: 1, maxProperties: 1, properties: { eq: { type: "array", minItems: 2, maxItems: 2 }, has: { type: "array", minItems: 2, maxItems: 2 }, not: ref("condition"), all: { type: "array", minItems: 1, items: ref("condition") }, any: { type: "array", minItems: 1, items: ref("condition") } }, additionalProperties: false }] },
       block: { oneOf: blocks },
       blocks: { type: "array", items: ref("block") },
@@ -229,9 +230,9 @@ export const FLUID_SCRIPT_MODULES = ["src/composed.mts", "src/mcp-app.mts", "src
  * imports and re-exports between the modules taken out, and every export set on `globalThis.OuroFluid`. It needs no
  * Node or browser API: `structuredClone`, where the engine lacks it, copies through JSON, which every value here is.
  */
-export function fluidScript(version: string): string {
+export function fluidScript(version: string, read: (path: string) => string = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8")): string {
   const parts = FLUID_SCRIPT_MODULES.map((path) => {
-    const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/^(?:import|export) \{[^}]*\} from "\.\/[a-z-]+\.mts";\n/gm, "");
+    const source = read(path).replace(/^(?:import|export) \{[^}]*\} from "\.\/[a-z-]+\.mts";\r?\n/gm, "");
     const js = stripTypeScriptTypes(source, { mode: "strip" });
     if (/^\s*(?:import\b|export\s*\{|export\s+\*)/m.test(js)) throw new Error(`${path} imports or re-exports in a way the plain script can't join. Fix: import and re-export only from ./<module>.mts, one statement each.`);
     return js;
@@ -259,9 +260,11 @@ export function fluidScript(version: string): string {
   ].join("\n");
 }
 
-const schemaPath = new URL("../standard/hx/fluid/program.schema.json", import.meta.url).pathname;
-const casesDir = new URL("../standard/hx/fluid/cases/", import.meta.url).pathname;
-const catalogsDir = new URL("../standard/hx/a2ui/conformance/", import.meta.url).pathname;
+const schemaPath = fileURLToPath(new URL("../standard/hx/fluid/program.schema.json", import.meta.url));
+const casesDir = fileURLToPath(new URL("../standard/hx/fluid/cases/", import.meta.url));
+const catalogsDir = fileURLToPath(new URL("../standard/hx/a2ui/conformance/", import.meta.url));
+/** A file's text with Windows line ends read as Unix ones, so a checkout that converts them compares the same. */
+const unixLines = (text: string) => text.replace(/\r\n/g, "\n");
 
 export async function readCases(): Promise<{ name: string; c: FluidCase; catalog: unknown }[]> {
   const names = (await readdir(casesDir)).filter((n) => n.endsWith(".json")).sort();
@@ -289,14 +292,14 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     const text = `${JSON.stringify({ description: c.description, catalog: c.catalog, data: c.data, program: c.program, script: c.script, expect }, null, 2)}\n`;
     const path = join(casesDir, name);
     if (!check) await writeFile(path, text);
-    else if ((await readFile(path, "utf8")) !== text) {
+    else if (unixLines(await readFile(path, "utf8")) !== text) {
       drift++;
       process.stderr.write(`fluid: ${name} differs from what the reference runtime gives. Fix: run pnpm fluid:generate and review the diff.\n`);
     }
   }
   const schema = `${JSON.stringify(fluidSchema(), null, 2)}\n`;
   if (!check) await writeFile(schemaPath, schema);
-  else if ((await readFile(schemaPath, "utf8").catch(() => "")) !== schema) {
+  else if (unixLines(await readFile(schemaPath, "utf8").catch(() => "")) !== schema) {
     drift++;
     process.stderr.write("fluid: standard/hx/fluid/program.schema.json differs from what src/fluid.mts's tables give. Fix: run pnpm fluid:generate and review the diff.\n");
   }
