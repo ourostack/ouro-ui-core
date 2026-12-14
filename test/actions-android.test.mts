@@ -56,6 +56,16 @@ test("check finds drift, a missing file and a stray one", () => {
   assert.deepEqual(checkAndroid(shopping, android, files), []);
 });
 
+test("check accepts files an older ouro-actions-android stamped, and names a real drift at its own line (ouro-ui-core#123)", () => {
+  const older = new Map([...files].map(([name, text]) => [name, text.replace(/ouro-actions-android \d+\.\d+\.\d+/g, "ouro-actions-android 1.4.0")]));
+  assert.deepEqual([...older.keys()].filter((name) => older.get(name) !== files.get(name)).sort(), ["OuroActions.kt", "doors.json"], "the stamped files carry an older stamp");
+  assert.deepEqual(checkAndroid(shopping, android, older), [], "updating the generator alone does not drift");
+  older.set("doors.json", older.get("doors.json")!.replace('"set": "shopping"', '"set": "shoping"'));
+  assert.deepEqual(checkAndroid(shopping, android, older), [
+    `doors.json:3: drifted from its declaration: expected ${JSON.stringify('  "set": "shopping",')}, found ${JSON.stringify('  "set": "shoping",')}. Fix: change the declaration and run generate; never edit a generated file.`,
+  ]);
+});
+
 test("the CLI's usage error exits 2", async () => {
   assert.equal(await main([], silent), 2);
 });

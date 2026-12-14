@@ -1190,6 +1190,31 @@
       }
     }
   },
+  "sj-fold-shade": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [0.1569, 0.1373, 0.1137],
+      "alpha": 0.1,
+      "hex": "#28231d"
+    },
+    "$description": "Shade along the fold of a two-page spread: charcoal at 10% by day, and black at 32% at night, so the crease still shows on the dark page",
+    "$extensions": {
+      "mode": {
+        "dark": {
+          "colorSpace": "srgb",
+          "components": [0, 0, 0],
+          "alpha": 0.32,
+          "hex": "#000000"
+        }
+      },
+      "bot.ouro": {
+        "web": false,
+        "css": "color-mix(in srgb, var(--sj-charcoal) 10%, transparent)",
+        "cssDark": "color-mix(in srgb, black 32%, transparent)"
+      }
+    }
+  },
   "sj-tracking-eyebrow": {
     "$type": "number",
     "$value": 0.18,

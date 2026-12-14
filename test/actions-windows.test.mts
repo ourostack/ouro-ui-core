@@ -68,6 +68,17 @@ test("check finds drift, a missing file and a stray one", () => {
   assert.match(problems.join("\n"), /stray\.json: not generated/);
 });
 
+test("check accepts files an older ouro-actions-windows stamped, and names a real drift at its own line (ouro-ui-core#123)", () => {
+  const older = new Map([...files].map(([name, text]) => [name, text.replace(/ouro-actions-windows \d+\.\d+\.\d+/g, "ouro-actions-windows 1.4.0")]));
+  assert.deepEqual([...older.keys()].filter((name) => older.get(name) !== files.get(name)).sort(), ["OuroActions.g.cs", "doors.json"], "the stamped files carry an older stamp");
+  assert.deepEqual(checkWindows(shopping, windows, older), [], "updating the generator alone does not drift");
+  older.set("doors.json", older.get("doors.json")!.replace('"set": "shopping"', '"set": "shoping"'));
+  assert.deepEqual(checkWindows(shopping, windows, older), [
+    `doors.json:3: drifted from its declaration: expected ${JSON.stringify('  "set": "shopping",')}, found ${JSON.stringify('  "set": "shoping",')}. Fix: change the declaration and run generate; never edit a generated file.`,
+  ]);
+  assert.match(checkWindows(shopping, { ...windows, version: "1.0.1" }, older).join("\n"), /mcpb\.manifest\.json:4: drifted/, "the app's own version is not a stamp");
+});
+
 test("the committed fixture output matches the declarations (pnpm actions:windows:check)", async () => {
   for (const [name, text] of files) assert.equal(await readFile(new URL(`./fixtures/actions/generated-windows/${name}`, import.meta.url), "utf8"), text, name);
   const decl = new URL("./fixtures/actions/shopping.actions.mts", import.meta.url).pathname;

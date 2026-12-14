@@ -20,6 +20,17 @@ test("cookbook extras carry every sj colour, as a Swift case", async () => {
   assert.equal(extras.colors.find((c) => c.id === "sj-on-photo-muted")!.swift, "sjOnPhotoMuted");
 });
 
+test("Cookbook's fold shade is native only: its charcoal at 10% by day, black at 32% at night (ouro-ui-core#71)", async () => {
+  assert.equal((await readSet("cookbook")).get("sj-fold-shade")?.$extensions?.["bot.ouro"]?.web, false, "no web stylesheet writes it");
+  const { colors } = await themeExtras("cookbook");
+  const fold = colors.find((c) => c.id === "sj-fold-shade")!;
+  assert.deepEqual([hexAt(fold.light), hexAt(fold.dark)], ["#28231d at 10%", "#000000 at 32%"]);
+  assert.equal(rgbaToHex(fold.light), rgbaToHex(colors.find((c) => c.id === "sj-charcoal")!.light), "by day it is sj-charcoal");
+  const swift = await renderApple("test");
+  assert.match(swift, /\.sjFoldShade: Color\(\.sRGB, red: 0\.1569, green: 0\.1373, blue: 0\.1137, opacity: 0\.1\) \/\* #28231d at 10% \*\//);
+  assert.match(swift, /\.sjFoldShade: Color\(\.sRGB, red: 0\.0, green: 0\.0, blue: 0\.0, opacity: 0\.32\) \/\* #000000 at 32% \*\//);
+});
+
 test("extras resolve color-mix like the browser", async () => {
   const extras = await themeExtras("cookbook");
   const border = extras.colors.find((c) => c.id === "sj-border")!;

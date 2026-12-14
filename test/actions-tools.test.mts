@@ -83,6 +83,16 @@ test("check passes on what generate writes, and names a drift, a missing file an
   assert.match(checkTools(shopping, options, new Map([...files, ["extra.json", "{}"]]))[0]!, /extra\.json: not generated.*Fix: delete it/);
 });
 
+test("check accepts a tools.json an older ouro-actions-tools stamped, and names a real drift at its own line (ouro-ui-core#123)", () => {
+  const older = new Map([...files].map(([name, text]) => [name, text.replace(/ouro-actions-tools \d+\.\d+\.\d+/g, "ouro-actions-tools 1.4.0")]));
+  assert.notEqual(older.get("tools.json"), files.get("tools.json"), "tools.json carries an older stamp");
+  assert.deepEqual(checkTools(shopping, options, older), [], "updating the generator alone does not drift");
+  older.set("tools.json", older.get("tools.json")!.replace('"set": "shopping"', '"set": "shoping"'));
+  assert.deepEqual(checkTools(shopping, options, older), [
+    `tools.json:3: drifted from its declaration: expected ${JSON.stringify('  "set": "shopping",')}, found ${JSON.stringify('  "set": "shoping",')}. Fix: change the declaration and run generate; never edit a generated file.`,
+  ]);
+});
+
 test("the CLI checks the committed fixture and refuses a bad call", async () => {
   assert.equal(await main(["check", "test/fixtures/actions/shopping.actions.mts", "test/fixtures/actions/generated-tools"], silent), 0);
   assert.equal(await main(["check", "test/fixtures/actions/shopping.actions.mts"], silent), 2);

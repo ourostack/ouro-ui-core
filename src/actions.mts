@@ -1353,10 +1353,26 @@ export function renderActions(set: ActionSet): Map<string, string> {
   return files;
 }
 
-/** Every way `found` differs from what the set generates: a missing, extra or different file, at its first differing line. `only` checks just those files. */
-/** A projection without its generator's version, so files a newer ouro-actions would stamp differently still match. */
-const unstamped = (text: string) => text.replace(/\bouro-actions \d+\.\d+\.\d+\b/g, "ouro-actions");
+/** A projection without its generator's version: `ouro-actions 1.4.0` and `ouro-actions-windows 1.4.0` read as their names alone. */
+const unstamped = (text: string) => text.replace(/\b(ouro-actions(?:-[a-z]+)*) \d+\.\d+\.\d+\b/g, "$1");
 
+/**
+ * How a generated file differs from what generate writes, at its first line that differs once the generator's stamp
+ * is set aside, or undefined when they match. A file that differs only by an older release's stamp matches, and a real
+ * drift is named at its own line, not the stamp's (ouro-ui-core#123). Every projection's check uses it: this file's,
+ * Windows', Android's and the in-turn tools'.
+ */
+export function driftOf(path: string, expected: string, found: string): string | undefined {
+  if (found === expected || unstamped(found) === unstamped(expected)) return undefined;
+  // Line numbers are the same either way: a stamp is within one line.
+  const a = expected.split("\n");
+  const b = found.split("\n");
+  let i = 0;
+  while (i < a.length && b[i] !== undefined && unstamped(a[i]!) === unstamped(b[i]!)) i++;
+  return `${path}:${i + 1}: drifted from its declaration: expected ${JSON.stringify(a[i] ?? "<end of file>")}, found ${JSON.stringify(b[i] ?? "<end of file>")}. Fix: change the declaration and run generate; never edit a generated file.`;
+}
+
+/** Every way `found` differs from what the set generates: a missing, extra or different file, at its first differing line. `only` checks just those files. */
 export function checkGenerated(set: ActionSet, found: ReadonlyMap<string, string>, only?: ReadonlySet<string>): string[] {
   const expected = renderActions(set);
   const problems: string[] = [];
@@ -1367,14 +1383,8 @@ export function checkGenerated(set: ActionSet, found: ReadonlyMap<string, string
       problems.push(`${path}: missing. Fix: run generate.`);
       continue;
     }
-    if (have === text || unstamped(have) === unstamped(text)) continue;
-    // The first line that differs once the stamps are set aside, so a file an older ouro-actions stamped is reported where
-    // it really drifted, not at its generator line (#123). Line numbers are the same either way: the stamp is within one line.
-    const a = text.split("\n");
-    const b = have.split("\n");
-    let i = 0;
-    while (i < a.length && b[i] !== undefined && unstamped(a[i]!) === unstamped(b[i]!)) i++;
-    problems.push(`${path}:${i + 1}: drifted from its declaration: expected ${JSON.stringify(a[i] ?? "<end of file>")}, found ${JSON.stringify(b[i] ?? "<end of file>")}. Fix: change the declaration and run generate; never edit a generated file.`);
+    const drift = driftOf(path, text, have);
+    if (drift) problems.push(drift);
   }
   for (const path of found.keys()) if (!expected.has(path)) problems.push(`${path}: not generated from any declaration. Fix: delete it, or declare what it holds.`);
   return problems;
