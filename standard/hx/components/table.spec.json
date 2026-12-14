@@ -135,7 +135,8 @@
     "name.spoken",
     "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The table is named by its caption; each column by its header; a sorted column reads as sorted, ascending or descending. The agent tree flattens a row into one node named by its cells in order, joined by commas, and a header is a heading (a button when it sorts) there: the native kits keep the real header, row and cell roles. A linked row is named by its row header and opens its destination.",

@@ -372,6 +372,63 @@
         "apple": "ImmersiveControlsTests (Tests/OuroHXTests/ImmersiveControlsTests.swift): contentHoldsStill measures the content with the bars shown and hidden and finds the same size, and the placement tests put each bar in its band, beside a housing."
       },
       "fix": "Lay the controls over the content (an overlay, never a stack or a padding), give them no backing fill or dim, and keep the content's words out of the bands the controls stand in, as a book's margins do."
+    },
+    {
+      "id": "theme.same-tree",
+      "tier": "must",
+      "appliesTo": [
+        "button",
+        "empty",
+        "alert",
+        "sheet",
+        "toast",
+        "badge",
+        "card",
+        "item",
+        "text-field",
+        "avatar",
+        "page-header",
+        "skeleton",
+        "spinner",
+        "progress",
+        "separator",
+        "description-list",
+        "segmented-control",
+        "checkbox",
+        "sync-status",
+        "tabs",
+        "tab-bar",
+        "sidebar",
+        "dialog",
+        "confirm-dialog",
+        "select",
+        "switch",
+        "field",
+        "item-group",
+        "swipe-actions",
+        "reorderable",
+        "conversation-list",
+        "message",
+        "reaction-bar",
+        "message-list",
+        "composer",
+        "table",
+        "immersive-controls"
+      ],
+      "rule": "In every theme, in light and in dark, and with increased contrast, each spec case reads the same accessibility tree: the same roles, names, states, actions and focus order, node for node. A theme, the colour scheme and the contrast setting change only how a component looks.",
+      "why": "People who use a screen reader, voice control or a switch find a control by what it is and what it's called, and so do agents. When a theme renames a control, drops one, adds one or moves one in the focus order, a person who turned on dark mode at night or increased contrast to see better meets a different screen, and an agent that finds controls by role and name no longer finds them.",
+      "evidence": {
+        "basis": "hazard",
+        "source": "https://www.w3.org/WAI/WCAG22/Understanding/consistent-identification.html",
+        "finding": "WCAG 3.2.4's intent: \"people who use screen readers frequently navigate websites by recognizing familiar controls announced by assistive technologies\". A theme can change what they hear on every platform: CSS that hides a node takes it out of a name (https://www.w3.org/TR/accname-1.2/#comp_hidden_not_referenced), a ::before or ::after rule's text joins one (https://www.w3.org/TR/accname-1.2/#comp_name_from_content_pseudo_element_before), reading-flow changes the order a page is spoken and tabbed through (https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/reading-flow), a Windows theme dictionary can hold a Style, which sets any property (https://learn.microsoft.com/windows/apps/design/accessibility/high-contrast-themes), a SwiftUI view can read the colour scheme and Increase Contrast (https://developer.apple.com/documentation/swiftui/environmentvalues/colorschemecontrast), and Android loads any resource, a string included, by night mode (https://developer.android.com/guide/topics/resources/providing-resources). The rule, its settings, its comparison and its test cases are standard/hx/same-tree.md and same-tree.cases.json."
+      },
+      "checks": {
+        "web": "Not yet checked in web's components: reading each case's tree under every setting is ourostack/ouro-ui#6195. Core checks what web takes from it: in core's stylesheets, a theme's file, a .dark or .light rule and a prefers-color-scheme, prefers-contrast or forced-colors query set only custom properties and properties that change how a node looks, and nothing else reads what they set (test/same-tree.test.mts); src/same-tree.mts, the comparison, passes every case in standard/hx/same-tree.cases.json (test/same-tree.test.mts).",
+        "apple": "Not yet checked in Apple's components: reading each case's tree under every setting is ourostack/ouro-ui-apple#311. Core checks the comparison the kit ports: src/same-tree.mts passes every case in standard/hx/same-tree.cases.json (test/same-tree.test.mts).",
+        "windows": "Not yet checked in Windows' components: reading each case's tree under every setting is ourostack/ouro-ui-windows#97. Core checks what Windows takes from it: OuroTokens.xaml's Light, Dark and HighContrast dictionaries hold only Color, SolidColorBrush and StaticResource (test/windows.test.mts); src/same-tree.mts, the comparison, passes every case in standard/hx/same-tree.cases.json (test/same-tree.test.mts).",
+        "android": "Not yet checked in Android's components: reading each case's tree under every setting is ourostack/ouro-ui-android#104. Core checks the comparison the kit ports: src/same-tree.mts passes every case in standard/hx/same-tree.cases.json (test/same-tree.test.mts)."
+      },
+      "fix": "Let a theme, the colour scheme and the contrast setting change only colours, borders, corners, shadows, fonts and motion. Never pick a view, its words, its role, a state, an action or the focus order by them; when increased contrast needs a border or an underline, add it to the same node."
     }
   ]
 }

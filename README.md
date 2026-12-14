@@ -41,6 +41,8 @@ templates/skills/                 reusable Ouro builder skills for motion review
 standard/hx/components.claims.json  the same claims as data, published as dist/hx/components.claims.json
 standard/hx/accessible-names.md   Ouro HX: a name a screen reader speaks is one line, has a letter or number, includes the words shown and holds no machine id
 src/accessible-name.mts           that rule as code, with its cases in standard/hx/accessible-names.cases.json; pnpm hx:names copies it where it can't be imported
+standard/hx/same-tree.md          Ouro HX: in every theme, light and dark, and with increased contrast, each case reads the same accessibility tree
+src/same-tree.mts                 the comparison of those trees as code, with its cases in standard/hx/same-tree.cases.json
 standard/ax/surfaces/apple.md     Ouro AX for Apple: the App Intents surfaces and their claims
 standard/ax/surfaces/apple.claims.json  the same claims as data, published as dist/ax/apple.claims.json
 src/actions.mts                   the one action model: declare an action once, generate its CLI, MCP, WebMCP, web, App Intent, button and Reins
@@ -66,6 +68,7 @@ docs/decisions/                   decision records, with their history from ouro
 - `dist/ax/apple.claims.json`: Ouro AX for Apple's claim set, byte for byte, for `ouro-ax-xray` in ouro-ui-apple.
 - `dist/hx/components.claims.json`: Ouro HX's component claims, byte for byte, which each platform's tests prove.
 - `dist/hx/ouro-accessible-name.mts` and `dist/hx/accessible-names.cases.json`: Ouro HX's accessible-name rule, byte for byte from `src/accessible-name.mts`, and the cases every kit's copy of it passes ([the rule](standard/hx/accessible-names.md)).
+- `dist/hx/ouro-same-tree.mts` and `dist/hx/same-tree.cases.json`: Ouro HX's comparison of a case's accessibility trees across themes, light and dark, and increased contrast, byte for byte from `src/same-tree.mts`, and the cases every kit's copy of it passes ([the rule](standard/hx/same-tree.md)).
 - `dist/actions/ouro-actions.mts`: the one action model's generator, byte for byte from `src/actions.mts`, which apps vendor and run with Node; [the adopter guide](docs/guides/actions.md) says how.
 - `dist/actions/ouro-actions-tools.mts`: the in-turn tools projection, vendored beside it: `tools.json`, the function tools an agent harness hands its model, each with its Ouro AX card ([the adopter guide](docs/guides/actions.md#in-turn-tools-for-an-agent-harness)).
 - `dist/ax/actions.claims.json`: Ouro AX's action claims, byte for byte.
@@ -77,7 +80,7 @@ docs/decisions/                   decision records, with their history from ouro
 
 ## What the components promise
 
-[`standard/hx/components.md`](standard/hx/components.md) holds ten claims for Ouro HX's components on every platform: 44-point targets, no animated movement under Reduce Motion, names a screen reader speaks, names that are well formed (one line, with a letter or number, including the words shown, and no machine id), text that wraps at the largest sizes, 4.5:1 contrast (7:1 with increased contrast), announcements by urgency, toasts with an action that wait, a close control a screen reader can reach, and content that holds still when controls show over it. Each names the tests that prove it on each platform that does.
+[`standard/hx/components.md`](standard/hx/components.md) holds eleven claims for Ouro HX's components on every platform: 44-point targets, no animated movement under Reduce Motion, names a screen reader speaks, names that are well formed (one line, with a letter or number, including the words shown, and no machine id), text that wraps at the largest sizes, 4.5:1 contrast (7:1 with increased contrast), announcements by urgency, toasts with an action that wait, a close control a screen reader can reach, content that holds still when controls show over it, and the same accessibility tree in every theme, in light and dark and with increased contrast. Each names the tests that prove it on each platform that does.
 
 ## Ouro AX for Apple
 

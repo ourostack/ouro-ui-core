@@ -98,7 +98,8 @@
     "name.spoken",
     "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label, with required when it is; its state checked, not checked or mixed; then its error and description.",

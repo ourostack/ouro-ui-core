@@ -72,7 +72,8 @@
     "name.spoken",
     "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The group's label; each message is read as Message does, in the order sent.",

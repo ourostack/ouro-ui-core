@@ -94,7 +94,8 @@
     "name.spoken",
     "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The list by its label; each row by its title, then the unread label when it has new messages, then its time and preview; the open row is current; each row has a more button named by moreLabel and the title.",

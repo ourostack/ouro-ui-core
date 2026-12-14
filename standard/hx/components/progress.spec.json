@@ -86,7 +86,8 @@
     "contrast.text",
     "name.spoken",
     "name.well-formed",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label; its value is a whole percentage, or the indeterminate text.",

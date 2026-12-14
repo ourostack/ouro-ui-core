@@ -109,7 +109,8 @@
     "name.spoken",
     "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The box is named by its label; Send by its sendLabel, which it keeps while sending; \"Sending\" is announced once when sending turns on. A reason is read with the box.",

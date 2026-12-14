@@ -57,7 +57,8 @@
   "claims": [
     "motion.reduced",
     "name.spoken",
-    "name.well-formed"
+    "name.well-formed",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Loading, once for the group.",

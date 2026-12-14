@@ -20,14 +20,14 @@ test("every claim says how Apple proves it, and every component is covered", () 
 test("the Badge is one of HX's components, and the claims that fit a label cover it", () => {
   assert.ok((HX_COMPONENTS as readonly string[]).includes("badge"));
   const covering = set.claims.filter((c) => (c["appliesTo"] as string[]).includes("badge")).map((c) => c["id"]).sort();
-  assert.deepEqual(covering, ["contrast.text", "name.spoken", "name.well-formed", "text.reflows"]);
+  assert.deepEqual(covering, ["contrast.text", "name.spoken", "name.well-formed", "text.reflows", "theme.same-tree"]);
 });
 
-test("the Card and the Item are HX's components, covered by the claims about words", () => {
+test("the Card and the Item are HX's components, covered by the claims about words and the tree", () => {
   for (const name of ["card", "item"]) {
     assert.ok((HX_COMPONENTS as readonly string[]).includes(name));
     const covering = set.claims.filter((c) => (c["appliesTo"] as string[]).includes(name)).map((c) => c["id"]).sort();
-    assert.deepEqual(covering, ["contrast.text", "name.spoken", "name.well-formed", "text.reflows"]);
+    assert.deepEqual(covering, ["contrast.text", "name.spoken", "name.well-formed", "text.reflows", "theme.same-tree"]);
   }
 });
 

@@ -106,7 +106,8 @@
     "name.spoken",
     "name.well-formed",
     "text.reflows",
-    "contrast.text"
+    "contrast.text",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its title; a pressable row is described by its description too.",

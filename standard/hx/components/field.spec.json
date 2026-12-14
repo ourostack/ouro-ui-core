@@ -70,7 +70,8 @@
     "contrast.text",
     "name.spoken",
     "name.well-formed",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The label names the control, with required when it is; the error, then the description, are the control's help text.",

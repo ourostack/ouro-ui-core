@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "immersive-controls",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "Controls shown over content that fills the screen (a book's page, a photo, a video, a map): a bar at the top and a bar at the foot, laid over the content, which never moves for them.",
   "role": "group",
   "properties": [
@@ -37,7 +37,8 @@
   },
   "claims": [
     "content.holds-still",
-    "motion.reduced"
+    "motion.reduced",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Each bar's controls are named by their own labels; the bars add no name of their own.",

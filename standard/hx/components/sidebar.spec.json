@@ -87,7 +87,8 @@
     "name.spoken",
     "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label names the navigation; each item by its label, a badge read after it (\"Inbox 12\"), the current one marked; a collapsed item by its label alone.",

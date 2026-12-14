@@ -65,7 +65,8 @@
     "name.spoken",
     "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label names the navigation; each tab by its label, never its icon; the current one marked.",
