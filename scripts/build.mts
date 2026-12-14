@@ -8,6 +8,8 @@
 //   dist/ax/apple.claims.json     Ouro AX for Apple's claim set, byte for byte from standard/ax/surfaces/
 //   dist/hx/components/*.json     Ouro HX's component specs and their schema, byte for byte from standard/hx/components/
 //   dist/hx/components.claims.json  Ouro HX's component claims, byte for byte from standard/hx/
+//   dist/hx/ouro-replay.mts       Ouro HX's comparison of what a kit observes as it replays a spec's behaviour cases with what each case says, byte for byte from src/replay.mts, for kits and apps to vendor
+//   dist/hx/replay.cases.json     the comparison's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/hx/ouro-accessible-name.mts  Ouro HX's accessible-name rule, byte for byte from src/accessible-name.mts, for kits and apps to vendor
 //   dist/hx/accessible-names.cases.json  the rule's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/hx/ouro-same-tree.mts    Ouro HX's comparison of a case's accessibility trees across themes, light and dark, and increased contrast, byte for byte from src/same-tree.mts, for kits and apps to vendor
@@ -38,6 +40,7 @@ import { loadFeelSpec } from "../src/feel-spec.mts";
 import { nameProblems } from "../src/accessible-name.mts";
 import { loadHxClaimSet } from "../src/hx-claims.mts";
 import { checkSpec, type ComponentSpec } from "../src/hx-specs.mts";
+import { replayDifferences, type BehaviourStep, type ReplayDifference, type StepObservation } from "../src/replay.mts";
 import { SAME_TREE_SETTINGS, caseReadings, treeDifferences, type SameTreeCase } from "../src/same-tree.mts";
 import { BOX_TOLERANCE, compareScreens, journeyProblems, readingProblems, type Journey, type PlatformAllowances, type ScreenSteps } from "../src/same-screen.mts";
 import { renderAndroid } from "../src/android.mts";
@@ -105,6 +108,13 @@ for (const c of (JSON.parse(nameCases) as { cases: { why: string; name: string; 
   if (JSON.stringify(nameProblems(c.name, c.visible)) !== JSON.stringify(c.problems)) throw new Error(`standard/hx/accessible-names.cases.json: the rule doesn't give the case "${c.why}" its problems. Fix: the rule or the case.`);
 }
 files.set("hx/accessible-names.cases.json", nameCases);
+// Ouro HX's behaviour cases' comparison imports nothing either, and its cases ship only when it gives every one of them.
+files.set("hx/ouro-replay.mts", await vendored("src/replay.mts", []));
+const replayCases = await readFile(new URL("standard/hx/replay.cases.json", root), "utf8");
+for (const c of (JSON.parse(replayCases) as { cases: { why: string; steps: BehaviourStep[]; observed: StepObservation[]; differences: ReplayDifference[] }[] }).cases) {
+  if (JSON.stringify(replayDifferences(c, c.observed)) !== JSON.stringify(c.differences)) throw new Error(`standard/hx/replay.cases.json: the comparison doesn't give the case "${c.why}" its differences. Fix: the comparison or the case.`);
+}
+files.set("hx/replay.cases.json", replayCases);
 // Ouro HX's theme rule's comparison imports nothing either, and its cases ship only when it gives every one of them.
 files.set("hx/ouro-same-tree.mts", await vendored("src/same-tree.mts", []));
 const treeCases = await readFile(new URL("standard/hx/same-tree.cases.json", root), "utf8");

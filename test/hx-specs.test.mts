@@ -159,3 +159,70 @@ test("focus.order covers exactly the specified components, keyboard.operable eac
   assert.deepEqual(applies("keyboard.operable"), [...specs.filter((s) => s.events.length > 0).map((s) => s.name), "empty", "alert", "toast"].sort());
   assert.deepEqual(applies("focus.returns"), ["confirm-dialog", "conversation-list", "dialog", "reorderable", "select", "sheet", "swipe-actions"]);
 });
+
+test("Button, Dialog, Select and Switch have behaviour cases, and the schema refuses a malformed one", () => {
+  assert.deepEqual(specs.filter((s) => s.behaviour).map((s) => s.name), ["button", "dialog", "select", "switch"]);
+  const select = specs.find((s) => s.name === "select")!;
+  const withStep = (step: Record<string, unknown>) => {
+    const copy = structuredClone(select);
+    (copy.behaviour![0]!.steps as unknown[])[0] = step;
+    return copy;
+  };
+  const then = { state: { expanded: true }, fires: [], focus: { slot: "options", name: "Starter" }, announce: [] };
+  assert.ok(validate(withStep({ input: { origin: "keyboard", key: "ArrowDown" }, then })), JSON.stringify(validate.errors));
+  // A pointer can press outside, but assistive technology presses something; a key goes where focus is, so it has no
+  // target; keys go by their names; a dismiss is assistive technology's; and a step says what it announces, if nothing.
+  for (const input of [{ origin: "assistive-technology", press: "outside" }, { origin: "keyboard", key: "Enter", press: { role: "button", name: "Course" } }, { origin: "keyboard", key: "Down" }, { origin: "pointer", dismiss: true }, { origin: "voice", press: { role: "button", name: "Course" } }]) {
+    assert.equal(validate(withStep({ input, then })), false, JSON.stringify(input));
+  }
+  for (const bad of [{ ...then, announce: undefined }, { ...then, state: {} }, { ...then, fires: [{ event: "close", reason: "back" }] }, { ...then, focus: { role: "button", name: "Course", slot: "options" } }, { ...then, focus: { role: "heading", name: "Course" } }]) {
+    assert.equal(validate(withStep({ input: { origin: "keyboard", key: "ArrowDown" }, then: bad })), false, JSON.stringify(bad));
+  }
+});
+
+test("the checker holds each behaviour case to the case it starts from, and to where focus is around every key", () => {
+  const select = structuredClone(specs.find((s) => s.name === "select")!);
+  const [keys, escape, pointer, at] = select.behaviour!;
+  keys!.start.case = "nope";
+  (escape!.steps[1]!.then as { focus?: unknown }).focus = { slot: "options", name: "Dessert" };
+  delete (escape!.steps[2]!.then as { focus?: unknown }).focus;
+  (pointer!.steps[1]!.then.fires as unknown[]).unshift({ event: "press", origin: "pointer" });
+  (at!.steps[0]!.input as { press: unknown }).press = { role: "button", name: "Courses" };
+  assert.deepEqual(checkSpec(select, claims), [
+    `select: behaviour keys-choose-an-option starts from case "nope", which the spec doesn't have. Fix: use course, chosen-with-error.`,
+    `select: behaviour escape-keeps-the-choice's step 2 lands focus on "Dessert" in slot options, which case chosen-with-error fills with "Starter, Main". Fix: name one of its items.`,
+    `select: behaviour escape-keeps-the-choice's step 3 presses Escape, but doesn't say where focus lands. Fix: give its focus, since the next key goes there.`,
+    `select: behaviour escape-keeps-the-choice's step 4 presses Enter, but the case doesn't say where focus is before it. Fix: give step 3's focus.`,
+    `select: behaviour pointer-chooses-an-option's step 2 fires press, but on a control with a change event a press is how a person operates it, and the app hears the change. Fix: list the change it makes, or nothing.`,
+    `select: behaviour assistive-technology-chooses-an-option's step 1 presses the button "Courses", which is neither a node of case course's agent tree nor the opener. Fix: name one of them by its role and name, or a slot.`,
+  ]);
+
+  const button = structuredClone(specs.find((s) => s.name === "button")!);
+  const [keyboard, , assistive] = button.behaviour!;
+  keyboard!.start.opener = { role: "button", name: "Add to list" };
+  (keyboard!.steps[0]!.then.fires as unknown[])[0] = { event: "press", origin: "pointer" };
+  (keyboard!.steps[1]!.then as { state?: unknown }).state = { checked: true };
+  (keyboard!.steps[1]!.then.fires as unknown[]).push({ event: "change", value: true });
+  assistive!.id = keyboard!.id;
+  assistive!.steps = [{ input: { origin: "pointer", press: { slot: "icon" } }, then: { fires: [], announce: [] } }];
+  assert.deepEqual(checkSpec(button, claims), [
+    `button: behaviour enter-and-space-press-it's opener is the button "Add to list", which case action-write's agent tree has too. Fix: name the opener apart from the component.`,
+    `button: behaviour enter-and-space-press-it's step 1 fires press with origin "pointer", but its input's origin is "keyboard". Fix: a press carries the origin it arrived by.`,
+    `button: behaviour enter-and-space-press-it's step 2 says what an agent reads as checked, but the spec has no checked property. Fix: leave it out.`,
+    `button: behaviour enter-and-space-press-it's step 2 fires "change", which is not one of the spec's events. Fix: use press.`,
+    `button: behaviour enter-and-space-press-it is listed twice. Fix: give each behaviour case its own id.`,
+    `button: behaviour enter-and-space-press-it's step 1 presses slot "icon", which is hidden from assistive technology, so nothing in it can be pressed or take focus. Fix: name something else.`,
+    `button: no behaviour case replays an input from assistive-technology. Fix: add one, since every origin must do what the others do.`,
+  ]);
+
+  const dialog = structuredClone(specs.find((s) => s.name === "dialog")!);
+  const closeButton = dialog.behaviour!.find((b) => b.id === "close-button-closes-it")!;
+  closeButton.start.focus = { role: "button", name: "Open" };
+  (closeButton.steps[0]!.then as { focus?: unknown }).focus = { slot: "content" };
+  (closeButton.steps[1]!.then as { focus?: unknown }).focus = { slot: "header" };
+  assert.deepEqual(checkSpec(dialog, claims), [
+    `dialog: behaviour close-button-closes-it starts with focus on the button "Open", which is neither a node of case hidden-title's agent tree nor the opener. Fix: name one of them by its role and name, or a slot.`,
+    `dialog: behaviour close-button-closes-it's step 1 lands focus on slot "content", which case hidden-title leaves empty. Fix: start from a case that fills it.`,
+    `dialog: behaviour close-button-closes-it's step 2 lands focus on slot "header", which the spec doesn't have. Fix: use content, footer.`,
+  ]);
+});
