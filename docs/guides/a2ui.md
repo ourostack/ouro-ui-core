@@ -23,6 +23,8 @@ node tools/ouro-actions/ouro-a2ui-catalog.mts check actions/kitchen.actions.mts 
 
 The catalog is HX's components plus `ActionButton`, whose `action` is exactly your action ids. Without `--id` its `catalogId` is `https://ui.ouroboros.bot/a2ui/v1/apps/<set>/catalog.json`. Give the catalog file to your agent: its `instructions` are written for the model.
 
+`check` fails, exit 1, when the catalog is missing or differs from what `catalog` writes, naming the first line that differs. It sets aside the generator's version stamp (`ouro-a2ui 1.14.10` in `metadata`), so a catalog an older release wrote passes until a release changes what `catalog` writes; then running `catalog` fixes it. It compares the way the action checks do (`driftOf` in `src/actions.mts`; checked by the test named for ouro-ui-core#209 in `test/a2ui.test.mts`).
+
 ### Your own components
 
 When HX's catalog lacks a card your app needs, declare it beside your actions: a named export `components` from the actions file. Each is a name, a line for the agent and typed props.

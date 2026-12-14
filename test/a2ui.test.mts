@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import {
@@ -28,7 +30,7 @@ import {
   type Resolved,
 } from "../src/a2ui.mts";
 import { catalog, main, renderCatalog } from "../src/a2ui-catalog.mts";
-import { defineAction, defineActions, field } from "../src/actions.mts";
+import { ACTIONS_VERSION, defineAction, defineActions, field } from "../src/actions.mts";
 import { validateTree } from "../src/composed.mts";
 import recipe from "./fixtures/a2ui/recipe.actions.mts";
 
@@ -339,6 +341,44 @@ test("the command line writes, checks and validates", async () => {
   assert.equal(await main(["validate", "standard/hx/a2ui/conformance/recipe.catalog.json", "standard/hx/a2ui/conformance/cases/invalid-free-button.json"], io), 1);
   assert.equal(await main(["nonsense"], io), 2);
   assert.match(out.join(""), /"code":"VALIDATION_FAILED"/);
+});
+
+test("check accepts a catalog an older ouro-a2ui stamped, and names a real drift at its own line (ouro-ui-core#209)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "ouro-a2ui-catalog-"));
+  const out: string[] = [];
+  const err: string[] = [];
+  const io = { out: (s: string) => void out.push(s), err: (s: string) => void err.push(s) };
+  const older = (text: string) => text.replace(/"ouro-a2ui \d+\.\d+\.\d+"/, '"ouro-a2ui 1.4.0"');
+  const actions = "test/fixtures/a2ui/recipe.actions.mts";
+  const hxCatalog = join(dir, "catalog.json");
+  const appCatalog = join(dir, "recipe.catalog.json");
+  try {
+    await writeFile(hxCatalog, older(renderCatalog()));
+    await writeFile(appCatalog, older(renderCatalog(recipe)));
+    assert.notEqual(await readFile(appCatalog, "utf8"), renderCatalog(recipe), "the catalog carries an older stamp");
+    assert.equal(await main(["check", hxCatalog], io), 0, "updating the generator alone does not drift HX's catalog");
+    assert.equal(await main(["check", actions, appCatalog], io), 0, "nor an app's");
+    assert.deepEqual(err, []);
+    assert.deepEqual(out.splice(0), [`ouro-a2ui-catalog: ${hxCatalog} matches Ouro HX.\n`, `ouro-a2ui-catalog: ${appCatalog} matches its actions and Ouro HX.\n`]);
+
+    // Written before get_recipe was declared: it differs at line 12, its stamp, and first really differs at line 15.
+    await writeFile(appCatalog, older(renderCatalog(defineActions(recipe.name, recipe.actions.slice(1), { tool: recipe.tool }))));
+    assert.equal(await main(["check", actions, appCatalog], io), 1, "a catalog that lacks a declared action drifts");
+    assert.deepEqual(err.splice(0), [
+      `ouro-a2ui-catalog: ${appCatalog}:15: drifted from what catalog writes: expected ${JSON.stringify('          "get_recipe": {')}, found ${JSON.stringify('          "add_recipe_to_shopping_list": {')}. Fix: run catalog; never edit it by hand.\n`,
+    ]);
+
+    await writeFile(appCatalog, older(renderCatalog(recipe)).replace('"ouro-a2ui 1.4.0"', '"ouro-a2ui 1.4.0, edited"'));
+    assert.equal(await main(["check", actions, appCatalog], io), 1, "a change beside the stamp still drifts");
+    assert.deepEqual(err.splice(0), [
+      `ouro-a2ui-catalog: ${appCatalog}:12: drifted from what catalog writes: expected ${JSON.stringify(`        "generator": "ouro-a2ui ${ACTIONS_VERSION}",`)}, found ${JSON.stringify('        "generator": "ouro-a2ui 1.4.0, edited",')}. Fix: run catalog; never edit it by hand.\n`,
+    ]);
+
+    assert.equal(await main(["check", actions, join(dir, "missing.json")], io), 1);
+    assert.deepEqual(err.splice(0), [`ouro-a2ui-catalog: ${join(dir, "missing.json")} is missing. Fix: run catalog; never edit it by hand.\n`]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("an empty relative path in a template is the item itself, as A2UI's collection scope appends it", () => {

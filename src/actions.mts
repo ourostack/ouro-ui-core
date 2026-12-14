@@ -1353,23 +1353,32 @@ export function renderActions(set: ActionSet): Map<string, string> {
   return files;
 }
 
-/** A projection without its generator's version: `ouro-actions 1.4.0` and `ouro-actions-windows 1.4.0` read as their names alone. */
-const unstamped = (text: string) => text.replace(/\b(ouro-actions(?:-[a-z]+)*) \d+\.\d+\.\d+\b/g, "$1");
+/**
+ * A generated file without its generator's version: `ouro-actions 1.4.0`, `ouro-actions-windows 1.4.0` and the A2UI
+ * catalog's `ouro-a2ui 1.4.0` read as their names alone.
+ */
+const unstamped = (text: string) => text.replace(/\b(ouro-actions(?:-[a-z]+)*|ouro-a2ui) \d+\.\d+\.\d+\b/g, "$1");
 
 /**
- * How a generated file differs from what generate writes, at its first line that differs once the generator's stamp
- * is set aside, or undefined when they match. A file that differs only by an older release's stamp matches, and a real
- * drift is named at its own line, not the stamp's (ouro-ui-core#123). Every projection's check uses it: this file's,
- * Windows', Android's and the in-turn tools'.
+ * How a generated file differs from what its generator writes, at its first line that differs once the generator's
+ * stamp is set aside, or undefined when they match. A file that differs only by an older release's stamp matches, and a
+ * real drift is named at its own line, not the stamp's (ouro-ui-core#123). `words` say what the file drifted from and
+ * how to fix it; the default is an action projection's. Every projection's check uses it (this file's, Windows',
+ * Android's and the in-turn tools'), and so does the A2UI catalog's, with its own words (ouro-ui-core#209).
  */
-export function driftOf(path: string, expected: string, found: string): string | undefined {
+export function driftOf(
+  path: string,
+  expected: string,
+  found: string,
+  words: { from: string; fix: string } = { from: "its declaration", fix: "change the declaration and run generate; never edit a generated file" },
+): string | undefined {
   if (found === expected || unstamped(found) === unstamped(expected)) return undefined;
   // Line numbers are the same either way: a stamp is within one line.
   const a = expected.split("\n");
   const b = found.split("\n");
   let i = 0;
   while (i < a.length && b[i] !== undefined && unstamped(a[i]!) === unstamped(b[i]!)) i++;
-  return `${path}:${i + 1}: drifted from its declaration: expected ${JSON.stringify(a[i] ?? "<end of file>")}, found ${JSON.stringify(b[i] ?? "<end of file>")}. Fix: change the declaration and run generate; never edit a generated file.`;
+  return `${path}:${i + 1}: drifted from ${words.from}: expected ${JSON.stringify(a[i] ?? "<end of file>")}, found ${JSON.stringify(b[i] ?? "<end of file>")}. Fix: ${words.fix}.`;
 }
 
 /** Every way `found` differs from what the set generates: a missing, extra or different file, at its first differing line. `only` checks just those files. */
