@@ -1,6 +1,6 @@
 use ouro_ax::{
-    AxRef, Effect, OutcomeDraft, OutcomeState, Receipt, WorkEvent, WorkEventContext, WorkKind,
-    actor_of, check_work_event, fold_work, work_event_of,
+    AxRef, Effect, OutcomeDraft, OutcomeState, PRESS_ORIGINS, PressOrigin, Receipt, WorkEvent,
+    WorkEventContext, WorkKind, actor_of, check_work_event, fold_work, work_event_of,
 };
 use serde_json::{Value, json};
 
@@ -30,6 +30,7 @@ fn event(id: &str, kind: WorkKind, at: &str) -> WorkEvent {
         correlation: None,
         verb: None,
         detail: None,
+        origin: None,
     }
 }
 
@@ -138,6 +139,7 @@ fn work_event_of_maps_completed_and_handed_off_outcomes_but_not_plans_or_refusal
             on_behalf_of: Some("Dana".into()),
             correlation: Some("plan#7".into()),
             at: None,
+            origin: None,
         },
     )
     .unwrap();
@@ -179,6 +181,98 @@ fn work_event_of_maps_completed_and_handed_off_outcomes_but_not_plans_or_refusal
             None
         );
     }
+}
+
+#[test]
+fn press_origins_are_core_action_models_names_in_order() {
+    assert_eq!(
+        PRESS_ORIGINS,
+        ["pointer", "keyboard", "assistive-technology"]
+    );
+    let origins = [
+        PressOrigin::Pointer,
+        PressOrigin::Keyboard,
+        PressOrigin::AssistiveTechnology,
+    ];
+    assert_eq!(origins.map(PressOrigin::as_str), PRESS_ORIGINS);
+    for origin in origins {
+        assert_eq!(
+            serde_json::to_value(origin).unwrap(),
+            json!(origin.as_str())
+        );
+        assert_eq!(
+            serde_json::from_value::<PressOrigin>(json!(origin.as_str())).unwrap(),
+            origin
+        );
+    }
+}
+
+#[test]
+fn a_persons_press_carries_its_origin_and_every_origin_makes_the_same_event() {
+    let pressed = |origin: Option<PressOrigin>| {
+        work_event_of(
+            &outcome(OutcomeState::Done),
+            WorkEventContext {
+                id: "e1".into(),
+                actor: "person".into(),
+                origin,
+                ..WorkEventContext::default()
+            },
+        )
+        .unwrap()
+    };
+    let unpressed = serde_json::to_value(pressed(None)).unwrap();
+    assert!(unpressed.get("origin").is_none());
+    assert!(check_work_event(&unpressed).is_ok());
+    for origin in [
+        PressOrigin::Pointer,
+        PressOrigin::Keyboard,
+        PressOrigin::AssistiveTechnology,
+    ] {
+        let event = serde_json::to_value(pressed(Some(origin))).unwrap();
+        assert_eq!(event["origin"], json!(origin.as_str()));
+        assert_eq!(check_work_event(&event).unwrap().origin, Some(origin));
+        let mut same = event.clone();
+        same.as_object_mut().unwrap().remove("origin");
+        assert_eq!(same, unpressed);
+    }
+}
+
+#[test]
+fn origin_validation_names_the_problem_and_its_fix() {
+    let mut person = serde_json::to_value(event("e1", WorkKind::Action, BASE)).unwrap();
+    person["actor"] = json!("person");
+    person["onBehalfOf"] = Value::Null;
+    person["origin"] = Value::Null;
+    assert_eq!(check_work_event(&person).unwrap().origin, None);
+
+    for (origin, problem) in [
+        (json!("mouse"), "origin is \"mouse\""),
+        (
+            json!("assistive_technology"),
+            "origin is \"assistive_technology\"",
+        ),
+        (json!(1), "origin is 1"),
+    ] {
+        person["origin"] = origin;
+        let refused = check_work_event(&person).unwrap_err();
+        assert_eq!(refused.problem, problem);
+        assert_eq!(
+            refused.fix,
+            "origin: one of pointer, keyboard, assistive-technology, or left out"
+        );
+    }
+
+    let mut agent = serde_json::to_value(event("e2", WorkKind::Action, BASE)).unwrap();
+    agent["origin"] = json!("keyboard");
+    let refused = check_work_event(&agent).unwrap_err();
+    assert_eq!(
+        refused.problem,
+        "an agent's event has an origin, and only a person's press has one"
+    );
+    assert_eq!(refused.fix, "leave origin out of an agent's event");
+    agent["origin"] = Value::Null;
+    assert!(check_work_event(&agent).is_ok());
 }
 
 #[test]

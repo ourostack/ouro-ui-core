@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ACTIONS_VERSION,
+  actionCallProblems,
   actionsReport,
   annotationsOf,
+  CALL_DOORS,
   checkGenerated,
   compareMcp,
   main,
@@ -12,11 +14,13 @@ import {
   field,
   inputSchema,
   names,
+  PRESS_ORIGINS,
   refusal,
   renderActions,
   toCommand,
   toMcpTool,
   toWebMcpTool,
+  type ActionCall,
   type InputOf,
 } from "../src/actions.mts";
 import shopping, { addShoppingListItem, getShoppingList, placeGroceryOrder, removeShoppingListItem, shareShoppingList } from "./fixtures/actions/shopping.actions.mts";
@@ -375,11 +379,11 @@ test("the Rust crate install pin includes its MCP server and work events", async
   assert.match(readme, /`v1\.14\.0` is the first release that includes the MCP server and work events\./);
 });
 
-test("Swift: one App Intent per agent door, Button(intent:), confirmation only when consequential, escaped strings", () => {
+test("Swift: one App Intent per agent door, the person's button, confirmation only when consequential, escaped strings", () => {
   const swift = renderActions(shopping).get("OuroActions.swift")!;
   assert.match(swift, /public struct AddShoppingListItemIntent: AppIntent \{/);
   assert.match(swift, /public var quantity: Double\?/);
-  assert.match(swift, /Button\(intent: AddShoppingListItemIntent\(input\)\)/);
+  assert.match(swift, /public struct AddShoppingListItemButton<Label: View>: View \{/);
   assert.equal(swift.match(/requestConfirmation\(result:/g)?.length, 1);
   assert.match(swift, /public struct ShareShoppingListIntent: AppIntent \{[\s\S]*?requestConfirmation\(result:[\s\S]*?\n\}/);
   // The confirmation goes through a hook a test sets, only for a consequential action, and the declared question is its default.
@@ -417,6 +421,81 @@ test("Swift: a protocol-only field stays off the App Intent and Reins, ask becom
   assert.doesNotMatch(swift, /PlaceGroceryOrderInput, Result</);
   const reins = renderActions(shopping).get("OuroActionsReins.swift")!;
   assert.match(reins, /extension AddShoppingListItemInput: ReinsInput \{\n.*\["name": \.string, "quantity": \.number, "unit": \.string\], required: \["name"\]/);
+});
+
+test("the press origins and the call doors are core's names, in order, and frozen", () => {
+  assert.deepEqual(PRESS_ORIGINS, ["pointer", "keyboard", "assistive-technology"]);
+  assert.deepEqual(CALL_DOORS, ["person", "agent"]);
+  assert.ok(Object.isFrozen(PRESS_ORIGINS) && Object.isFrozen(CALL_DOORS));
+});
+
+test("the Rust work event's press origins are the action model's, in order", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const rust = await readFile(new URL("../rust/ouro-ax/src/work_event.rs", import.meta.url), "utf8");
+  const declared = /pub const PRESS_ORIGINS: \[&str; (\d+)\] = \[([^\]]*)\];/.exec(rust);
+  assert.ok(declared, "rust/ouro-ax/src/work_event.rs declares PRESS_ORIGINS");
+  const rustOrigins = [...declared[2]!.matchAll(/"([^"]*)"/g)].map((origin) => origin[1]);
+  assert.deepEqual(rustOrigins, [...PRESS_ORIGINS]);
+  assert.equal(Number(declared[1]), PRESS_ORIGINS.length);
+});
+
+test("a call's record: a person's press has an origin, an agent's call has none, and each broken rule names its fix", () => {
+  const presses: ActionCall[] = PRESS_ORIGINS.map((origin) => ({ action: "add_shopping_list_item", door: "person", origin }));
+  for (const call of presses) assert.deepEqual(actionCallProblems(call), [], `a press by ${call.origin}`);
+  assert.deepEqual(actionCallProblems({ action: "add_shopping_list_item", door: "agent", origin: null } satisfies ActionCall), []);
+  assert.deepEqual(actionCallProblems({ action: "add_shopping_list_item", door: "agent" }), [], "an agent's call may leave origin out");
+  // An audit entry carries more than the call; the rules read only action, door and origin.
+  assert.deepEqual(actionCallProblems({ at: "2026-12-13T12:00:00Z", action: "share_shopping_list", door: "person", origin: "keyboard", state: "done" }), []);
+  const broken: [unknown, RegExp][] = [
+    [{ action: "add_shopping_list_item", door: "person" }, /^a press at the person's door has origin missing\. Fix: one of pointer, keyboard, assistive-technology, the one the kit saw\.$/],
+    [{ action: "add_shopping_list_item", door: "person", origin: null }, /has origin null\. Fix: one of pointer, keyboard, assistive-technology/],
+    [{ action: "add_shopping_list_item", door: "person", origin: "mouse" }, /has origin "mouse"\. Fix/],
+    [{ action: "add_shopping_list_item", door: "agent", origin: "pointer" }, /^an agent's call has origin "pointer", and only a person's press has one\. Fix: origin: null\.$/],
+    [{ action: "add_shopping_list_item", door: "mcp", origin: null }, /^door is "mcp"\. Fix: "person" for the person's own press, or "agent" for any agent door\.$/],
+    [{ action: "add_shopping_list_item", origin: null }, /^door is missing\. Fix/],
+    [{ action: "Add item", door: "agent", origin: null }, /^action is "Add item"\. Fix: the action's snake_case id, such as "add_shopping_list_item"\.$/],
+    [{ door: "agent", origin: null }, /^action is missing\. Fix/],
+    [null, /^a call is null, not an object\. Fix: \{ action: "<id>", door: "person", origin: "pointer" \}, or \{ action: "<id>", door: "agent", origin: null \}\.$/],
+    [undefined, /^a call is undefined, not an object\./],
+    [["person", "pointer"], /^a call is \["person","pointer"\], not an object\./],
+    ["pointer", /^a call is "pointer", not an object\./],
+  ];
+  for (const [call, problem] of broken) {
+    const problems = actionCallProblems(call);
+    assert.equal(problems.length, 1, `one problem for ${JSON.stringify(call)}: ${problems.join(" | ")}`);
+    assert.match(problems[0]!, problem);
+  }
+  assert.equal(actionCallProblems({ action: "x y", door: "robot", origin: "pointer" }).length, 2, "each broken rule is its own problem");
+});
+
+test("Swift: a press by any origin runs one handler with the same input; only the call's record has the door and origin", () => {
+  const swift = renderActions(shopping).get("OuroActions.swift")!;
+  // Core's names, and one record hook the app sets.
+  assert.match(swift, /public enum OuroPressOrigin: String, Codable, Sendable, Hashable, CaseIterable \{\n {4}case pointer, keyboard\n {4}case assistiveTechnology = "assistive-technology"\n/);
+  assert.match(swift, /public enum OuroActionDoor: Sendable, Hashable \{\n {4}case person\(OuroPressOrigin\)\n {4}case agent\n\}/);
+  assert.match(swift, /@MainActor public static var called: \(@MainActor @Sendable \(OuroActionCall, \(any Error\)\?\) -> Void\)\?/);
+  assert.equal(swift.match(/static var called/g)?.length, 1);
+  // macOS tells a key press from a click by the event that ran the action; elsewhere it is a pointer.
+  assert.match(swift, /#if os\(macOS\)\n\s+return NSApp\?\.currentEvent\?\.type == \.keyDown \? \.keyboard : \.pointer\n\s+#else\n\s+return \.pointer\n\s+#endif/);
+  for (const a of shopping.actions) {
+    const P = a.names.pascal;
+    const button = swift.match(new RegExp(`public struct ${P}Button<Label: View>: View \\{[\\s\\S]*?\\n\\}`))![0];
+    // Every button, a person-only one too, is the person's door: it runs no App Intent, and every origin goes to one press.
+    assert.doesNotMatch(button, /Button\(intent:/, `${a.id}'s button runs no App Intent`);
+    assert.match(button, /let origin = OuroPressOrigin\.ofButtonAction\(\)\n\s+Task \{ await press\(origin\) \}/, `${a.id}: a pointer or the keyboard`);
+    assert.match(button, /\.accessibilityAction \{ Task \{ await press\(\.assistiveTechnology\) \} \}/, `${a.id}: assistive technology`);
+    assert.match(button, new RegExp(`do \\{ _ = try await ${P}Action\\.press\\(input, origin: origin\\) \\} catch \\{ ${P}Action\\.failed\\?\\(error\\) \\}`), `${a.id}: one press, with the button's input`);
+    // The press reaches the handler through the person's door, and the handler gets the input alone.
+    assert.match(swift, new RegExp(`public static func press\\(_ input: ${P}Input, origin: OuroPressOrigin\\) async throws -> ${P}Output \\{\\n\\s+try await run\\(input, door: \\.person\\(origin\\)\\)`));
+    assert.match(swift, new RegExp(`public static var perform: \\(@MainActor @Sendable \\(${P}Input\\) async throws -> ${P}Output\\)\\?`));
+    assert.match(swift, new RegExp(`public enum ${P}Action \\{[\\s\\S]*?public static var failed: `));
+  }
+  // An App Intent is an agent's door; every door's call is recorded, success or error; Reins calls the handler alone.
+  assert.equal(swift.match(/\.run\(input, door: \.agent\)/g)?.length, shopping.actions.filter((a) => a.consent !== "person-only").length);
+  assert.equal(swift.match(/OuroActions\.called\?\(call, (nil|error)\)/g)?.length, shopping.actions.length * 2);
+  const reins = renderActions(shopping).get("OuroActionsReins.swift")!;
+  assert.match(reins, /\{ input in _ = try await AddShoppingListItemAction\.run\(input\) \}/);
+  assert.doesNotMatch(reins, /door: \.|\.press\(/);
 });
 
 test("compareMcp's undeclared list lets an app move tool by tool, and it can only shrink", () => {
@@ -510,7 +589,7 @@ test("felt number: one declaration, seven projections", () => {
     JSON.parse(files.get("webmcp.json")!).tools.some((t: { name: string }) => t.name === "add_shopping_list_item"),
     files.get("web.ts")!.includes('id: "add-shopping-list-item"'),
     files.get("OuroActions.swift")!.includes("struct AddShoppingListItemIntent: AppIntent"),
-    files.get("OuroActions.swift")!.includes("Button(intent: AddShoppingListItemIntent(input))"),
+    files.get("OuroActions.swift")!.includes("try await AddShoppingListItemAction.press(input, origin: origin)"),
     files.get("OuroActionsReins.swift")!.includes("static func addShoppingListItem()"),
   ];
   assert.deepEqual(surfaces, Array(7).fill(true));

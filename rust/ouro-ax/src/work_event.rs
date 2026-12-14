@@ -8,6 +8,10 @@ use crate::{AxRef, Effect, Outcome, OutcomeState};
 
 pub const WORK_EVENT_VERSION: &str = "work-event/1";
 pub const WORK_KINDS: [&str; 6] = ["action", "handoff", "wait", "attention", "return", "done"];
+/// How a person's press arrived, in the order and spelling of core's action model
+/// (`PRESS_ORIGINS` in `src/actions.mts`). An origin is a hint, not proof that a
+/// person acted: a program can send keystrokes or drive an accessibility API.
+pub const PRESS_ORIGINS: [&str; 3] = ["pointer", "keyboard", "assistive-technology"];
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -33,6 +37,26 @@ impl WorkKind {
     }
 }
 
+/// How a person's press arrived: a pointer, the keyboard or assistive technology.
+/// Only a person's event has one; an agent's call never does.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PressOrigin {
+    Pointer,
+    Keyboard,
+    AssistiveTechnology,
+}
+
+impl PressOrigin {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pointer => "pointer",
+            Self::Keyboard => "keyboard",
+            Self::AssistiveTechnology => "assistive-technology",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkEvent {
@@ -51,6 +75,10 @@ pub struct WorkEvent {
     pub verb: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<Map<String, Value>>,
+    /// How the person's press that started this work arrived. Left out for an
+    /// agent's event, and for a person's work that no press started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<PressOrigin>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -72,6 +100,8 @@ pub struct WorkEventContext {
     pub on_behalf_of: Option<String>,
     pub correlation: Option<String>,
     pub at: Option<String>,
+    /// How the person's press arrived, when a press started the work.
+    pub origin: Option<PressOrigin>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -226,6 +256,26 @@ pub fn check_work_event(value: &Value) -> Result<WorkEvent, WorkEventProblem> {
             "effect: \"private\" or \"others\"".into(),
         ));
     }
+    match event.get("origin") {
+        None | Some(Value::Null) => {}
+        Some(origin)
+            if !origin
+                .as_str()
+                .is_some_and(|origin| PRESS_ORIGINS.contains(&origin)) =>
+        {
+            return Err(no(
+                format!("origin is {origin}"),
+                format!("origin: one of {}, or left out", PRESS_ORIGINS.join(", ")),
+            ));
+        }
+        Some(_) if who != WorkActor::Person => {
+            return Err(no(
+                "an agent's event has an origin, and only a person's press has one".into(),
+                "leave origin out of an agent's event".into(),
+            ));
+        }
+        Some(_) => {}
+    }
     if event.get("kind").and_then(Value::as_str) == Some("wait")
         && !event
             .get("detail")
@@ -278,6 +328,7 @@ pub fn work_event_of(outcome: &Outcome, who: WorkEventContext) -> Option<WorkEve
         correlation: who.correlation,
         verb: Some(outcome.action.clone()),
         detail: Some(detail),
+        origin: who.origin,
     })
 }
 

@@ -2,8 +2,10 @@
 //
 // One declaration per action (id, typed input and output, consent class, the person's label and description, the
 // agent's description) projects to: a defineCommand definition (CLI, --json, MCP, in web's AX kit), an MCP tool, a
-// WebMCP tool, web's defineComponentAx and bindAx entries with each control's props, an App Intent, a SwiftUI
-// Button(intent:) and a Reins action. A person-only action refuses on every agent door with one typed refusal.
+// WebMCP tool, web's defineComponentAx and bindAx entries with each control's props, an App Intent, a SwiftUI button
+// and a Reins action. A person-only action refuses on every agent door with one typed refusal. A call comes in by the
+// person's door (their press) or an agent's; a press also has an origin (pointer, keyboard or assistive technology),
+// which the call's record keeps and the handler never sees (PRESS_ORIGINS, docs/decisions/2026-12-13-press-origin.md).
 // Design: docs/superpowers/specs/2026-11-13-one-action-model-design.md. Adopter guide: docs/guides/actions.md.
 //
 // This file imports only node: modules, so an app vendors it as it is (dist/actions/ouro-actions.mts in a core
@@ -658,6 +660,55 @@ export function refusal(a: Action): Refusal {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// A call's door, and how a person's press arrived
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * How a person's press reached a control:
+ * - `pointer`: a mouse, trackpad, pen or finger on the control;
+ * - `keyboard`: a key on the focused control, such as Enter or Space, or its keyboard shortcut;
+ * - `assistive-technology`: an assistive technology's activate through the platform's accessibility API, such as a
+ *   screen reader's, voice control's or a switch's (UI Automation's Invoke, NSAccessibility's press, Android's click
+ *   action).
+ *
+ * Every origin runs the same operation with the same input: the handler never gets the origin, only the call's record
+ * does (its audit entry and work event). An origin is a hint, not proof that a person acted: a program can move the
+ * pointer, send keystrokes or drive the accessibility API, so nothing decides who acted, or what they may do, from it.
+ * A kit that can't tell two origins apart records one of them, and its component spec's deviation says which.
+ */
+export const PRESS_ORIGINS = Object.freeze(["pointer", "keyboard", "assistive-technology"] as const);
+export type PressOrigin = (typeof PRESS_ORIGINS)[number];
+
+/**
+ * The door a call came in by: `person` is the person's own press in the app; `agent` is any agent door (MCP, WebMCP,
+ * the CLI, an App Intent, a Windows App Action, an Android AppFunction), which has no press and so no origin.
+ */
+export const CALL_DOORS = Object.freeze(["person", "agent"] as const);
+export type CallDoor = (typeof CALL_DOORS)[number];
+
+/** One call of an action as its record keeps it, beside the outcome: the action's id, its door, and a press's origin. */
+export type ActionCall = { action: string; door: "person"; origin: PressOrigin } | { action: string; door: "agent"; origin: null };
+
+/**
+ * Every way `call` breaks ActionCall's rules, each with its fix; none when it keeps them. It reads only `action`,
+ * `door` and `origin`, so an audit entry or another record that carries more passes too. An agent's call may leave
+ * `origin` out, which means null.
+ */
+export function actionCallProblems(call: unknown): string[] {
+  const shape = 'Fix: { action: "<id>", door: "person", origin: "pointer" }, or { action: "<id>", door: "agent", origin: null }.';
+  if (typeof call !== "object" || call === null || Array.isArray(call)) return [`a call is ${JSON.stringify(call) ?? "undefined"}, not an object. ${shape}`];
+  const c = call as Record<string, unknown>;
+  const problems: string[] = [];
+  if (typeof c["action"] !== "string" || !ID.test(c["action"])) problems.push(`action is ${JSON.stringify(c["action"]) ?? "missing"}. Fix: the action's snake_case id, such as "add_shopping_list_item".`);
+  if (c["door"] === "person") {
+    if (!(PRESS_ORIGINS as readonly unknown[]).includes(c["origin"])) problems.push(`a press at the person's door has origin ${JSON.stringify(c["origin"]) ?? "missing"}. Fix: one of ${PRESS_ORIGINS.join(", ")}, the one the kit saw.`);
+  } else if (c["door"] === "agent") {
+    if (c["origin"] !== undefined && c["origin"] !== null) problems.push(`an agent's call has origin ${JSON.stringify(c["origin"])}, and only a person's press has one. Fix: origin: null.`);
+  } else problems.push(`door is ${JSON.stringify(c["door"]) ?? "missing"}. Fix: "person" for the person's own press, or "agent" for any agent door.`);
+  return problems;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // JSON projections
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -878,7 +929,7 @@ function renderWeb(set: ActionSet): string {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Swift projections: App Intents, Button(intent:), Reins
+// Swift projections: App Intents, the person's button, Reins
 // ---------------------------------------------------------------------------------------------------------------
 
 const swiftLit = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -933,14 +984,62 @@ function renderSwift(set: ActionSet): string {
     `// Generated by ${GENERATOR} from the "${set.name}" action set. Don't edit; run generate.`,
     "//",
     "// Each action has an Input and an Output, a handler the app sets once at launch (`<Action>Action.perform`), and a",
-    "// SwiftUI button. An agent door gets an App Intent whose perform() calls the same handler, and the button is",
-    "// Button(_:intent:), so a press, Siri, Shortcuts and Reins all take one path. A person-only action gets no App",
-    "// Intent, so no agent can reach it, and OuroActions.refusal(for:) answers a bridge that asks for it.",
+    "// SwiftUI button. The button is the person's door: a pointer, the keyboard and assistive technology each press it",
+    "// through `<Action>Action.press(_:origin:)`, which runs the handler with the input alone and tells",
+    "// `OuroActions.called` the door and the press's origin. An agent door gets an App Intent, for Siri and Shortcuts,",
+    "// whose perform() runs the same handler through the agent's door; Reins calls it too. A person-only action gets no",
+    "// App Intent, so no agent can reach it, and OuroActions.refusal(for:) answers a bridge that asks for it.",
     "import AppIntents",
     "import SwiftUI",
+    "#if os(macOS)",
+    "import AppKit",
+    "#endif",
     "",
     "public enum OuroActionConsent: String, Sendable {",
     '    case read, write, consequential, personOnly = "person-only"',
+    "}",
+    "",
+    "/// How a person's press reached the button: a pointer (a click or a tap), the keyboard (a key on the focused button)",
+    "/// or assistive technology (an activate through the accessibility API, such as VoiceOver's). A hint, not proof that",
+    "/// a person acted: a program can post events or drive the accessibility API.",
+    "public enum OuroPressOrigin: String, Codable, Sendable, Hashable, CaseIterable {",
+    "    case pointer, keyboard",
+    '    case assistiveTechnology = "assistive-technology"',
+    "",
+    "    /// The origin of a Button's action as it runs: on macOS the keyboard when a key press ran it, else a pointer.",
+    "    /// Other platforms don't say, so there it is a pointer. The button's accessibility action records assistive",
+    "    /// technology's activate itself.",
+    "    @MainActor public static func ofButtonAction() -> OuroPressOrigin {",
+    "        #if os(macOS)",
+    "        return NSApp?.currentEvent?.type == .keyDown ? .keyboard : .pointer",
+    "        #else",
+    "        return .pointer",
+    "        #endif",
+    "    }",
+    "}",
+    "",
+    "/// The door a call came in by: the person's own press, with how it arrived, or an agent's (an App Intent, which",
+    "/// Siri, Shortcuts and widgets run).",
+    "public enum OuroActionDoor: Sendable, Hashable {",
+    "    case person(OuroPressOrigin)",
+    "    case agent",
+    "}",
+    "",
+    "/// One call of an action, as the app's audit entry and work event record it: the action's id and its door.",
+    "public struct OuroActionCall: Sendable, Hashable {",
+    "    public let action: String",
+    "    public let door: OuroActionDoor",
+    "",
+    "    public init(action: String, door: OuroActionDoor) {",
+    "        self.action = action",
+    "        self.door = door",
+    "    }",
+    "",
+    "    /// How a person's press arrived; nil for an agent's call.",
+    "    public var origin: OuroPressOrigin? {",
+    "        guard case .person(let origin) = door else { return nil }",
+    "        return origin",
+    "    }",
     "}",
     "",
     "/// The typed refusal of a person-only action: the error fields of web's refused outcome (code, exit, thing,",
@@ -966,6 +1065,11 @@ function renderSwift(set: ActionSet): string {
     ...set.actions.map((a) => `        ${swiftLit(a.id)}: .${a.consent === "person-only" ? "personOnly" : a.consent},`),
     "    ]",
     "",
+    "    /// Told of each call through a door once its handler has run: the call (the action, its door and a press's",
+    "    /// origin) and the handler's error, nil when it succeeded. The app writes them into its audit entry and work event.",
+    "    /// The handler never sees the door or the origin, so every door and origin runs the same operation.",
+    "    @MainActor public static var called: (@MainActor @Sendable (OuroActionCall, (any Error)?) -> Void)?",
+    "",
     "    /// The refusal for a person-only action, by its id, kebab or camel name; nil for any other action.",
     "    public static func refusal(for action: String) -> OuroActionRefusal? {",
     "        switch action {",
@@ -987,7 +1091,7 @@ function renderSwift(set: ActionSet): string {
     L.push(`/// ${a.label}: ${a.description}`);
     L.push("@MainActor", `public enum ${P}Action {`);
     L.push(`    public static let id = ${swiftLit(a.id)}`);
-    L.push(`    /// The app's handler; every door calls it.`);
+    L.push(`    /// The app's handler; every door calls it, with the input alone.`);
     L.push(`    public static var perform: (@MainActor @Sendable (${P}Input) async throws -> ${P}Output)?`);
     if (agentDoor && a.consent === "consequential") {
       L.push(`    /// The question the person is asked, the declaration's confirm: the same words as the confirm sheet and the card.`);
@@ -996,13 +1100,23 @@ function renderSwift(set: ActionSet): string {
       L.push("    /// confirm, or throw to cancel, and the handler never runs. The app can also set it to ask in its own way.");
       L.push(`    public static var confirm: (@MainActor @Sendable (${P}Input) async throws -> Void)?`);
     }
-    if (!agentDoor) L.push("    /// Called with the error when the person's press fails, since a plain button has nowhere to show it.", "    public static var failed: (@MainActor @Sendable (any Error) -> Void)?");
-    else {
+    L.push("    /// Called with the error when the person's press fails, since a button has nowhere to show it.", "    public static var failed: (@MainActor @Sendable (any Error) -> Void)?");
+    if (agentDoor) {
       L.push("    /// What Siri and Shortcuts say when the App Intent finishes or fails: the result in words, or an error turned into");
       L.push("    /// words (rethrow to let the system show it). Unset, the intent says \"Done.\" and a failure throws.");
       L.push(`    public static var dialog: (@MainActor @Sendable (${P}Input, Result<${P}Output, any Error>) async throws -> IntentDialog)?`);
     }
     L.push("");
+    L.push("    /// The person's door: their press, by any origin. It runs the handler with the input alone, so a pointer, the");
+    L.push("    /// keyboard and assistive technology make the same call; only the origin OuroActions.called hears differs.");
+    L.push(`    public static func press(_ input: ${P}Input, origin: OuroPressOrigin) async throws -> ${P}Output {`);
+    L.push("        try await run(input, door: .person(origin))", "    }", "");
+    L.push("    /// Runs the handler for a call through `door`, then tells OuroActions.called the call and the handler's error.");
+    L.push(`    public static func run(_ input: ${P}Input, door: OuroActionDoor) async throws -> ${P}Output {`);
+    L.push("        let call = OuroActionCall(action: id, door: door)");
+    L.push("        do {", "            let output = try await run(input)", "            OuroActions.called?(call, nil)", "            return output");
+    L.push("        } catch {", "            OuroActions.called?(call, error)", "            throw error", "        }", "    }", "");
+    L.push("    /// The handler alone, with no door and no record: what Reins, the test door, calls.");
     L.push(`    public static func run(_ input: ${P}Input) async throws -> ${P}Output {`);
     L.push(`        guard let perform else { throw OuroActionNotBound(action: id) }`);
     L.push("        return try await perform(input)", "    }", "}", "");
@@ -1036,7 +1150,7 @@ function renderSwift(set: ActionSet): string {
       L.push("    @MainActor", `    public func perform() async throws -> some ${returns} {`);
       if (a.consent === "consequential") L.push("        // Consequential: the person says yes before it acts.", `        if let confirm = ${P}Action.confirm { try await confirm(self.input) } else { try await requestConfirmation(result: .result(dialog: IntentDialog(${P}Action.confirmation))) }`);
       L.push("        let input = self.input", `        let result: Result<${P}Output, any Error>`);
-      L.push(`        do { result = .success(try await ${P}Action.run(input)) } catch { result = .failure(error) }`);
+      L.push(`        do { result = .success(try await ${P}Action.run(input, door: .agent)) } catch { result = .failure(error) }`);
       if (returned) {
         // A failure still throws: there is no value to hand on, and the dialog may rethrow a better error first.
         L.push(`        let said: IntentDialog = try await ${P}Action.dialog?(input, result) ?? "Done."`);
@@ -1047,15 +1161,19 @@ function renderSwift(set: ActionSet): string {
       }
       L.push("    }", "}", "");
     }
-    L.push(`/// The control for ${a.id}: ${agentDoor ? "Button(_:intent:), the same intent Siri and Shortcuts run" : "a plain Button, since no agent may start it"}.`);
+    L.push(`/// The control for ${a.id}: the person's door. A pointer, the keyboard and assistive technology each press it,`);
+    L.push(`/// and every press calls ${P}Action.press with the same input.${agentDoor ? ` Siri and Shortcuts run ${P}Intent.` : " No agent may start it."}`);
     L.push("@available(iOS 17.0, macOS 14.0, watchOS 10.0, tvOS 17.0, *)");
     L.push(`public struct ${P}Button<Label: View>: View {`);
     L.push(`    public let input: ${P}Input`, "    let label: Label", "");
     L.push(`    public init(_ input: ${P}Input, @ViewBuilder label: () -> Label) {`, "        self.input = input", "        self.label = label()", "    }", "");
     L.push("    public var body: some View {");
-    if (agentDoor) L.push(`        Button(intent: ${P}Intent(input)) { label }`);
-    else L.push(`        Button { Task { do { _ = try await ${P}Action.run(input) } catch { ${P}Action.failed?(error) } } } label: { label }`);
-    L.push(`            .accessibilityHint(Text(verbatim: ${swiftLit(a.description)}))`, "    }", "}", "");
+    L.push("        Button {", "            let origin = OuroPressOrigin.ofButtonAction()", "            Task { await press(origin) }", "        } label: {", "            label", "        }");
+    L.push("        .accessibilityAction { Task { await press(.assistiveTechnology) } }");
+    L.push(`        .accessibilityHint(Text(verbatim: ${swiftLit(a.description)}))`, "    }", "");
+    L.push(`    /// One press, from any origin, with this button's input. A failure goes to ${P}Action.failed.`);
+    L.push("    public func press(_ origin: OuroPressOrigin) async {");
+    L.push(`        do { _ = try await ${P}Action.press(input, origin: origin) } catch { ${P}Action.failed?(error) }`, "    }", "}", "");
     L.push("@available(iOS 17.0, macOS 14.0, watchOS 10.0, tvOS 17.0, *)");
     L.push(`extension ${P}Button where Label == Text {`);
     L.push(`    public init(_ input: ${P}Input) {`, `        self.init(input) { Text(verbatim: ${swiftLit(a.label)}) }`, "    }", "}", "");
@@ -1073,7 +1191,8 @@ function renderReins(set: ActionSet): string {
     `// Generated by ${GENERATOR} from the "${set.name}" action set. Don't edit; run generate.`,
     "//",
     "// Reins actions from the same declarations: each calls the handler a press and an App Intent call. Reins is the",
-    "// test door that stands in for the person's finger, so person-only actions are here too.",
+    "// test door that stands in for the person's finger, so person-only actions are here too, and it calls the handler",
+    "// alone, with no door, origin or record.",
     "import OuroReins",
     "",
   ];

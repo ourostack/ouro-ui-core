@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { loadCatalog, resolveMessages } from "../src/a2ui.mts";
-import { actionButtonProps, applyTreeUpdate, COMPONENTS, componentsFor, getPointer, INPUT_COMPONENTS, isDataPointer, personPress, resolveButton, setPointer, treeUpdateProblems, validateTree, type ComposedNode, type Json, type TreeProblem } from "../src/composed.mts";
+import { actionButtonProps, applyTreeUpdate, COMPONENTS, componentsFor, getPointer, INPUT_COMPONENTS, isDataPointer, personPress, PRESS_ORIGINS, resolveButton, setPointer, treeUpdateProblems, validateTree, type ComposedNode, type Json, type TreeProblem } from "../src/composed.mts";
+import { PRESS_ORIGINS as ACTION_PRESS_ORIGINS } from "../src/actions.mts";
 import { MCP_APP_MIME, mcpAppResource, mcpAppToolMeta, mcpAppTreeResult, mcpAppTreeUpdateResult } from "../src/mcp-app.mts";
 
 // Ouro's composed tree is the source of truth (docs/decisions/2026-11-14-composed-ui-own-tree.md): every tree the A2UI
@@ -126,6 +127,19 @@ test("a press is the action, the prepared input and that the person pressed it; 
   assert.throws(() => personPress(share), /only after the person confirms/);
   assert.equal(personPress(share, true).confirmed, true);
   assert.throws(() => personPress(order), /person-only/);
+});
+
+test("a press may say how it arrived; every origin sends the same action and input, and an unknown origin is refused", () => {
+  assert.deepEqual(PRESS_ORIGINS, ACTION_PRESS_ORIGINS, "composed UI's copy is the action model's names, in order");
+  const presses = PRESS_ORIGINS.map((origin) => personPress(shop, undefined, undefined, origin));
+  for (const [i, { origin, ...rest }] of presses.entries()) {
+    assert.equal(origin, PRESS_ORIGINS[i]);
+    assert.deepEqual(rest, personPress(shop), "the same action, input, consent and label as a press that doesn't say");
+  }
+  assert.equal("origin" in personPress(shop), false, "a renderer that doesn't know leaves it out");
+  assert.deepEqual(personPress(share, true, undefined, "assistive-technology"), { ...personPress(share, true), origin: "assistive-technology" });
+  assert.throws(() => personPress(shop, undefined, undefined, "voice" as never), /add_recipe_to_shopping_list: origin "voice" is not how a press arrives\. Fix: one of pointer, keyboard, assistive-technology, or leave it out\./);
+  assert.throws(() => personPress(order, undefined, undefined, "pointer"), /person-only/, "a person-only button still sends nothing");
 });
 
 test("a field writes the person's answer into the data, and a button bound to it sends that answer when they press", () => {

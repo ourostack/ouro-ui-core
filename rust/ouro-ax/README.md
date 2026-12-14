@@ -72,6 +72,8 @@ For action attribution, `work_event_of` maps outcomes to `work-event/1`;
 `check_work_event` validates an event and `fold_work` summarizes events by
 target.
 
+A person's event may carry `origin`, how their press arrived: `pointer`, `keyboard` or `assistive-technology` (`PRESS_ORIGINS`, the action model's names). `work_event_of` takes it from `WorkEventContext::origin`, and `check_work_event` refuses an unknown value and an origin on an agent's event ([tests](tests/work_event.rs)). An origin is a hint, not proof that a person acted. Web's checker at the pinned revision ignores the field until [ourostack/ouro-ui#6188](https://github.com/ourostack/ouro-ui/issues/6188) adds it.
+
 ```sh
 cargo run --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --bin ouro-ax-example -- watch --wait --timeout 0ms --json
 cargo test --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --locked

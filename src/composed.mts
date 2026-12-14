@@ -521,6 +521,14 @@ export function validateTree(cat: Catalog, node: unknown, path = ""): TreeProble
   return problems;
 }
 
+/**
+ * How a person's press reached a button: a pointer, the keyboard or assistive technology. The action model's
+ * PRESS_ORIGINS (src/actions.mts), copied, since this file imports nothing. It is for the press's record, never for
+ * what runs, and it is a hint, not proof that a person pressed: a program can send any of them.
+ */
+export const PRESS_ORIGINS = Object.freeze(["pointer", "keyboard", "assistive-technology"] as const);
+export type PressOrigin = (typeof PRESS_ORIGINS)[number];
+
 /** What a press asks the app to do, in any format: the action, the prepared input, and that the person pressed it. */
 export interface PersonPress {
   action: string;
@@ -530,6 +538,8 @@ export interface PersonPress {
   label: string;
   by: "person";
   confirmed?: true;
+  /** How the press that sends it arrived, when the renderer knows: for the app's record of the call. */
+  origin?: PressOrigin;
 }
 
 /**
@@ -552,13 +562,15 @@ export function resolveButton(button: ComposedNode, data: Json): ComposedNode {
 /**
  * What pressing a composed button asks the app to do (after confirming, for a consequential one). A person-only button
  * never asks: it hands the person to the app's own screen. An adapter wraps it in its format's message. With `data`,
- * an input bound to a field the person filled in is read from it (resolveButton).
+ * an input bound to a field the person filled in is read from it (resolveButton). With `origin`, the press says how it
+ * arrived; every origin sends the same action and input.
  */
-export function personPress(button: ComposedNode, confirmed?: boolean, data?: Json): PersonPress {
+export function personPress(button: ComposedNode, confirmed?: boolean, data?: Json, origin?: PressOrigin): PersonPress {
   const p = (data === undefined ? button : resolveButton(button, data)).props;
   if (p.press === "handoff") throw new Error(`${String(p.action)} is person-only; its button hands the person to the app, so it sends no action.`);
   if (p.press === "confirm" && confirmed !== true) throw new Error(`${String(p.action)} is consequential; send its action only after the person confirms.`);
-  return { action: p.action as string, input: p.input as Obj, consent: p.consent as Consent, label: p.label as string, by: "person", ...(p.press === "confirm" ? { confirmed: true as const } : {}) };
+  if (origin !== undefined && !(PRESS_ORIGINS as readonly unknown[]).includes(origin)) throw new Error(`${String(p.action)}: origin ${JSON.stringify(origin)} is not how a press arrives. Fix: one of ${PRESS_ORIGINS.join(", ")}, or leave it out.`);
+  return { action: p.action as string, input: p.input as Obj, consent: p.consent as Consent, label: p.label as string, by: "person", ...(p.press === "confirm" ? { confirmed: true as const } : {}), ...(origin === undefined ? {} : { origin }) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -19,6 +19,7 @@ import {
   resolveMessages,
   resolveSurface,
   validateMessages,
+  type Obj,
   type Resolved,
 } from "../src/a2ui.mts";
 import { catalog, main, renderCatalog } from "../src/a2ui-catalog.mts";
@@ -161,6 +162,22 @@ test("the action message a pressed button sends: the action's id, the input, and
   const confirmed = actionMessage({ surfaceId: "b", sourceComponentId: "share", button: share, timestamp: "t", confirmed: true }) as { action: { metadata: unknown } };
   assert.deepEqual(confirmed.action.metadata, { extensions: { bot_ouroboros_action: { consent: "consequential", by: "person", confirmed: true } } });
   assert.throws(() => actionMessage({ surfaceId: "b", sourceComponentId: "order", button: order, timestamp: "t" }), /person-only/);
+});
+
+test("a pressed button's action message says how the press arrived, and every origin sends the same action and input", () => {
+  const tree = (resolveMessages(app, cases.find((c) => c.name === "action-buttons.json")!.messages) as { surfaces: Record<string, Resolved> }).surfaces.buttons!;
+  const [, shop, share] = tree.children as [Resolved, Resolved, Resolved];
+  const sent = (["pointer", "keyboard", "assistive-technology"] as const).map((origin) => actionMessage({ surfaceId: "buttons", sourceComponentId: "shop", button: shop, timestamp: "t", origin }) as { action: Obj & { metadata: Obj } });
+  const { metadata: _m, ...action } = sent[0]!.action;
+  for (const m of sent) {
+    const { metadata, ...rest } = m.action;
+    assert.deepEqual(rest, action, "the same action, input and label from every origin");
+    assert.deepEqual(Object.keys((metadata.extensions as Obj).bot_ouroboros_action as Obj), ["consent", "by", "origin"]);
+  }
+  assert.deepEqual(sent.map((m) => ((m.action.metadata.extensions as Obj).bot_ouroboros_action as Obj).origin), ["pointer", "keyboard", "assistive-technology"]);
+  const confirmed = actionMessage({ surfaceId: "b", sourceComponentId: "share", button: share, timestamp: "t", confirmed: true, origin: "keyboard" }) as { action: { metadata: unknown } };
+  assert.deepEqual(confirmed.action.metadata, { extensions: { bot_ouroboros_action: { consent: "consequential", by: "person", confirmed: true, origin: "keyboard" } } });
+  assert.throws(() => actionMessage({ surfaceId: "b", sourceComponentId: "shop", button: shop, timestamp: "t", origin: "mouse" as never }), /origin "mouse" is not how a press arrives\. Fix: one of pointer, keyboard, assistive-technology, or leave it out\./);
 });
 
 test("data model writes follow JSON pointer, and null deletes", () => {
