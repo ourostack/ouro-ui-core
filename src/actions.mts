@@ -1268,7 +1268,25 @@ function renderSwift(set: ActionSet): string {
       const returned = Object.entries(a.output).find(([, f]) => f.returned);
       const returns = ["IntentResult", ...(returned ? [`ReturnsValue<${swiftType(a, returned[0], returned[1])}>`] : []), "ProvidesDialog"].join(" & ");
       L.push("    @MainActor", `    public func perform() async throws -> some ${returns} {`);
-      if (a.consent === "consequential") L.push("        // Consequential: the person says yes before it acts.", `        if let confirm = ${P}Action.confirm { try await confirm(self.input) } else { try await requestConfirmation(result: .result(dialog: IntentDialog(${P}Action.confirmation))) }`);
+      if (a.consent === "consequential") {
+        // Xcode 27.2's SDKs deprecate requestConfirmation(result:) on every version, and its replacement,
+        // requestConfirmation(dialog:), starts at iOS 18, macOS 15, watchOS 11, tvOS 18 and visionOS 2 (#214). Swift
+        // doesn't warn about an #available else that can't run at the app's deployment target, so from those versions
+        // the file builds with no warning. Below them, the else warns once. scripts/apple-check.sh builds both.
+        const question = `IntentDialog(${P}Action.confirmation)`;
+        L.push(
+          "        // Consequential: the person says yes before it acts.",
+          `        if let confirm = ${P}Action.confirm {`,
+          "            try await confirm(self.input)",
+          "        } else if #available(iOS 18.0, macOS 15.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {",
+          `            try await requestConfirmation(dialog: ${question})`,
+          "        } else {",
+          "            // Before iOS 18 and macOS 15, every form that asks in the app's words is deprecated (Xcode 27.2), so an",
+          "            // app that supports those systems gets this one warning.",
+          `            try await requestConfirmation(result: .result(dialog: ${question}))`,
+          "        }",
+        );
+      }
       L.push("        let input = self.input", `        let result: Result<${P}Output, any Error>`);
       L.push(`        do { result = .success(try await ${P}Action.run(input, door: .agent)) } catch { result = .failure(error) }`);
       if (returned) {

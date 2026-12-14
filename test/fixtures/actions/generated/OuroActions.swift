@@ -595,7 +595,15 @@ public struct ShareShoppingListIntent: AppIntent {
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
         // Consequential: the person says yes before it acts.
-        if let confirm = ShareShoppingListAction.confirm { try await confirm(self.input) } else { try await requestConfirmation(result: .result(dialog: IntentDialog(ShareShoppingListAction.confirmation))) }
+        if let confirm = ShareShoppingListAction.confirm {
+            try await confirm(self.input)
+        } else if #available(iOS 18.0, macOS 15.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {
+            try await requestConfirmation(dialog: IntentDialog(ShareShoppingListAction.confirmation))
+        } else {
+            // Before iOS 18 and macOS 15, every form that asks in the app's words is deprecated (Xcode 27.2), so an
+            // app that supports those systems gets this one warning.
+            try await requestConfirmation(result: .result(dialog: IntentDialog(ShareShoppingListAction.confirmation)))
+        }
         let input = self.input
         let result: Result<ShareShoppingListOutput, any Error>
         do { result = .success(try await ShareShoppingListAction.run(input, door: .agent)) } catch { result = .failure(error) }

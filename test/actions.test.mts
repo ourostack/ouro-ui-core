@@ -385,11 +385,13 @@ test("Swift: one App Intent per agent door, the person's button, confirmation on
   assert.match(swift, /public struct AddShoppingListItemIntent: AppIntent \{/);
   assert.match(swift, /public var quantity: Double\?/);
   assert.match(swift, /public struct AddShoppingListItemButton<Label: View>: View \{/);
-  assert.equal(swift.match(/requestConfirmation\(result:/g)?.length, 1);
-  assert.match(swift, /public struct ShareShoppingListIntent: AppIntent \{[\s\S]*?requestConfirmation\(result:[\s\S]*?\n\}/);
+  // Only the consequential intent asks: both of its requestConfirmation calls (one form per OS range, #214) and no other.
+  const shareIntent = swift.match(/public struct ShareShoppingListIntent: AppIntent \{[\s\S]*?\n\}/)![0];
+  assert.equal(shareIntent.match(/requestConfirmation\(/g)?.length, 2);
+  assert.equal(swift.match(/requestConfirmation\(/g)?.length, 2);
   // The confirmation goes through a hook a test sets, only for a consequential action, and the declared question is its default.
   assert.match(swift, /public enum ShareShoppingListAction \{[\s\S]*?public static var confirm: \(@MainActor @Sendable \(ShareShoppingListInput\) async throws -> Void\)\?/);
-  assert.match(swift, /if let confirm = ShareShoppingListAction\.confirm \{ try await confirm\(self\.input\) \} else \{ try await requestConfirmation\(result: \.result\(dialog: IntentDialog\(ShareShoppingListAction\.confirmation\)\)\) \}/);
+  assert.match(shareIntent, /if let confirm = ShareShoppingListAction\.confirm \{\n\s+try await confirm\(self\.input\)\n\s+\} else if #available/);
   assert.equal(swift.match(/static var confirm/g)?.length, 1);
   assert.doesNotMatch(swift, /PlaceGroceryOrderIntent/);
   assert.match(swift, /IntentDescription\("Add an item to your shopping list\./);
@@ -402,6 +404,28 @@ test("Swift: one App Intent per agent door, the person's button, confirmation on
   const reins = renderActions(shopping).get("OuroActionsReins.swift")!;
   assert.match(reins, /public static func addShoppingListItem\(\) -> ReinsAction/);
   assert.match(reins, /public static func placeGroceryOrder\(\) -> ReinsAction/);
+});
+
+test("Swift: a consequential intent asks with requestConfirmation(dialog:) from iOS 18 and macOS 15, and with the deprecated form only before them (#214)", () => {
+  const swift = renderActions(shopping).get("OuroActions.swift")!;
+  const intent = swift.match(/public struct ShareShoppingListIntent: AppIntent \{[\s\S]*?\n\}/)![0];
+  // The replacement starts at exactly these versions (AppIntents' swiftinterface in Xcode 27.2). Swift doesn't warn about
+  // the else at a deployment target that meets them, so the file builds there with no warning (scripts/apple-check.sh).
+  assert.ok(intent.includes([
+    "        // Consequential: the person says yes before it acts.",
+    "        if let confirm = ShareShoppingListAction.confirm {",
+    "            try await confirm(self.input)",
+    "        } else if #available(iOS 18.0, macOS 15.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {",
+    "            try await requestConfirmation(dialog: IntentDialog(ShareShoppingListAction.confirmation))",
+    "        } else {",
+    "            // Before iOS 18 and macOS 15, every form that asks in the app's words is deprecated (Xcode 27.2), so an",
+    "            // app that supports those systems gets this one warning.",
+    "            try await requestConfirmation(result: .result(dialog: IntentDialog(ShareShoppingListAction.confirmation)))",
+    "        }",
+    "        let input = self.input",
+  ].join("\n")), "the hook first, then the current form behind #available, then the deprecated one");
+  assert.equal(swift.match(/requestConfirmation\(dialog:/g)?.length, 1);
+  assert.equal(swift.match(/requestConfirmation\(result:/g)?.length, 1);
 });
 
 test("Swift: a protocol-only field stays off the App Intent and Reins, ask becomes Siri's question, and the intent speaks", () => {
