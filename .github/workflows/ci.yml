@@ -106,6 +106,30 @@ jobs:
       - name: Check the fixture with the pinned upstream TypeScript AX X-ray
         run: node rust/ouro-ax/scripts/upstream-xray.mjs
 
+  rust-advisories:
+    # Runs on every event, so an advisory published against a crate in rust/ouro-ax/Cargo.lock fails the next pull request and main's scheduled run (#183). `--deny warnings` also fails on informational advisories (notice, unmaintained, unsound); `--no-yanked` leaves out crates.io's yank state, which is not an advisory.
+    # cargo-audit is RustSec's own release binary: SHA256 is the digest GitHub lists for that release asset, so change it together with VERSION.
+    name: Rust advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install cargo-audit
+        env:
+          VERSION: 0.23.0
+          SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+        run: |
+          name="cargo-audit-x86_64-unknown-linux-musl-v$VERSION"
+          curl -fsSL -o "$RUNNER_TEMP/$name.tgz" \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v$VERSION/$name.tgz"
+          echo "$SHA256  $RUNNER_TEMP/$name.tgz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$name.tgz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - name: Check Cargo.lock against the RustSec advisory database
+        run: cargo audit --file rust/ouro-ax/Cargo.lock --no-yanked --deny warnings
+
   apple:
     name: apple (swiftc)
     # Not on a pull request: macOS runners are scarce, so a PR never waits for one. It runs on main after the merge, and a red run on main is the red-main alarm.
@@ -125,7 +149,7 @@ jobs:
         run: pnpm apple:check
 
   red-main:
-    needs: [attribution, parity, test, rust-ax-core, apple]
+    needs: [attribution, parity, test, rust-ax-core, rust-advisories, apple]
     if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5

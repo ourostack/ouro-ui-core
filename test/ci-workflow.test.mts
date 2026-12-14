@@ -30,13 +30,26 @@ test("the alert waits for every CI job, runs after failure, and alone can write 
   assert.doesNotMatch(alert, /actions\/checkout|secrets\./);
 });
 
+test("the advisory gate audits the committed lockfile on every run with a pinned, checksummed cargo-audit", () => {
+  const gate = workflow.split("\n  rust-advisories:\n")[1]?.split(/\n  [\w-]+:\n/)[0] ?? "";
+  assert.ok(gate, "ci.yml has a rust-advisories job");
+  assert.doesNotMatch(gate, /^    if:/m);
+  assert.match(gate, /^          VERSION: \d+\.\d+\.\d+$/m);
+  assert.match(gate, /^          SHA256: [0-9a-f]{64}$/m);
+  assert.match(gate, /sha256sum --check --strict/);
+  assert.match(gate, /run: cargo audit --file rust\/ouro-ax\/Cargo\.lock --no-yanked --deny warnings$/m);
+});
+
 type Result = "success" | "failure" | "cancelled" | "skipped";
 type Request = Record<string, unknown>;
 
 async function runAlert({
   event = "schedule",
   ref = "refs/heads/main",
-  results = { attribution: "skipped", parity: "failure", test: "success", "rust-ax-core": "success", apple: "success" },
+  results = {
+    attribution: "skipped", parity: "failure", test: "success", "rust-ax-core": "success", "rust-advisories": "success",
+    apple: "success",
+  },
   issues = [] as { number: number }[],
   labelExists = true,
   labelError = 404,
@@ -92,7 +105,10 @@ async function runAlert({
 
 test("failure opens a labelled issue naming every failed job and the run", async () => {
   const { calls } = await runAlert({
-    results: { attribution: "skipped", parity: "failure", test: "failure", "rust-ax-core": "failure", apple: "success" },
+    results: {
+      attribution: "skipped", parity: "failure", test: "failure", "rust-ax-core": "failure", "rust-advisories": "failure",
+      apple: "success",
+    },
     labelExists: false,
   });
   assert.deepEqual(calls.map(({ method }) => method), ["createLabel", "create"]);
@@ -101,6 +117,7 @@ test("failure opens a labelled issue naming every failed job and the run", async
   assert.match(String(calls[1]?.args.body), /parity/);
   assert.match(String(calls[1]?.args.body), /test/);
   assert.match(String(calls[1]?.args.body), /rust-ax-core/);
+  assert.match(String(calls[1]?.args.body), /rust-advisories/);
   assert.match(String(calls[1]?.args.body), /https:\/\/github.com\/ourostack\/ouro-ui-core\/actions\/runs\/123/);
 });
 
@@ -112,7 +129,10 @@ test("repeated failure comments on the existing issue rather than opening anothe
   assert.match(String(calls[0]?.args.body), /actions\/runs\/123/);
 });
 
-const passing = { attribution: "skipped", parity: "success", test: "success", "rust-ax-core": "success", apple: "success" } as const;
+const passing = {
+  attribution: "skipped", parity: "success", test: "success", "rust-ax-core": "success", "rust-advisories": "success",
+  apple: "success",
+} as const;
 
 test("a passing scheduled run comments with the recovery link and closes the tracked issue", async () => {
   const { calls } = await runAlert({ results: passing, issues: [{ number: 7 }] });
@@ -131,6 +151,7 @@ test("manual success, cancellation, and skipped checks do not close an incident"
     { event: "workflow_dispatch", results: passing },
     { results: { ...passing, test: "cancelled" as const } },
     { results: { ...passing, "rust-ax-core": "cancelled" as const } },
+    { results: { ...passing, "rust-advisories": "cancelled" as const } },
     { results: { ...passing, apple: "skipped" as const } },
   ]) {
     assert.deepEqual((await runAlert({ ...options, issues: [{ number: 7 }] })).calls, []);
