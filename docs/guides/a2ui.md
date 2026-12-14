@@ -44,7 +44,7 @@ The catalog lists it, validation checks an agent's use of it as it checks HX's, 
 node tools/ouro-actions/ouro-a2ui-catalog.mts validate a2ui/catalog.json messages.json
 ```
 
-Or in code, `validateMessages(catalog, messages)`. Each problem is in A2UI's validation error format (`VALIDATION_FAILED`, `surfaceId`, `path`, one-sentence `message`), so you can hand them back to the model to correct itself. Input prepared for a person-only action fails with the action model's typed refusal.
+Or in code, `validateMessages(catalog, messages)`. Each problem is in A2UI's validation error format (`VALIDATION_FAILED`, `surfaceId`, `path`, one-sentence `message`), so you can hand them back to the model to correct itself. Input prepared for a person-only action fails with the action model's typed refusal. Once a stream is valid, `validateMessages` also checks the tree each surface resolves to with `validateTree`, so a name that breaks [Ouro HX's accessible-name rule](../../standard/hx/accessible-names.md) fails at its path, a label bound to the data model included: an empty or symbol-only label or option, a picture's description with no words, a machine id, or an `@accessibility` `label` that leaves out the words its component shows (the cases are `invalid-names.json` and `invalid-bound-names.json`).
 
 ## 4. Return it as an MCP App
 

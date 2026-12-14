@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "swipe-actions",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A list row whose actions a swipe reveals; the same actions are always one press away in a menu, so a swipe is never the only way.",
   "role": "group",
   "properties": [
@@ -86,6 +86,7 @@
     "contrast.text",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

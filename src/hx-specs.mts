@@ -1,7 +1,9 @@
 // Ouro HX's component specs: a component specified once (API, states, tokens, claims, accessibility, conformance
 // cases), which each platform vendors by hash and renders by hand (docs/decisions/2026-11-14-native-kits.md).
 // standard/hx/components/component.schema.json is the shape; this checks what a schema can't: that the claims are
-// exactly the ones whose appliesTo names the component, that every token exists, and that every case uses the API.
+// exactly the ones whose appliesTo names the component, that every token exists, that every case uses the API, and
+// that every name a case's agent reads is well formed (Ouro HX's accessible-name rule, standard/hx/accessible-names.md).
+import { nameFault } from "./accessible-name.mts";
 import { APPLE_COLORS } from "./apple.mts";
 import type { HxClaimSet } from "./hx-claims.mts";
 
@@ -17,8 +19,13 @@ export interface ComponentSpec {
   tokens: Record<string, string>;
   metrics: Record<string, number>;
   claims: string[];
-  cases: { id: string; props: Record<string, unknown>; slots?: Record<string, string>; person: string; agent: { role: string; name: string; focusable?: boolean } }[];
+  cases: { id: string; props: Record<string, unknown>; slots?: Record<string, string>; person: string; agent: { role: string; name: string; focusable?: boolean; children?: { role: string; name: string }[] } }[];
 }
+
+/** The roles an agent reads as something a person presses or fills in, or as a picture: each needs a name. */
+const NAMED_ROLES: readonly string[] = ["button", "checkbox", "textbox", "image"];
+/** The props whose words a case gives its component to show (or, for some, only to speak): its name includes them. */
+const SHOWN_PROPS = ["label", "title", "text"] as const;
 
 /** Every problem with a spec beyond its schema, each with its fix; empty when there are none. */
 export function checkSpec(spec: ComponentSpec, claims: HxClaimSet): string[] {
@@ -51,6 +58,19 @@ export function checkSpec(spec: ComponentSpec, claims: HxClaimSet): string[] {
     }
     for (const k of Object.keys(c.slots ?? {})) if (!spec.slots.some((s) => s.name === k)) problems.push(`${at}: case ${c.id} fills slot "${k}", which the spec doesn't have. Fix: use ${spec.slots.map((s) => s.name).join(", ") || "no slots"}.`);
     for (const p of spec.properties.filter((x) => x.required)) if (!(p.name in c.props) && !(p.name === "label" && "action" in c.props)) problems.push(`${at}: case ${c.id} leaves out required "${p.name}". Fix: set it.`);
+    // name.well-formed: what an agent reads is what a screen reader speaks. A control's name is always checked, and so is
+    // any other name the case gives; a group or words may go unnamed. The top name includes the words the case shows.
+    const { agent } = c;
+    if (spec.role === "control" || NAMED_ROLES.includes(agent.role) || agent.name !== "") {
+      const shown = SHOWN_PROPS.map((k) => c.props[k]).find((v): v is string => typeof v === "string");
+      const fault = nameFault(agent.name, agent.name.trim() === "" ? undefined : shown);
+      if (fault) problems.push(`${at}: case ${c.id}'s name ${fault}`);
+    }
+    (agent.children ?? []).forEach((child, i) => {
+      if (!NAMED_ROLES.includes(child.role) && child.name === "") return;
+      const fault = nameFault(child.name);
+      if (fault) problems.push(`${at}: case ${c.id}'s child ${i + 1}, ${/^[aeiou]/.test(child.role) ? "an" : "a"} ${child.role}, has a name that ${fault}`);
+    });
   }
   return problems;
 }

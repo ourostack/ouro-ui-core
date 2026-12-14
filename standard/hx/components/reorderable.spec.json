@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "reorderable",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A list the person puts in order: a drag handle on each row and a menu of moves, so dragging is never the only way, and each move is announced.",
   "role": "group",
   "properties": [
@@ -67,6 +67,7 @@
     "contrast.text",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

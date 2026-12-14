@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "reaction-bar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "The reactions on a message: each an emoji and a count, that a person can press to add theirs or take it back.",
   "role": "group",
   "properties": [
@@ -79,6 +79,7 @@
   "claims": [
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

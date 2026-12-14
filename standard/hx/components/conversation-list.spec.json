@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "conversation-list",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A long list of conversations that builds only the rows in view: title, time, preview and an unread dot, with the open one marked.",
   "role": "group",
   "properties": [
@@ -92,6 +92,7 @@
   "claims": [
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

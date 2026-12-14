@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "avatar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A person's or a thing's picture, or their initials on a colour that is theirs.",
   "role": "label",
   "properties": [
@@ -122,7 +122,8 @@
   },
   "claims": [
     "contrast.text",
-    "name.spoken"
+    "name.spoken",
+    "name.well-formed"
   ],
   "accessibility": {
     "name": "Its name (or alt), then its presence's words: \"Ana Lind, Busy\". The initials are drawn, not read.",

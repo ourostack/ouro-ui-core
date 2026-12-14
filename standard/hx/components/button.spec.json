@@ -119,6 +119,7 @@
     "target.touch",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "text.reflows",
     "contrast.text"
   ],

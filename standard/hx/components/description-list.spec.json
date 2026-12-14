@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "description-list",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "One thing's details as pairs of a term and its value, such as a recipe's prep time and servings.",
   "role": "group",
   "properties": [
@@ -44,6 +44,7 @@
   "claims": [
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "text.reflows"
   ],
   "accessibility": {

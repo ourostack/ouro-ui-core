@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "item",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A row in a list: a title, a description, leading media and trailing actions; pressable when it opens something.",
   "role": "group",
   "properties": [
@@ -104,6 +104,7 @@
   },
   "claims": [
     "name.spoken",
+    "name.well-formed",
     "text.reflows",
     "contrast.text"
   ],

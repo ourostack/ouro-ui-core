@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "card",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A surface that groups one thing's content: a title, a description, an action beside them, a body and a footer.",
   "role": "group",
   "properties": [
@@ -71,6 +71,7 @@
   },
   "claims": [
     "name.spoken",
+    "name.well-formed",
     "text.reflows",
     "contrast.text"
   ],

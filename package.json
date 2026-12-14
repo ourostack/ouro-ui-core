@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test 'test/**/*.test.mts' 'scripts/*.test.mjs'",
     "hx:page": "node scripts/hx-page.mts",
+    "hx:names": "node scripts/hx-names.mts",
     "feel:page": "node scripts/feel-page.mts",
     "actions:generate": "node src/actions.mts generate test/fixtures/actions/shopping.actions.mts test/fixtures/actions/generated",
     "actions:check": "node src/actions.mts check test/fixtures/actions/shopping.actions.mts test/fixtures/actions/generated",

@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "table",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A data grid: a caption, column headers and rows of cells, scrolling sideways inside its own region when it is wider than the screen; rows can be one link each, and columns can sort on a header press.",
   "role": "group",
   "properties": [
@@ -133,6 +133,7 @@
   "claims": [
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

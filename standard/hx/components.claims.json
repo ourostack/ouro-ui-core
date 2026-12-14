@@ -1,5 +1,5 @@
 {
-  "version": "0.9.0",
+  "version": "0.10.0",
   "claims": [
     {
       "id": "target.touch",
@@ -133,6 +133,62 @@
         "android": "ouro-ui-android's ClaimsTest reads the Compose semantics tree TalkBack and agents read: each Button, Badge, Card and Item is named and typed as its spec's accessibility.android says. Not yet the other components this claim covers."
       },
       "fix": "Pass a visible title or an explicit accessibility label; mark titles as headers; hide decorative images."
+    },
+    {
+      "id": "name.well-formed",
+      "tier": "must",
+      "appliesTo": [
+        "button",
+        "empty",
+        "alert",
+        "sheet",
+        "toast",
+        "badge",
+        "card",
+        "item",
+        "text-field",
+        "avatar",
+        "page-header",
+        "skeleton",
+        "spinner",
+        "progress",
+        "separator",
+        "description-list",
+        "segmented-control",
+        "checkbox",
+        "sync-status",
+        "tabs",
+        "tab-bar",
+        "sidebar",
+        "dialog",
+        "confirm-dialog",
+        "select",
+        "switch",
+        "field",
+        "item-group",
+        "swipe-actions",
+        "reorderable",
+        "conversation-list",
+        "message",
+        "reaction-bar",
+        "message-list",
+        "composer",
+        "table"
+      ],
+      "rule": "Every name a screen reader speaks for a control, a picture or an option is one line, holds at least one letter or number, includes the words the control shows in their order, and never holds a machine id. Where the language allows, a kit can't build a control without a name.",
+      "why": "A name is a few words a person hears and says. Symbols alone give voice control nothing to say, a name that runs over lines is no longer a few words, an id can't be read or said, and when the name leaves out the words on the control a person using voice control says what they see and nothing happens.",
+      "evidence": {
+        "basis": "hazard",
+        "source": "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html",
+        "finding": "WCAG 2.5.3: a control's name contains the words of its visible label, best at the start. A name is WCAG 4.1.2's (https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html): \"a short string, typically 1 to 3 words\" that says what a control does, so an X that closes a dialog is named Close (https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/). Ids stay out of it by standard/hx/machine-ids.md. The rule, its word comparison and its test cases are standard/hx/accessible-names.md and accessible-names.cases.json."
+      },
+      "checks": {
+        "web": "Not yet checked in web's components: Ouro check's rule and the kit's refusal are ourostack/ouro-ui#6186. Core checks what web takes from it: defineAction refuses an action or field label that is not a well-formed name, validateTree and validateMessages refuse one in a composed tree or an A2UI stream, and loadCatalog refuses one in a catalog (test/accessible-name.test.mts, and test/composed.test.mts's invalid-names, invalid-bound-names and invalid-update-unnamed-field cases).",
+        "apple": "Not yet checked in Apple's components: the kit's refusal and its check are ourostack/ouro-ui-apple#309. Core checks the App Intents and buttons the one action model generates: defineAction refuses a label that is not a well-formed name (test/accessible-name.test.mts).",
+        "windows": "Not yet checked in Windows' components: the kit's refusal and its check are ourostack/ouro-ui-windows#95. Core checks the App Actions and OuroActions.g.cs the one action model generates: defineAction refuses a label that is not a well-formed name (test/accessible-name.test.mts).",
+        "android": "Not yet checked in Android's components: the kit's refusal and its check are ourostack/ouro-ui-android#102. Core checks the OuroActions.kt the one action model generates: defineAction refuses a label that is not a well-formed name (test/accessible-name.test.mts)."
+      },
+      "fix": "Name a control with the words it shows, first and in their order, adding words only to say more; give one that shows no words a few (\"Close\" for ×); keep ids in code."
     },
     {
       "id": "text.reflows",

@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "segmented-control",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "A row of equal segments with a thumb that slides to the pressed one, for switching how one view shows its content.",
   "role": "control",
   "properties": [
@@ -83,6 +83,7 @@
     "contrast.text",
     "motion.reduced",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],

@@ -26,9 +26,11 @@ import {
   isObj,
   localComponentProblems,
   isSafePointer,
+  nameFault,
   own,
   personPress,
   setPointer,
+  validateTree,
   type Catalog,
   type CatalogAction,
   type ComponentSpec,
@@ -91,6 +93,15 @@ export function loadCatalog(cat: unknown): LoadedCatalog {
   const local = ext?.components ?? {};
   const bad = localComponentProblems(local);
   if (bad.length) throw new Error(`catalog ${c.catalogId}: ${bad.join(" ")} Fix: regenerate it with ouro-a2ui catalog.`);
+  // An action's label names its button and its confirm sheet, and a field's label names its row: each is a well-formed
+  // name (Ouro HX's accessible-name rule), as defineAction already holds the declarations a catalog is generated from.
+  for (const [id, a] of Object.entries(actions)) {
+    const labels: [string, unknown][] = [[`${id}'s label`, a?.label], ...Object.entries(a?.input ?? {}).map(([k, f]): [string, unknown] => [`${id}'s input ${k}'s label`, f?.label])];
+    for (const [what, label] of labels) {
+      const fault = nameFault(label);
+      if (fault) throw new Error(`catalog ${c.catalogId}: ${what} ${fault}`);
+    }
+  }
   const components: Record<string, ComponentSpec> = {};
   for (const name of Object.keys(c.components)) {
     const spec = name === "ActionButton" ? ACTION_BUTTON : (own(COMPONENTS, name) ?? own(local, name));
@@ -258,7 +269,9 @@ function checkComponent(w: Walk, comp: unknown, path: string, refs: Map<string, 
 
 /**
  * Every problem in a stream of A2UI messages against a catalog: the envelope, each component and its props, every
- * child id resolving, one root per surface, no cycles, and the action rules. An empty list means it renders.
+ * child id resolving, one root per surface, no cycles, and the action rules; then, for a stream that has none, every
+ * problem the composed tree's validator finds in the tree each surface resolves to, such as a name bound to data that
+ * isn't one (Ouro HX's accessible-name rule). An empty list means it renders.
  */
 export function validateMessages(catalogJson: unknown, messages: unknown): Problem[] {
   const cat = loadCatalog(catalogJson);
@@ -353,7 +366,26 @@ export function validateMessages(catalogJson: unknown, messages: unknown): Probl
     };
     if (byId.has("root")) visit("root", []);
   }
+  if (problems.length) return problems;
+  // The tree each surface resolves to, with the data as the stream leaves it, passes the composed tree's own validator,
+  // so a name bound to the data meets Ouro HX's accessible-name rule (name.well-formed) as a written one does.
+  for (const [surfaceId, s] of applyMessages(messages)) {
+    const byId = surfaces.get(surfaceId);
+    const tree = resolveSurface(catalogJson, s);
+    if (!tree || !byId) continue;
+    for (const p of validateTree(cat, tree)) problems.push({ code: "VALIDATION_FAILED", surfaceId, path: streamPath(tree, p.path, byId), message: p.message, ...(p.refusal ? { refusal: p.refusal } : {}) });
+  }
   return problems;
+}
+
+/** Where a problem in a resolved tree sits in the stream: the component its node came from, then the prop's own key. */
+function streamPath(tree: Resolved, treePath: string, byId: Map<string, { path: string }>): string {
+  const cut = treePath.indexOf("/props/");
+  let node: Resolved | undefined = tree;
+  for (const m of (cut < 0 ? treePath : treePath.slice(0, cut)).matchAll(/\/children\/(\d+)/g)) node = node?.children[Number(m[1])];
+  const at = node === undefined ? undefined : byId.get(node.id)?.path;
+  if (at === undefined) return "";
+  return cut < 0 ? at : `${at}/${treePath.slice(cut + "/props/".length).replace(/^@label/, "@accessibility/label")}`;
 }
 
 function childRefs(comp: Record<string, unknown>, path: string): [string, string][] {

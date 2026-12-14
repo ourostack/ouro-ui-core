@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "sidebar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "The column of links down the side of an app, in sections, with the current page marked and a rail of icons when collapsed.",
   "role": "group",
   "properties": [
@@ -85,6 +85,7 @@
   "claims": [
     "contrast.text",
     "name.spoken",
+    "name.well-formed",
     "target.touch",
     "text.reflows"
   ],
