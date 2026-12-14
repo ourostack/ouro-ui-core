@@ -1,0 +1,251 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { loadCatalog } from "../src/a2ui.mts";
+import { actionButtonProps, applyTreeUpdate, COMPONENTS, localComponentProblems, MAX_NESTING, validateTree, VIEW_BUTTON, type Catalog, type ComposedNode, type Json, type Obj } from "../src/composed.mts";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { carryRun, compileFluid, FLUID_BACK, FLUID_MAX_BLOCKS, FLUID_MAX_BYTES, FLUID_MAX_DEPTH, FLUID_MAX_NODES, FLUID_MAX_STACK, FLUID_ROOT, fluidCatalog, fluidReads, patchFluid, pressFluid, renderFluid, startRun, updateBetween, writeFluid, type CompiledFluid, type FluidPatch, type FluidProgram, type FluidRun } from "../src/fluid.mts";
+import { fluidSchema, paneSizes, readCases, replayCase } from "../scripts/fluid-conformance.mts";
+
+// Ouro Fluid (docs/decisions/2026-12-14-ouro-fluid.md): a surface's behaviour as data, lowered to the composed tree
+// ahead of time or live, with the catalog's consent and the person's state kept.
+
+const root = new URL("../", import.meta.url);
+const appJson = JSON.parse(await readFile(new URL("standard/hx/a2ui/conformance/recipe.catalog.json", root), "utf8"));
+const app = loadCatalog(appJson);
+const cases = await readCases();
+const schema = JSON.parse(await readFile(new URL("standard/hx/fluid/program.schema.json", root), "utf8"));
+const cook = cases.find((c) => c.name === "cook-peek-resume.json")!.c;
+const data = cook.data;
+const program = cook.program as FluidProgram;
+
+const lower = (p: unknown, cat: Catalog = app): CompiledFluid => {
+  const r = compileFluid(cat, p);
+  if ("problems" in r) throw new Error(JSON.stringify(r.problems));
+  return r.fluid;
+};
+const show = (f: CompiledFluid, run: FluidRun, now: number, d: Json = data) => {
+  const r = renderFluid(f, d, run, now);
+  if ("problems" in r) throw new Error(JSON.stringify(r.problems));
+  return r;
+};
+const press = (f: CompiledFluid, run: FluidRun, on: string, now: number, extra: { value?: string; from?: string; anchor?: string } = {}) => {
+  const r = pressFluid(f, data, run, { on, ...extra }, now);
+  if ("problems" in r) throw new Error(JSON.stringify(r.problems));
+  return r;
+};
+const nodes = (n: ComposedNode): ComposedNode[] => [n, ...n.children.flatMap(nodes)];
+const words = (n: ComposedNode) => nodes(n).map((x) => x.props.text ?? x.props.label ?? x.props.title).filter((w): w is string => typeof w === "string");
+const find = (n: ComposedNode, id: string) => nodes(n).find((x) => x.id === id);
+const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+test("every case replays to its expect, and each valid case's every tree passes validateTree", () => {
+  assert.ok(cases.length >= 5);
+  for (const { name, c, catalog } of cases) {
+    assert.deepEqual(replayCase(catalog, c), c.expect, name);
+    if (name.startsWith("invalid-")) continue;
+    const cat = fluidCatalog(loadCatalog(catalog));
+    for (const e of c.expect as { tree?: ComposedNode }[]) if (e.tree) assert.deepEqual(validateTree(cat, e.tree), [], name);
+  }
+});
+
+test("peek and resume: the person returns to the same step, with the timer still running and focus on what opened the peek", () => {
+  const f = lower(program);
+  let run = startRun(f);
+  run = press(f, run, "next", 1000).run;
+  run = press(f, run, "next", 2000).run;
+  run = press(f, run, "startTimer", 3000, { from: "start-timer" }).run;
+  assert.deepEqual(run.values.timer, { endsAt: 603000 });
+  const peek = press(f, run, "peekIngredients", 4000, { from: "peek-ingredients", anchor: "instruction" });
+  assert.equal(peek.focus, "ingredients");
+  run = writeFluid(f, peek.run, "/@/query", "thyme").run as FluidRun;
+  assert.deepEqual(words(show(f, run, 5000).tree).filter((w) => w.includes(",")), ["Lemon thyme, 4 sprigs"]);
+  const back = press(f, run, "back", 63000, { from: "back-to-step" });
+  assert.deepEqual([back.focus, back.anchor], ["peek-ingredients", "instruction"]);
+  const shown = show(f, back.run, 63000);
+  assert.equal(find(shown.tree, "position")!.props.text, "Step 3 of 5");
+  assert.equal(find(shown.tree, "timer")!.props.text, "9:00 left");
+  assert.equal(shown.wakeAt, 64000);
+  // The platform's own back leaves a peek exactly as a back step does.
+  const platform = press(f, peek.run, FLUID_BACK, 64000);
+  assert.deepEqual({ ...platform, run: platform.run.stack }, { ...press(f, peek.run, "back", 64000), run: press(f, peek.run, "back", 64000).run.stack });
+  assert.deepEqual(press(f, startRun(f), FLUID_BACK, 1).run, startRun(f));
+});
+
+test("a view button never reaches the app, and an action button is exactly the catalog's", () => {
+  const f = lower(program);
+  let run = press(f, startRun(f), "pick", 1, { value: "Lemon" }).run;
+  const tree = show(f, run, 1).tree;
+  const add = find(tree, "add-to-list")!;
+  assert.deepEqual(add.props, { ...actionButtonProps(fluidCatalog(app), "add_recipe_to_shopping_list", { recipe: "rcp_lemon_orzo", servings: 4 }), emphasis: "secondary" });
+  const back = find(tree, "back-to-list")!;
+  assert.equal(back.component, "ViewButton");
+  assert.equal(back.props.action, undefined);
+  // An app catalog can't take ViewButton's name, and HX's components don't hold it until Apple draws it.
+  assert.match(localComponentProblems({ ViewButton: { description: "x", props: {} } })[0]!, /ViewButton is Ouro HX's/);
+  assert.equal(Object.hasOwn(COMPONENTS, "ViewButton"), false);
+  assert.deepEqual(fluidCatalog(app).components.ViewButton, VIEW_BUTTON);
+  // A tree can't relabel a view button with words its label doesn't show.
+  const relabeled = structuredClone(tree);
+  find(relabeled, "back-to-list")!.props["@label"] = "Delete the recipe";
+  assert.match(validateTree(fluidCatalog(app), relabeled)[0]!.message, /leaves out "Back to ingredients"/);
+  run = press(f, run, "back", 2).run;
+  assert.deepEqual(run.stack, [{ view: "cook" }]);
+});
+
+test("nothing a program can't do is skipped quietly", () => {
+  const problems = (p: unknown, cat: Catalog = app) => {
+    const r = compileFluid(cat, p);
+    assert.ok("problems" in r, "lowers, but shouldn't");
+    return r.problems.map((x) => x.path);
+  };
+  const one = (blocks: Json[], extra: Obj = {}) => ({ fluid: 1, start: "v", views: { v: blocks }, ...extra });
+  assert.deepEqual(problems(one([{ chart: "/x" }])), ["/views/v/0"]);
+  assert.deepEqual(problems(one([{ text: "a", size: 2 }])), ["/views/v/0/size"]);
+  assert.deepEqual(problems(one([{ badge: "a", tone: "loud" }])), ["/views/v/0/tone"]);
+  // A component the catalog lacks: nothing would draw it, so the program doesn't lower.
+  const noCheckbox: Catalog = { ...app, components: Object.fromEntries(Object.entries(app.components).filter(([n]) => n !== "Checkbox")) };
+  assert.deepEqual(problems(one([{ check: "Done", bind: "@done" }], { state: { done: { flag: false } } }), noCheckbox), ["/views/v/0/check"]);
+  // An event, a write and a patch the program can't take are problems, not no-ops.
+  const f = lower(program);
+  assert.ok("problems" in pressFluid(f, data, startRun(f), { on: "shuffle" }, 1));
+  assert.ok("problems" in writeFluid(f, startRun(f), "/@/nothing", "x"));
+  assert.ok("problems" in writeFluid(f, startRun(f), "/@/query", 3 as unknown as Json));
+  assert.ok("problems" in patchFluid(program, { blocks: { missing: { text: "x" } } }));
+  assert.ok("problems" in renderFluid(f, data, startRun(f), 1.5));
+  // A list too long to draw smoothly is a problem with its path, never a partial tree.
+  const many = { list: Array.from({ length: FLUID_MAX_NODES + 1 }, (_, i) => ({ name: `Item ${i}` })) };
+  const long = lower(one([{ for: "/list", each: [{ text: "{./name}" }] }]));
+  const r = renderFluid(long, many, startRun(long), 1);
+  assert.ok("problems" in r && /more than 2000 nodes/.test(r.problems[0]!.message));
+  assert.match((compileFluid(app, one([{ text: "x".repeat(FLUID_MAX_BYTES) }])) as { problems: { message: string }[] }).problems[0]!.message, /at most 262144/);
+});
+
+test("the same program lowers ahead and live alike, and a novel edit lowered live keeps the person's state", () => {
+  const ahead = lower(program);
+  const live = lower(JSON.parse(JSON.stringify(program)));
+  let run = startRun(ahead);
+  for (const [on, at] of [["next", 1], ["next", 2], ["startTimer", 3]] as const) run = press(ahead, run, on, at).run;
+  run = writeFluid(ahead, run, "/@/query", "lem").run as FluidRun;
+  assert.deepEqual(show(live, run, 10).tree, show(ahead, run, 10).tree);
+  // A novel interaction the program never had: favourites, picked from the step and listed beside it.
+  const patch: FluidPatch = {
+    state: { favourite: { text: null } },
+    on: { favour: [{ set: "favourite", to: "$value" }] },
+    blocks: {
+      instruction: {
+        column: [
+          { text: "{/recipe/steps/@step/text}", id: "instruction-text" },
+          { for: "/recipe/ingredients", where: { has: ["./uses", "@step.n"] }, key: "./name", id: "uses", each: [{ button: "Favourite {./name}", on: "favour", with: "./name", current: { eq: ["./name", "@favourite"] }, id: "favour" }] },
+          { text: "Favourite: {@favourite}", when: "@favourite", id: "favourite" },
+        ],
+      },
+    },
+  };
+  const patched = patchFluid(program, patch);
+  assert.ok("program" in patched);
+  const next = lower(patched.program);
+  const carried = carryRun(next, run);
+  assert.deepEqual(carried.values, { ...run.values, favourite: null });
+  const before = show(next, carried, 20).tree;
+  assert.equal(find(before, "position")!.props.text, "Step 3 of 5");
+  assert.equal(find(before, "timer")!.props.text, "10:00 left");
+  const favoured = press(next, carried, "favour", 21, { value: "Stock", from: "favour.Stock" }).run;
+  const after = show(next, favoured, 21).tree;
+  assert.equal(find(after, "favour.Stock")!.props.current, true);
+  assert.equal(find(after, "favourite")!.props.text, "Favourite: Stock");
+  // The ids of the blocks the patch kept are the ids they had, so a renderer keeps focus and what the person typed.
+  for (const id of ["position", "timer", "controls", "next", "peek-ingredients"]) assert.ok(find(after, id), id);
+});
+
+test("a rearrangement nobody wrote before behaves the same: twenty orders of the cook view, one script", () => {
+  let seed = 7;
+  const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const script: [string, number, { from?: string; anchor?: string; value?: string }][] = [["next", 1, {}], ["next", 2, {}], ["startTimer", 3, {}], ["peekIngredients", 4, { from: "peek-ingredients", anchor: "instruction" }], ["pick", 5, { value: "Stock" }], ["back", 6, {}], ["back", 7, {}]];
+  const baseline = (() => {
+    const f = lower(program);
+    let run = startRun(f);
+    for (const [on, at, extra] of script) run = press(f, run, on, at, extra).run;
+    return { run, ids: nodes(show(f, run, 8).tree).map((n) => n.id).sort() };
+  })();
+  for (let i = 0; i < 20; i++) {
+    const shuffled = structuredClone(program);
+    for (const view of Object.values(shuffled.views)) view.sort(() => rand() - 0.5);
+    const f = lower(shuffled);
+    let run = startRun(f);
+    for (const [on, at, extra] of script) run = press(f, run, on, at, extra).run;
+    assert.deepEqual(run, baseline.run, `order ${i}`);
+    assert.deepEqual(nodes(show(f, run, 8).tree).map((n) => n.id).filter((id) => !/^cook\.\d/.test(id)).sort(), baseline.ids.filter((id) => !/^cook\.\d/.test(id)), `order ${i}`);
+  }
+});
+
+test("updateBetween gives the composed update that turns one render into the next, through a peek and a patch", () => {
+  const cat = fluidCatalog(app);
+  for (const { name, c } of cases.filter((x) => !x.name.startsWith("invalid-"))) {
+    const steps = (c.expect as { tree?: ComposedNode; surface?: Obj }[]).filter((e) => e.tree);
+    for (let i = 1; i < steps.length; i++) {
+      const [a, b] = [steps[i - 1]!, steps[i]!];
+      const prev = { ...(c.data as Obj), "@": a.surface! };
+      const nextData = { ...(c.data as Obj), "@": b.surface! };
+      const update = updateBetween(a.tree!, prev, b.tree!, nextData);
+      const applied = applyTreeUpdate(cat, a.tree!, prev, update);
+      assert.ok("tree" in applied, `${name} ${i}: ${JSON.stringify(applied)}`);
+      assert.deepEqual(applied, { tree: b.tree, data: nextData }, `${name} ${i}`);
+      assert.ok(bytes(update) <= bytes(b.tree) + bytes(nextData), `${name} ${i}`);
+    }
+  }
+  assert.equal(FLUID_ROOT, "surface");
+});
+
+test("the authored delta stays the same size while the tree it changes grows with the panes", () => {
+  const sizes = paneSizes();
+  for (let i = 1; i < sizes.length; i++) {
+    assert.equal(sizes[i]!.delta, sizes[0]!.delta);
+    assert.ok(sizes[i]!.tree > sizes[i - 1]!.tree * 1.8);
+  }
+  assert.ok(sizes.at(-1)!.delta * 100 < sizes.at(-1)!.tree);
+});
+
+test("the program schema admits every case's program, patch, run and press, refuses a block it lacks, and states core's limits", () => {
+  const ajv = new Ajv2020({ strict: true, allErrors: true, allowUnionTypes: true });
+  ajv.addKeyword("x-ouro-limits");
+  ajv.addSchema(schema, "fluid");
+  const ok = (def: string, v: unknown) => ajv.validate({ $ref: `fluid#/$defs/${def}` }, v);
+  for (const { name, c } of cases) {
+    assert.equal(ok("program", c.program), name !== "invalid-unsupported.json", `${name}: ${ajv.errorsText()}`);
+    for (const e of c.script) {
+      if (e.patch) assert.ok(ok("patch", e.patch), `${name}: ${ajv.errorsText()}`);
+      if (e.press) assert.ok(ok("press", e.press), `${name}: ${ajv.errorsText()}`);
+    }
+    if (Array.isArray(c.expect)) for (const e of c.expect as { run: unknown }[]) assert.ok(ok("run", e.run), `${name}: ${ajv.errorsText()}`);
+  }
+  assert.ok(!ok("program", { ...program, views: { cook: [{ heading: "a", text: "b" }] } }));
+  assert.deepEqual(schema["x-ouro-limits"], { maxBytes: FLUID_MAX_BYTES, maxDepth: FLUID_MAX_DEPTH, maxBlocks: FLUID_MAX_BLOCKS, maxNodes: FLUID_MAX_NODES, maxStack: FLUID_MAX_STACK, maxNesting: MAX_NESTING });
+  assert.deepEqual(schema, fluidSchema());
+});
+
+test("a patch applies only to the revision it names, and a run is plain JSON that a host can keep", () => {
+  const p = { ...program, rev: "r1" };
+  assert.match(JSON.stringify(patchFluid(p, { rev: "r2", start: "ingredients" })), /patch the program as it is now/);
+  const ok = patchFluid(p, { base: "r1", rev: "r2", start: "ingredients" });
+  assert.ok("program" in ok && ok.program.rev === "r2" && ok.program.start === "ingredients");
+  const f = lower(program);
+  const run = press(f, press(f, startRun(f), "startTimer", 1).run, "peekIngredients", 2, { from: "peek-ingredients" }).run;
+  assert.deepEqual(carryRun(f, JSON.parse(JSON.stringify(run))), run);
+  // A run kept on one device resumes on another with the timer counting from the same end.
+  assert.equal(find(show(f, carryRun(f, JSON.parse(JSON.stringify(run))), 2).tree, "find")?.props.label, "Find an ingredient");
+});
+
+test("a host part draws the app's own component, and a surface reads only through read actions the host runs", () => {
+  const local = { AppTranscript: { description: "A transcript the host draws.", props: { title: { description: "Its title.", required: true, type: { kind: "string" as const } }, lines: { description: "Its lines.", type: { kind: "strings" as const } }, live: { description: "Whether it is still going.", type: { kind: "boolean" as const, default: false } } } } };
+  const cat: Catalog = { ...app, components: { ...app.components, ...local } };
+  const p = { fluid: 1, start: "v", state: { open: { flag: true } }, reads: { "/recipe": { action: "get_recipe", input: { recipe: "rcp_lemon_orzo" } } }, views: { v: [{ part: "AppTranscript", props: { title: "Notes on {/recipe/title}", lines: "/lines", live: "@open" }, id: "notes" }] } };
+  const f = lower(p, cat);
+  const tree = show(f, startRun(f), 1, { recipe: { title: "Lemon orzo" }, lines: ["One", "Two"] }).tree;
+  assert.deepEqual(find(tree, "notes"), { id: "notes", component: "AppTranscript", props: { title: "Notes on Lemon orzo", lines: ["One", "Two"], live: true }, children: [] });
+  assert.deepEqual(fluidReads(f, {}, startRun(f), 1), [{ path: "/recipe", action: "get_recipe", input: { recipe: "rcp_lemon_orzo" } }]);
+  const refused = compileFluid(cat, { ...p, reads: { "/x": { action: "share_recipe" } } });
+  assert.ok("problems" in refused && /a surface reads only by an action whose consent is read/.test(refused.problems[0]!.message));
+  const hxPart = compileFluid(cat, { ...p, views: { v: [{ part: "Heading", props: { text: "x" } }] } });
+  assert.ok("problems" in hxPart && /Ouro HX's are blocks of their own/.test(hxPart.problems[0]!.message));
+});

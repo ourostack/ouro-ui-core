@@ -29,7 +29,10 @@
     "actions:tools:check": "node src/actions-tools.mts check test/fixtures/actions/shopping.actions.mts test/fixtures/actions/generated-tools",
     "actions:page": "node scripts/actions-page.mts",
     "a2ui:generate": "node scripts/a2ui-conformance.mts",
-    "a2ui:check": "node scripts/a2ui-conformance.mts --check"
+    "a2ui:check": "node scripts/a2ui-conformance.mts --check",
+    "fluid:generate": "node scripts/fluid-conformance.mts",
+    "fluid:check": "node scripts/fluid-conformance.mts --check",
+    "fluid:sizes": "node scripts/fluid-conformance.mts --sizes"
   },
   "devDependencies": {
     "@terrazzo/parser": "2.10.0",

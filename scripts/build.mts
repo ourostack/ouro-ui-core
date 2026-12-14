@@ -27,6 +27,8 @@
 //   dist/composed/ouro-mcp-app.mts   the MCP Apps adapter, from src/mcp-app.mts with its imports renamed to the vendored files
 //   dist/composed/ouro-chat-approval.mts  the chat adapter for approval cards (Telegram, Teams, text), from src/chat-approval.mts
 //   dist/composed/ouro-chat-choice.mts    the chat adapter for choice cards of 1 to 5 options (Telegram, Teams, text) and their reader, byte for byte from src/chat-choice.mts
+//   dist/composed/ouro-fluid.mts     Ouro Fluid, a surface's behaviour as data lowered to the composed tree, from src/fluid.mts with its imports renamed
+//   dist/hx/fluid/                   Ouro Fluid's program schema and conformance cases, byte for byte from standard/hx/fluid/
 //   dist/a2ui/ouro-a2ui.mts       the A2UI adapter, from src/a2ui.mts with its imports renamed to the vendored files
 //   dist/a2ui/ouro-a2ui-catalog.mts  the catalog generator, from src/a2ui-catalog.mts with its imports renamed to the vendored files
 //   dist/hx/a2ui/catalog.json     Ouro HX's A2UI catalog, byte for byte from standard/hx/a2ui/
@@ -49,6 +51,7 @@ import { renderSwatches } from "../src/swatches.mts";
 import { renderWindowsCs, renderWindowsXaml } from "../src/windows.mts";
 import { renderWeb } from "../src/web.mts";
 import { nameRuleCopies } from "./hx-names.mts";
+import { fluidSchema, readCases as readFluidCases, replayCase } from "./fluid-conformance.mts";
 
 const root = new URL("../", import.meta.url);
 const { version } = JSON.parse(await readFile(new URL("package.json", root), "utf8")) as { version: string };
@@ -98,6 +101,16 @@ files.set("composed/ouro-composed.mts", await vendored("src/composed.mts", []));
 files.set("composed/ouro-mcp-app.mts", await vendored("src/mcp-app.mts", ["composed"]));
 files.set("composed/ouro-chat-approval.mts", await vendored("src/chat-approval.mts", ["composed"]));
 files.set("composed/ouro-chat-choice.mts", await vendored("src/chat-choice.mts", []));
+// Ouro Fluid imports only the composed module. Its schema ships only when its tables give it, and its cases only when
+// the reference runtime replays every one of them to its expect, so a kit that ports it tests against what core passes.
+files.set("composed/ouro-fluid.mts", await vendored("src/fluid.mts", ["composed"]));
+const fluidSchemaText = await readFile(new URL("standard/hx/fluid/program.schema.json", root), "utf8");
+if (fluidSchemaText !== `${JSON.stringify(fluidSchema(), null, 2)}\n`) throw new Error("standard/hx/fluid/program.schema.json differs from what src/fluid.mts's tables give. Fix: pnpm fluid:generate.");
+files.set("hx/fluid/program.schema.json", fluidSchemaText);
+for (const { name, c, catalog } of await readFluidCases()) {
+  if (JSON.stringify(replayCase(catalog, c)) !== JSON.stringify(c.expect)) throw new Error(`standard/hx/fluid/cases/${name}: the reference runtime doesn't give its expect. Fix: pnpm fluid:generate and review the diff.`);
+  files.set(`hx/fluid/cases/${name}`, await readFile(new URL(`standard/hx/fluid/cases/${name}`, root), "utf8"));
+}
 // Ouro HX's accessible-name rule imports nothing either. The modules that carry a copy of it must carry it unchanged, and
 // its cases ship only when the rule gives every one of them, so a kit that ports the rule tests against what core passes.
 const staleNames = (await nameRuleCopies()).filter((c) => !c.same).map((c) => c.file);
