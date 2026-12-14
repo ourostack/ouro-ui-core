@@ -60,6 +60,7 @@
     "paddingX": 8
   },
   "claims": [
+    "focus.order",
     "name.spoken",
     "name.well-formed",
     "text.reflows",
@@ -86,7 +87,8 @@
         "role": "text",
         "name": "Vegan",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "solid-count",
@@ -99,7 +101,8 @@
         "role": "text",
         "name": "3",
         "focusable": false
-      }
+      },
+      "focusOrder": []
     }
   ],
   "platforms": {

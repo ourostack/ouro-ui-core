@@ -83,6 +83,9 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
     "name.well-formed",
@@ -92,7 +95,7 @@
   ],
   "accessibility": {
     "name": "Its title.",
-    "keyboard": "Focus starts on Cancel; Escape cancels; Enter on the confirm button confirms.",
+    "keyboard": "Focus starts on Cancel; Escape cancels; Enter on the confirm button confirms. When it closes, focus goes back to what opened it, or to what took its place when the confirmed action took that away.",
     "web": "A role=\"alertdialog\" named by its title and described by its description.",
     "apple": "A confirmation dialog with a cancel role button and, for destructive, the destructive role.",
     "windows": "A ContentDialog with Cancel as the default button: UI Automation ControlType.Window named by the title.",
@@ -130,7 +133,17 @@
             "name": "Delete"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Cancel"
+        },
+        {
+          "role": "button",
+          "name": "Delete"
+        }
+      ]
     },
     {
       "id": "consequential-action",
@@ -162,7 +175,17 @@
             "name": "Share"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Cancel"
+        },
+        {
+          "role": "button",
+          "name": "Share"
+        }
+      ]
     }
   ],
   "platforms": {

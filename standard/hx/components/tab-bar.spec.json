@@ -61,6 +61,8 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
     "name.well-formed",
@@ -109,7 +111,25 @@
             "name": "Search"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Home"
+        },
+        {
+          "role": "button",
+          "name": "Recipes"
+        },
+        {
+          "role": "button",
+          "name": "Shopping"
+        },
+        {
+          "role": "button",
+          "name": "Search"
+        }
+      ]
     },
     {
       "id": "two-tabs",
@@ -134,7 +154,17 @@
             "name": "Settings"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Home"
+        },
+        {
+          "role": "button",
+          "name": "Settings"
+        }
+      ]
     }
   ],
   "platforms": {

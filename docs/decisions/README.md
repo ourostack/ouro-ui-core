@@ -50,3 +50,4 @@ New decision records go here. Each has a "Prior art" section linking every find 
 | 2026-12-13 | [A press records how it arrived, and every origin makes the same call](2026-12-13-press-origin.md) |
 | 2026-12-13 | [An accessible name is well formed, and core refuses to build a control without one](2026-12-13-accessible-names.md) |
 | 2026-12-13 | [A theme never changes the accessibility tree](2026-12-13-theme-same-tree.md) |
+| 2026-12-13 | [The keyboard does what a pointer does, each spec fixes its focus order, and a popup gives focus back](2026-12-13-keyboard-and-focus.md) |

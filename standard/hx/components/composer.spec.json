@@ -106,6 +106,8 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
     "name.well-formed",
     "target.touch",
@@ -142,7 +144,17 @@
             "name": "Send"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Message Mia"
+        },
+        {
+          "role": "button",
+          "name": "Send"
+        }
+      ]
     },
     {
       "id": "sending-off",
@@ -169,7 +181,13 @@
             "name": "You're offline. Sending resumes when you reconnect."
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Reply in thread"
+        }
+      ]
     },
     {
       "id": "sending",
@@ -192,7 +210,17 @@
             "name": "Send"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "textbox",
+          "name": "Message Mia"
+        },
+        {
+          "role": "button",
+          "name": "Send"
+        }
+      ]
     }
   ],
   "platforms": {

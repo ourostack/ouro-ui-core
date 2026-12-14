@@ -81,6 +81,7 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
     "name.spoken",
     "name.well-formed",
     "text.reflows",
@@ -117,7 +118,13 @@
             "name": "Cook"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Cook"
+        }
+      ]
     }
   ],
   "platforms": {

@@ -70,6 +70,7 @@
     "gapSm": 12
   },
   "claims": [
+    "focus.order",
     "name.spoken",
     "name.well-formed",
     "text.reflows",
@@ -112,7 +113,16 @@
             "name": "Edit"
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Edit"
+        },
+        {
+          "slot": "content"
+        }
+      ]
     }
   ],
   "platforms": {

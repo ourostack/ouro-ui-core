@@ -69,6 +69,8 @@
   "claims": [
     "announce.urgency",
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "name.spoken",
     "name.well-formed",
     "target.touch",
@@ -107,7 +109,8 @@
             "name": "You, 9:42, On my way."
           }
         ]
-      }
+      },
+      "focusOrder": []
     },
     {
       "id": "older-available",
@@ -133,7 +136,13 @@
             "name": "Ana, 9:41, Morning."
           }
         ]
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Load older messages"
+        }
+      ]
     }
   ],
   "platforms": {

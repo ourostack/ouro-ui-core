@@ -88,6 +88,8 @@
   },
   "claims": [
     "contrast.text",
+    "focus.order",
+    "keyboard.operable",
     "motion.reduced",
     "name.spoken",
     "name.well-formed",
@@ -115,7 +117,13 @@
         "role": "checkbox",
         "name": "Wi-Fi",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "checkbox",
+          "name": "Wi-Fi"
+        }
+      ]
     },
     {
       "id": "backups",
@@ -129,7 +137,13 @@
         "role": "checkbox",
         "name": "Nightly backups, required",
         "focusable": true
-      }
+      },
+      "focusOrder": [
+        {
+          "role": "checkbox",
+          "name": "Nightly backups, required"
+        }
+      ]
     }
   ],
   "platforms": {
