@@ -454,3 +454,17 @@ test("the plain script builds the same from sources with Windows line ends", () 
   const { c, catalog } = cases.find((x) => x.name === "cook-peek-resume.json")!;
   assert.deepEqual(JSON.parse(JSON.stringify(replayCase(inside(catalog), inside(c) as typeof c, api))), c.expect);
 });
+
+// Regression tests for the notes the re-review of 1f55d83 kept: each failed on v1.15.1.
+
+test("a timer value passes only on its own keys, never on one its prototype gives", () => {
+  const f = lower(once([{ text: "x" }], { state: { t: { timer: null } } }));
+  const inherited = Object.assign(Object.create({ left: 5 }) as Obj, { other: 1 });
+  assert.equal(runProblems(f, { values: { t: inherited }, stack: [{ view: "v" }] }).length, 1);
+  assert.deepEqual(carryRun(f, { values: { t: inherited }, stack: [{ view: "v" }] }).values.t, null);
+});
+
+test("a list read from a state or a press's value is refused when the program lowers, as neither is a list", () => {
+  const r = compileFluid(app, once([{ for: "@picked", each: [{ text: "x" }] }, { list: "$value" }], { state: { picked: { text: null } } }));
+  assert.deepEqual(problemsOf(r).map((p) => p.path), ["/views/v/0/for", "/views/v/1/list"]);
+});
