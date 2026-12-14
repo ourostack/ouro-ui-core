@@ -111,7 +111,7 @@ jobs:
     # cargo-audit is RustSec's own release binary: SHA256 is the digest GitHub lists for that release asset, so change it together with VERSION.
     name: Rust advisories
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     steps:
       - uses: actions/checkout@v4
         with:
