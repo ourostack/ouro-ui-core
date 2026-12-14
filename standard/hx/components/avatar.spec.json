@@ -123,7 +123,8 @@
   "claims": [
     "contrast.text",
     "name.spoken",
-    "name.well-formed"
+    "name.well-formed",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its name (or alt), then its presence's words: \"Ana Lind, Busy\". The initials are drawn, not read.",

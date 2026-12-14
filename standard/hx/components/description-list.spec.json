@@ -45,7 +45,8 @@
     "contrast.text",
     "name.spoken",
     "name.well-formed",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Each pair is heard as its term, then its details.",

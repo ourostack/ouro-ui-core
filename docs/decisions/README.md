@@ -49,3 +49,4 @@ New decision records go here. Each has a "Prior art" section linking every find 
 | 2026-12-13 | [A chat asks a person to choose with a card of 1 to 5 options, and a reader takes back their answer](2026-12-13-chat-choice-cards.md) |
 | 2026-12-13 | [A press records how it arrived, and every origin makes the same call](2026-12-13-press-origin.md) |
 | 2026-12-13 | [An accessible name is well formed, and core refuses to build a control without one](2026-12-13-accessible-names.md) |
+| 2026-12-13 | [A theme never changes the accessibility tree](2026-12-13-theme-same-tree.md) |

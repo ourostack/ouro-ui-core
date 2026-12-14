@@ -10,6 +10,8 @@
 //   dist/hx/components.claims.json  Ouro HX's component claims, byte for byte from standard/hx/
 //   dist/hx/ouro-accessible-name.mts  Ouro HX's accessible-name rule, byte for byte from src/accessible-name.mts, for kits and apps to vendor
 //   dist/hx/accessible-names.cases.json  the rule's cases, which every kit's copy of it passes, byte for byte from standard/hx/
+//   dist/hx/ouro-same-tree.mts    Ouro HX's comparison of a case's accessibility trees across themes, light and dark, and increased contrast, byte for byte from src/same-tree.mts, for kits and apps to vendor
+//   dist/hx/same-tree.cases.json  the comparison's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/feel/feel.spec.json      Ouro Feel's spec, byte for byte from standard/feel/
 //   dist/actions/ouro-actions.mts the one action model's generator, byte for byte from src/actions.mts, for apps to vendor
 //   dist/actions/ouro-actions-windows.mts  the Windows projections (App Actions, the MCP bundle, OuroActions.g.cs), from src/actions-windows.mts importing ./ouro-actions.mts
@@ -33,6 +35,7 @@ import { loadFeelSpec } from "../src/feel-spec.mts";
 import { nameProblems } from "../src/accessible-name.mts";
 import { loadHxClaimSet } from "../src/hx-claims.mts";
 import { checkSpec, type ComponentSpec } from "../src/hx-specs.mts";
+import { SAME_TREE_SETTINGS, caseReadings, treeDifferences, type SameTreeCase } from "../src/same-tree.mts";
 import { renderAndroid } from "../src/android.mts";
 import { renderApple } from "../src/apple.mts";
 import { renderSwatches } from "../src/swatches.mts";
@@ -98,6 +101,15 @@ for (const c of (JSON.parse(nameCases) as { cases: { why: string; name: string; 
   if (JSON.stringify(nameProblems(c.name, c.visible)) !== JSON.stringify(c.problems)) throw new Error(`standard/hx/accessible-names.cases.json: the rule doesn't give the case "${c.why}" its problems. Fix: the rule or the case.`);
 }
 files.set("hx/accessible-names.cases.json", nameCases);
+// Ouro HX's theme rule's comparison imports nothing either, and its cases ship only when it gives every one of them.
+files.set("hx/ouro-same-tree.mts", await vendored("src/same-tree.mts", []));
+const treeCases = await readFile(new URL("standard/hx/same-tree.cases.json", root), "utf8");
+const treeVector = JSON.parse(treeCases) as { settings: string[]; cases: SameTreeCase[] };
+if (JSON.stringify(treeVector.settings) !== JSON.stringify(SAME_TREE_SETTINGS)) throw new Error("standard/hx/same-tree.cases.json: its settings aren't SAME_TREE_SETTINGS. Fix: make them src/same-tree.mts's, in its order.");
+for (const c of treeVector.cases) {
+  if (JSON.stringify(treeDifferences(caseReadings(c))) !== JSON.stringify(c.differences)) throw new Error(`standard/hx/same-tree.cases.json: the comparison doesn't give the case "${c.why}" its differences. Fix: the comparison or the case.`);
+}
+files.set("hx/same-tree.cases.json", treeCases);
 files.set("a2ui/ouro-a2ui.mts", await vendored("src/a2ui.mts", ["composed", "mcp-app"]));
 // The Windows projection runs as a CLI, so it imports node: modules too, and otherwise only the action model.
 const actionsWindows = (await readFile(new URL("src/actions-windows.mts", root), "utf8")).replace('from "./actions.mts"', 'from "./ouro-actions.mts"');

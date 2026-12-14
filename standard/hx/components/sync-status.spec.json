@@ -56,7 +56,8 @@
     "motion.reduced",
     "name.spoken",
     "name.well-formed",
-    "target.touch"
+    "target.touch",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its words; spoken only when a problem starts and when saved follows one.",

@@ -32,6 +32,12 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 - `src/accessible-name.mts` is the rule's source, released as `dist/hx/ouro-accessible-name.mts`. `src/actions.mts`, `src/composed.mts` and `src/chat-choice.mts` can't import it, so each carries its block byte for byte: edit the source, run `pnpm hx:names`, and commit the copies; a test fails when one differs.
 - Core refuses a malformed name wherever it builds a control: `defineAction`, `validateTree` (so the A2UI and MCP Apps adapters too), `loadCatalog`, `approvalCard`, `choiceCard`, and `checkSpec` for the specs' cases. Each kit enforces it in its own constructors and tests; the page links each kit's issue.
 
+## A theme never changes the tree
+
+- `standard/hx/same-tree.md` is the rule, and `theme.same-tree` its claim: in every theme, in light and in dark, and with increased contrast, each spec case reads the same accessibility tree (roles, names, states, actions and focus order). A new HX component lists it in its spec. Decision: `docs/decisions/2026-12-13-theme-same-tree.md`.
+- `src/same-tree.mts` is the comparison and `SAME_TREE_SETTINGS` the settings, released as `dist/hx/ouro-same-tree.mts` for kits to vendor or port, so it imports nothing; keep it that way. `standard/hx/same-tree.cases.json` is its test vector, released beside it; bump its `version` when a case changes. A new theme joins `SAME_TREE_THEMES` and `SAME_TREE_SETTINGS`, and a test fails until it does.
+- What core ships for a theme changes only how a component looks: a theme's CSS, a `.dark` or `.light` rule and a colour-scheme, contrast or forced-colours query set only custom properties and properties that change how a node looks (`test/same-tree.test.mts`), and the XAML's theme dictionaries hold only colours and brushes (`test/windows.test.mts`). Each kit compares its own trees; the page links each kit's issue.
+
 ## Ouro Feel's spec
 
 - `standard/feel/feel.spec.json` is what every Feel driver shares: the scenario ids, launch stages, measure names and how they are judged, the seed and the report. `feel.md` beside it is its page, whose spec section `pnpm feel:page` renders from the JSON (a test fails when they differ). The design is `docs/decisions/2026-11-04-ouro-feel.md`.

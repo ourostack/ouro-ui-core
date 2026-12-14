@@ -52,7 +52,8 @@
   "claims": [
     "contrast.text",
     "name.spoken",
-    "name.well-formed"
+    "name.well-formed",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "None for a line; a label is read as text in its place.",

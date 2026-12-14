@@ -60,7 +60,8 @@
     "contrast.text",
     "name.spoken",
     "name.well-formed",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label, with the count of rows (\"Recipes, list, 3 items\"); an ordered list also gives each row's place.",

@@ -84,7 +84,8 @@
     "contrast.text",
     "name.spoken",
     "name.well-formed",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The author, the time, the text, then its state (\"Not sent\", \"Sending\"), as one phrase.",

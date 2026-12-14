@@ -53,7 +53,8 @@
   },
   "claims": [
     "name.spoken",
-    "name.well-formed"
+    "name.well-formed",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Its label.",

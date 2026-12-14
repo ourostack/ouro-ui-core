@@ -69,7 +69,8 @@
     "name.spoken",
     "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "The list is named by its label; each handle \"Reorder {row}\"; a move is announced with its position (\"Position 2 of 5\").",

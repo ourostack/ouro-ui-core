@@ -34,7 +34,7 @@ test("the checker catches a wrong claim list, an unknown token and a case outsid
   badge.cases[0]!.props["tone"] = "teal";
   badge.cases[0]!.props["size"] = "lg";
   const problems = checkSpec(badge, claims).join("\n");
-  assert.match(problems, /applies \["contrast\.text","name\.spoken","name\.well-formed","text\.reflows"\]/);
+  assert.match(problems, /applies \["contrast\.text","name\.spoken","name\.well-formed","text\.reflows","theme\.same-tree"\]/);
   assert.match(problems, /"primary-ink", which is not a colour token/);
   assert.match(problems, /sets tone to "teal"/);
   assert.match(problems, /sets "size", which is not a property/);

@@ -81,7 +81,8 @@
     "name.spoken",
     "name.well-formed",
     "target.touch",
-    "text.reflows"
+    "text.reflows",
+    "theme.same-tree"
   ],
   "accessibility": {
     "name": "Each pill is named by its reaction and its count: \"Like, 3\". The group is named by its label.",

@@ -198,6 +198,16 @@ test("the XAML is well formed, with Light, Dark and HighContrast dictionaries ho
   }
 });
 
+test("the XAML's theme dictionaries hold only colours and brushes, so a theme never changes a control's tree (theme.same-tree)", async () => {
+  // A theme dictionary can hold a Style, which can set any of a control's properties, its visibility, name and tab
+  // order included (standard/hx/same-tree.md). Core's hold only what changes how a control looks.
+  const themes = parseXml(await renderWindowsXaml("test")).children.find((c) => c.name === "ResourceDictionary.ThemeDictionaries")!;
+  for (const dict of themes.children) {
+    assert.equal(dict.name, "ResourceDictionary");
+    for (const el of dict.children) assert.ok(["Color", "SolidColorBrush", "StaticResource"].includes(el.name), `${dict.attrs["x:Key"]} holds a ${el.name}, ${el.attrs["x:Key"]}`);
+  }
+});
+
 test("the C# file names its version, namespace and every theme", async () => {
   const cs = await renderWindowsCs("v9.9.9");
   assert.match(cs, /^\/\/ OuroTokens\.cs/);
