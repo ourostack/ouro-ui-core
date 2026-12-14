@@ -10,6 +10,7 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 - `templates/web/` holds web's stylesheets with a placeholder per value. Change a template only for prose or non-token CSS.
 - `pnpm tokens:parity` must pass: `dist/web/` equals web's files at `parity.json`'s `webTag`, byte for byte. A token change lands in web first, then here with a `webTag` bump, until web builds from core.
 - Before you push, run `pnpm typecheck`, `pnpm tokens`, `pnpm tokens:parity`, `pnpm test`, and on a Mac, `pnpm apple:check`.
+- Apps vendor `composed.mts`, its adapters and `fluid.mts` into code that may compile with `exactOptionalPropertyTypes`, as web's does, so `pnpm typecheck` also checks them under it (`tsconfig.vendored.json`): give an optional field that can be assigned `undefined` the type `T | undefined`.
 
 ## Ouro HX's component claims
 

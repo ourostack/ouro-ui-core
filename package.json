@@ -1,6 +1,6 @@
 {
   "name": "@ouro.bot/ui-core",
-  "version": "1.15.0",
+  "version": "1.15.1",
   "private": true,
   "description": "The platform-neutral core of Ouro UI: one token source that every platform builds from.",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "tokens:parity": "node scripts/parity.mts",
     "tokens:import": "node scripts/import-from-web.mts",
     "apple:check": "sh scripts/apple-check.sh",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.vendored.json",
     "test": "node --test 'test/**/*.test.mts' 'scripts/*.test.mjs'",
     "hx:page": "node scripts/hx-page.mts",
     "hx:names": "node scripts/hx-names.mts",

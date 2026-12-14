@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "exactOptionalPropertyTypes": true },
+  "include": [],
+  "files": ["src/composed.mts", "src/mcp-app.mts", "src/a2ui.mts", "src/fluid.mts", "src/chat-approval.mts", "src/chat-choice.mts"]
+}
