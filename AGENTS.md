@@ -68,6 +68,7 @@ Meerkat mode: look around first. Before you design or build something new (a com
 ## Working here
 
 - The Rust AX crate lives at `rust/ouro-ax/` (formerly `rust/ax-core/`); put new Rust AX work there.
+- CI's `Rust advisories` job ([ci.yml](.github/workflows/ci.yml)) fails when a [RustSec advisory](https://rustsec.org/advisories/) matches a crate in `rust/ouro-ax/Cargo.lock`, on pull requests and on main's scheduled run. Fix it by updating that crate with `cargo update --manifest-path rust/ouro-ax/Cargo.toml -p <crate>`; for a direct dependency, also raise its version in `rust/ouro-ax/Cargo.toml`, so an adopter can't resolve an affected version.
 - Every change after the initial import goes through a pull request, merged when CI is green.
 - Never add AI attribution to commits, pull requests, code or docs: no `Co-authored-by:` (or other `*-by:` trailer) naming an AI tool or a bot, and no "Generated with" line. CI's `attribution` job runs `scripts/attribution.mjs` over every commit a pull request adds and fails on one; commits already on main are not checked.
 - Releases are tags `vX.Y.Z` matching `package.json`'s version; the release workflow attaches `dist/` to the GitHub release.
