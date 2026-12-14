@@ -26,16 +26,29 @@ Lean reading: the job is the person's (cooking, reading, deciding), so the measu
 
 ## How compact an edit is
 
-An agent says only what changed. A patch giving the first pane of a board a new filter is the same 234 bytes however many panes the board has, while the tree it changes grows with them (`pnpm fluid:sizes`, and `test/fluid.test.mts` holds the trend):
+An author says only what changed. Two benchmarks, kept apart, measure it on hand-written programs and synthetic data; neither is a model's output (`pnpm fluid:sizes`, and `test/fluid.test.mts` holds both trends and the panes each patch changes).
 
-| Panes | Authored patch | Program | Tree it changes | Patch / tree |
-| ---: | ---: | ---: | ---: | ---: |
-| 1 | 234 B | 319 B | 1458 B | 16.0% |
-| 2 | 234 B | 488 B | 2625 B | 8.9% |
-| 4 | 234 B | 826 B | 4959 B | 4.7% |
-| 8 | 234 B | 1502 B | 9627 B | 2.4% |
-| 16 | 234 B | 2872 B | 19144 B | 1.2% |
-| 32 | 234 B | 5624 B | 38248 B | 0.6% |
+A local edit, giving one pane of a board a filter, is the same 234 bytes however many panes the board has, and changes that one pane:
+
+| Panes | Authored patch | Program | Tree it changes | Patch / tree | Panes changed |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 234 B | 319 B | 1458 B | 16.0% | 1 |
+| 2 | 234 B | 488 B | 2625 B | 8.9% | 1 |
+| 4 | 234 B | 826 B | 4959 B | 4.7% | 1 |
+| 8 | 234 B | 1502 B | 9627 B | 2.4% | 1 |
+| 16 | 234 B | 2872 B | 19144 B | 1.2% | 1 |
+| 32 | 234 B | 5624 B | 38248 B | 0.6% | 1 |
+
+A broad edit, one shared decision (a count on every pane, and one filter for all of them), is the same 405 bytes and visibly changes every pane, because the board repeats one pane over its data with `for`:
+
+| Panes | Authored patch | Program | Tree it changes | Patch / tree | Panes changed |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 405 B | 363 B | 1466 B | 27.6% | 1 |
+| 2 | 405 B | 363 B | 2641 B | 15.3% | 2 |
+| 4 | 405 B | 363 B | 4991 B | 8.1% | 4 |
+| 8 | 405 B | 363 B | 9691 B | 4.2% | 8 |
+| 16 | 405 B | 363 B | 19280 B | 2.1% | 16 |
+| 32 | 405 B | 363 B | 38512 B | 1.1% | 32 |
 
 ## What this changes
 

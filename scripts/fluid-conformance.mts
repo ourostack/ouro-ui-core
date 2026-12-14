@@ -15,7 +15,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadCatalog } from "../src/a2ui.mts";
-import type { Json } from "../src/composed.mts";
+import type { ComposedNode, Json } from "../src/composed.mts";
 import { MAX_NESTING } from "../src/composed.mts";
 import { carryRun, compileFluid, FLUID_BACK, FLUID_BLOCK_MODS, FLUID_BLOCKS, FLUID_MAX_BLOCKS, FLUID_MAX_BYTES, FLUID_MAX_DEPTH, FLUID_MAX_NODES, FLUID_MAX_STACK, FLUID_STEPS, FLUID_VERSION, patchFluid, pressFluid, renderFluid, startRun, writeFluid, type CompiledFluid, type FluidPress, type FluidProblem, type FluidProgram, type FluidRun } from "../src/fluid.mts";
 
@@ -153,25 +153,55 @@ export function fluidSchema(): Record<string, unknown> {
   };
 }
 
+/** One benchmark row: panes on the board, bytes of UTF-8 JSON, and how many panes the patch visibly changed. */
+export interface PaneSize {
+  panes: number;
+  delta: number;
+  program: number;
+  tree: number;
+  changed: number;
+}
+
 /**
- * How big an authored patch is beside what it changes, as a surface grows: a board of `panes` panes of six items each,
- * and a patch giving its first pane a novel filter. Bytes of UTF-8 JSON: the patch, the program and the tree.
+ * How big an authored patch is beside what it changes, as a board grows, in two benchmarks kept apart. `local`: a board
+ * that writes each of its panes out, and a patch giving only the first pane a filter. `broad`: a board that repeats one
+ * pane over its data, and one shared decision (a count on every pane, and one filter for all of them) that changes
+ * every pane. Both are hand-written programs on synthetic data, not a model's output. `changed` counts the panes whose
+ * rendered subtree differs after the patch.
  */
-export function paneSizes(counts: readonly number[] = [1, 2, 4, 8, 16, 32]): { panes: number; delta: number; program: number; tree: number }[] {
+export function paneSizes(counts: readonly number[] = [1, 2, 4, 8, 16, 32]): { local: PaneSize[]; broad: PaneSize[] } {
   const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
   const catalog = loadCatalog(JSON.parse(readFileSync(new URL("../standard/hx/a2ui/conformance/recipe.catalog.json", import.meta.url), "utf8")));
-  const pane = (i: number) => ({ card: [{ heading: `Pane {/panes/${i}/title}`, level: 2 }, { for: `/panes/${i}/items`, key: "./name", each: [{ button: "{./name}", on: "open", with: "./name" }] }], id: `pane${i}` });
-  const delta = { state: { filter: { text: "" } }, blocks: { pane0: { card: [{ field: "Filter", bind: "@filter" }, { for: "/panes/0/items", where: { has: ["./name", "@filter"] }, key: "./name", each: [{ button: "{./name}", on: "open", with: "./name" }] }] } } };
-  return counts.map((panes) => {
-    const data = { panes: Array.from({ length: panes }, (_, i) => ({ title: `${i + 1}`, items: Array.from({ length: 6 }, (_, j) => ({ name: `Item ${i + 1}.${j + 1}` })) })) };
-    const program = { fluid: 1, start: "board", state: { opened: { text: null } }, views: { board: [{ row: Array.from({ length: panes }, (_, i) => pane(i)), id: "panes" }] }, on: { open: [{ set: "opened", to: "$value" }] } } as FluidProgram;
-    const lowered = compileFluid(catalog, program);
-    const patched = patchFluid(program, delta);
-    if ("problems" in lowered || "problems" in patched || "problems" in compileFluid(catalog, patched.program)) throw new Error("the pane board doesn't lower");
-    const shown = renderFluid(lowered.fluid, data, startRun(lowered.fluid), 0);
-    if ("problems" in shown) throw new Error(JSON.stringify(shown.problems));
-    return { panes, delta: bytes(delta), program: bytes(program), tree: bytes(shown.tree) };
-  });
+  const items = (at: string, where?: unknown) => ({ for: at, ...(where ? { where } : {}), key: "./name", each: [{ button: "{./name}", on: "open", with: "./name" }] });
+  const board = (blocks: unknown[]) => ({ fluid: 1, start: "board", state: { opened: { text: null } }, views: { board: blocks }, on: { open: [{ set: "opened", to: "$value" }] } }) as FluidProgram;
+  const local = {
+    program: (panes: number) => board([{ row: Array.from({ length: panes }, (_, i) => ({ card: [{ heading: `Pane {/panes/${i}/title}`, level: 2 }, items(`/panes/${i}/items`)], id: `pane${i}` })), id: "panes" }]),
+    delta: { state: { filter: { text: "" } }, blocks: { pane0: { card: [{ field: "Filter", bind: "@filter" }, items("/panes/0/items", { has: ["./name", "@filter"] })] } } },
+    paneId: (i: number) => `pane${i}`,
+  };
+  const broad = {
+    program: () => board([{ row: [{ for: "/panes", key: "./title", id: "pane-list", each: [{ card: [{ heading: "Pane {./title}", level: 2 }, items("./items")], id: "pane" }] }], id: "panes" }]),
+    delta: { state: { filter: { text: "" } }, blocks: { panes: { column: [{ field: "Filter every pane", bind: "@filter" }, { row: [{ for: "/panes", key: "./title", id: "pane-list", each: [{ card: [{ heading: "Pane {./title}", level: 2 }, { badge: "{./items|count} items" }, items("./items", { has: ["./name", "@filter"] })], id: "pane" }] }] }] } } },
+    paneId: (i: number) => `pane.${i + 1}`,
+  };
+  const measure = (bench: { program: (panes: number) => FluidProgram; delta: unknown; paneId: (i: number) => string }) =>
+    counts.map((panes) => {
+      const data = { panes: Array.from({ length: panes }, (_, i) => ({ title: `${i + 1}`, items: Array.from({ length: 6 }, (_, j) => ({ name: `Item ${i + 1}.${j + 1}` })) })) };
+      const program = bench.program(panes);
+      const patched = patchFluid(program, bench.delta);
+      if ("problems" in patched) throw new Error(JSON.stringify(patched.problems));
+      const trees = [program, patched.program].map((p) => {
+        const lowered = compileFluid(catalog, p);
+        if ("problems" in lowered) throw new Error(JSON.stringify(lowered.problems));
+        const shown = renderFluid(lowered.fluid, data, startRun(lowered.fluid), 0);
+        if ("problems" in shown) throw new Error(JSON.stringify(shown.problems));
+        return shown.tree;
+      });
+      const find = (n: ComposedNode, id: string): ComposedNode | undefined => (n.id === id ? n : n.children.map((c) => find(c, id)).find(Boolean));
+      const changed = Array.from({ length: panes }, (_, i) => bench.paneId(i)).filter((id) => JSON.stringify(find(trees[0]!, id)) !== JSON.stringify(find(trees[1]!, id))).length;
+      return { panes, delta: bytes(bench.delta), program: bytes(program), tree: bytes(trees[0]), changed };
+    });
+  return { local: measure(local), broad: measure(broad) };
 }
 
 const schemaPath = new URL("../standard/hx/fluid/program.schema.json", import.meta.url).pathname;
@@ -189,8 +219,11 @@ export async function readCases(): Promise<{ name: string; c: FluidCase; catalog
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv.includes("--sizes")) {
-  process.stdout.write("| Panes | Authored patch | Program | Tree it changes | Patch / tree |\n| ---: | ---: | ---: | ---: | ---: |\n");
-  for (const r of paneSizes()) process.stdout.write(`| ${r.panes} | ${r.delta} B | ${r.program} B | ${r.tree} B | ${((100 * r.delta) / r.tree).toFixed(1)}% |\n`);
+  const sizes = paneSizes();
+  for (const [name, rows] of [["Local: one pane gets a filter", sizes.local], ["Broad: one shared decision changes every pane", sizes.broad]] as const) {
+    process.stdout.write(`\n${name}\n\n| Panes | Authored patch | Program | Tree it changes | Patch / tree | Panes changed |\n| ---: | ---: | ---: | ---: | ---: | ---: |\n`);
+    for (const r of rows) process.stdout.write(`| ${r.panes} | ${r.delta} B | ${r.program} B | ${r.tree} B | ${((100 * r.delta) / r.tree).toFixed(1)}% | ${r.changed} |\n`);
+  }
 } else if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const check = process.argv.includes("--check");
   let drift = 0;

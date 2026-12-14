@@ -197,13 +197,20 @@ test("updateBetween gives the composed update that turns one render into the nex
   assert.equal(FLUID_ROOT, "surface");
 });
 
-test("the authored delta stays the same size while the tree it changes grows with the panes", () => {
-  const sizes = paneSizes();
-  for (let i = 1; i < sizes.length; i++) {
-    assert.equal(sizes[i]!.delta, sizes[0]!.delta);
-    assert.ok(sizes[i]!.tree > sizes[i - 1]!.tree * 1.8);
+test("an authored patch stays the same size while the tree it changes grows: one pane locally, or every pane by one shared decision", () => {
+  const { local, broad } = paneSizes();
+  for (const rows of [local, broad]) {
+    for (let i = 1; i < rows.length; i++) {
+      assert.equal(rows[i]!.delta, rows[0]!.delta);
+      assert.ok(rows[i]!.tree > rows[i - 1]!.tree * 1.8);
+    }
+    assert.ok(rows.at(-1)!.delta * 20 < rows.at(-1)!.tree);
   }
-  assert.ok(sizes.at(-1)!.delta * 100 < sizes.at(-1)!.tree);
+  // The local patch changes the one pane it names; the broad one visibly changes every pane, at 1 pane and at 32 alike.
+  assert.deepEqual(local.map((r) => r.changed), local.map(() => 1));
+  assert.deepEqual(broad.map((r) => r.changed), broad.map((r) => r.panes));
+  // A broad program repeats one pane over its data, so it stays small as the board grows.
+  assert.ok(broad.at(-1)!.program === broad[0]!.program);
 });
 
 test("the program schema admits every case's program, patch, run and press, refuses a block it lacks, and states core's limits", () => {
