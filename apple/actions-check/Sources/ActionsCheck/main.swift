@@ -6,19 +6,6 @@ import AppKit
 import Foundation
 import OuroReins
 
-public struct HouseholdMemberEntity: AppEntity {
-    public static let typeDisplayRepresentation: TypeDisplayRepresentation = "Household member"
-    public static let defaultQuery = HouseholdMemberQuery()
-    public let id: String
-    public init(id: String) { self.id = id }
-    public var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(id)") }
-}
-
-public struct HouseholdMemberQuery: EntityQuery {
-    public init() {}
-    public func entities(for identifiers: [String]) async throws -> [HouseholdMemberEntity] { identifiers.map(HouseholdMemberEntity.init(id:)) }
-}
-
 @MainActor
 func check() async throws {
     var failures: [String] = []
