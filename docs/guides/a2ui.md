@@ -87,6 +87,32 @@ if (answer.decision === "approve") await run(answer.press); // the card's exact 
 
 The card shows the action's label, its `confirm` question word for word and a row for every value it sends. It is frozen with that input, so an agent that wants to change a value asks again with a new card. `approvalCard` throws, with the fix, for an action that doesn't ask, for a value the card has no row for, and for a missing required value. `telegramApproval` throws rather than cut a card past Telegram's 4,096 characters. `readApproval` approves only a plain yes to this card's id. A stale card's button gives `not-this-card`, and anything else gives `unclear`. Both run nothing.
 
+## Choice cards in a chat
+
+When a harness asks a person to pick one of 1 to 5 options, such as an Ouroboros letter, it sends a choice card and reads the answer with a choice reader. Vendor `ouro-chat-choice.mts`, which imports nothing ([decision](../decisions/2026-12-13-chat-choice-cards.md)):
+
+```ts
+import { choiceReader, telegramChoice } from "./ouro-chat-choice.mts";
+
+const reader = choiceReader({ waiting: saved }); // what reader.waiting() gave before a restart, if anything
+const issued = reader.issue(
+  { id: "L7", title: "Slugger asks: Which name ships?", context: "It is your product.", options: [{ label: "Orca", effect: "Ship as Orca." }, { label: "Ouro", effect: "Ship as Ouro." }] },
+  { to: String(user.id), expiresAt },
+);
+await bot.sendMessage(chatId, telegramChoice(issued)); // or teamsChoice(issued), or textChoice(issued.card) for iMessage and SMS
+save(reader.waiting());
+
+// When the person answers (a button's callback data, a Teams submit, or a text reply):
+const answer = reader.read({ callbackData: query.data, from: String(query.from.id) });
+await bot.answerCallbackQuery(query.id); // Telegram shows a progress bar until you do
+if (answer) record(answer); // { id: "L7", option: 2 }
+save(reader.waiting());
+```
+
+Build the card only from fields you checked, such as a letter you filed: an agent never writes one. `reader.issue` throws, with the fix, for a field that is missing, too long or more than one line, a field that could pass for the card's option block, two options with one label, and fewer than 1 or more than 5 options. `to` is the chat's own id for the person (a Telegram user's `id`, a Teams user's `aadObjectId`), and every answer's `from` must equal it.
+
+The reader takes back only that person's answer, once, before the card expires. A second press, another person's press, a forged callback and a button from an earlier card with the same id all give undefined. A text reply is the card's id and an option's number, as the text form asks (`L7 2`), and may add a note after a dash (`L7 2 — after lunch`), which comes back as `answer.note`. When a card is answered somewhere else or withdrawn, call `reader.close(to, id)`. Save `reader.waiting()` after each issue and answer and give it to the next reader, so buttons sent before a restart still work.
+
 ## What every renderer must do
 
 `standard/hx/a2ui/conformance/cases/` holds message streams and the tree each must resolve to, including each button's label, consent, press (`run`, `confirm`, `handoff`) and resolved input, or the problems an invalid stream gives. Each valid case's `expect` is Ouro's composed tree (`ComposedNode` in `src/composed.mts`), which `validateTree` accepts; a renderer's tree view draws that tree whatever format it came from. `pnpm a2ui:generate` writes the `expect` of each case from the A2UI adapter's resolver in `src/a2ui.mts`; `pnpm a2ui:check` fails when they drift. `recipe-card-agent.json` is a card a model composed, unedited; its `source` names the model and the prompt.
