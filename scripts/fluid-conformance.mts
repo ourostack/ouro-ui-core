@@ -11,10 +11,11 @@
 // program that doesn't lower, and its "expect" is the problems. Every kit that runs Fluid replays every case and must
 // match (docs/decisions/2026-12-14-ouro-fluid.md).
 import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { loadCatalog } from "../src/a2ui.mts";
+import { loadCatalog as loadCatalogTs } from "../src/a2ui.mts";
 import type { ComposedNode, Json } from "../src/composed.mts";
 import { MAX_NESTING } from "../src/composed.mts";
 import { carryRun, compileFluid, FLUID_BACK, FLUID_BLOCK_MODS, FLUID_BLOCKS, FLUID_MAX_BLOCKS, FLUID_MAX_BYTES, FLUID_MAX_DEPTH, FLUID_MAX_NODES, FLUID_MAX_STACK, FLUID_STEPS, FLUID_VERSION, patchFluid, pressFluid, renderFluid, startRun, writeFluid, type CompiledFluid, type FluidPress, type FluidProblem, type FluidProgram, type FluidRun } from "../src/fluid.mts";
@@ -28,8 +29,23 @@ export interface FluidCase {
   expect?: unknown;
 }
 
+/** The functions a replay calls: core's own, or a build of them such as the plain script's `OuroFluid`. */
+export interface FluidApi {
+  loadCatalog: typeof loadCatalogTs;
+  compileFluid: typeof compileFluid;
+  startRun: typeof startRun;
+  pressFluid: typeof pressFluid;
+  writeFluid: typeof writeFluid;
+  patchFluid: typeof patchFluid;
+  carryRun: typeof carryRun;
+  renderFluid: typeof renderFluid;
+}
+
+const coreApi: FluidApi = { loadCatalog: loadCatalogTs, compileFluid, startRun, pressFluid, writeFluid, patchFluid, carryRun, renderFluid };
+
 /** What a case gives: the problems of a program that doesn't lower, or an entry for each script entry. */
-export function replayCase(catalog: unknown, c: FluidCase): { problems: FluidProblem[] } | Record<string, unknown>[] {
+export function replayCase(catalog: unknown, c: FluidCase, api: FluidApi = coreApi): { problems: FluidProblem[] } | Record<string, unknown>[] {
+  const { loadCatalog, compileFluid, startRun, pressFluid, writeFluid, patchFluid, carryRun, renderFluid } = api;
   const cat = loadCatalog(catalog);
   const lowered = compileFluid(cat, c.program);
   if ("problems" in lowered) return { problems: lowered.problems };
@@ -171,7 +187,7 @@ export interface PaneSize {
  */
 export function paneSizes(counts: readonly number[] = [1, 2, 4, 8, 16, 32]): { local: PaneSize[]; broad: PaneSize[] } {
   const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
-  const catalog = loadCatalog(JSON.parse(readFileSync(new URL("../standard/hx/a2ui/conformance/recipe.catalog.json", import.meta.url), "utf8")));
+  const catalog = loadCatalogTs(JSON.parse(readFileSync(new URL("../standard/hx/a2ui/conformance/recipe.catalog.json", import.meta.url), "utf8")));
   const items = (at: string, where?: unknown) => ({ for: at, ...(where ? { where } : {}), key: "./name", each: [{ button: "{./name}", on: "open", with: "./name" }] });
   const board = (blocks: unknown[]) => ({ fluid: 1, start: "board", state: { opened: { text: null } }, views: { board: blocks }, on: { open: [{ set: "opened", to: "$value" }] } }) as unknown as FluidProgram;
   const local = {
@@ -202,6 +218,45 @@ export function paneSizes(counts: readonly number[] = [1, 2, 4, 8, 16, 32]): { l
       return { panes, delta: bytes(bench.delta), program: bytes(program), tree: bytes(trees[0]), changed };
     });
   return { local: measure(local), broad: measure(broad) };
+}
+
+/** The modules the plain script joins, each after the ones it imports. */
+export const FLUID_SCRIPT_MODULES = ["src/composed.mts", "src/mcp-app.mts", "src/a2ui.mts", "src/fluid.mts"];
+
+/**
+ * Ouro Fluid with the composed module, its MCP Apps and A2UI adapters as one plain script, for a host whose JavaScript
+ * engine reads neither modules nor TypeScript, such as JavaScriptCore in an Apple app: Node's own type stripping, the
+ * imports and re-exports between the modules taken out, and every export set on `globalThis.OuroFluid`. It needs no
+ * Node or browser API: `structuredClone`, where the engine lacks it, copies through JSON, which every value here is.
+ */
+export function fluidScript(version: string): string {
+  const parts = FLUID_SCRIPT_MODULES.map((path) => {
+    const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/^(?:import|export) \{[^}]*\} from "\.\/[a-z-]+\.mts";\n/gm, "");
+    const js = stripTypeScriptTypes(source, { mode: "strip" });
+    if (/^\s*(?:import\b|export\s*\{|export\s+\*)/m.test(js)) throw new Error(`${path} imports or re-exports in a way the plain script can't join. Fix: import and re-export only from ./<module>.mts, one statement each.`);
+    return js;
+  });
+  const names: string[] = [];
+  const body = parts
+    .map((js) =>
+      js.replace(/^export (const|function|class|let) ([A-Za-z_$][\w$]*)/gm, (_, kind: string, name: string) => {
+        names.push(name);
+        return `${kind} ${name}`;
+      }),
+    )
+    .join("\n");
+  if (/^export\b/m.test(body)) throw new Error("a module exports something the plain script can't name. Fix: export const, function or class.");
+  return [
+    `// Ouro UI core ${version}: ${FLUID_SCRIPT_MODULES.join(", ")} as one plain script, built by scripts/fluid-conformance.mts. It sets`,
+    "// globalThis.OuroFluid to every export. Never edit it: vendor it from a release by its hash.",
+    "(function (root) {",
+    '"use strict";',
+    'const structuredClone = typeof root.structuredClone === "function" ? root.structuredClone.bind(root) : (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));',
+    body,
+    `root.OuroFluid = Object.freeze({ ${names.join(", ")} });`,
+    "})(globalThis);",
+    "",
+  ].join("\n");
 }
 
 const schemaPath = new URL("../standard/hx/fluid/program.schema.json", import.meta.url).pathname;

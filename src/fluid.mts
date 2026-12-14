@@ -24,7 +24,7 @@ export const FLUID_VERSION = 1;
 // replays standard/hx/fluid/cases/ alike. It imports only composed.mts. Apps vendor it from a release as
 // `ouro-fluid.mts`, beside `ouro-composed.mts`.
 
-import { actionButtonProps, asText, COMPONENTS, getPointer, isDataPointer, isObj, isSafePointer, MAX_NESTING, own, tooNestedAt, validateTree, VIEW_BUTTON, type Catalog, type ComposedNode, type Json, type Obj, type TreeProblem, type TreeUpdate } from "./composed.mts";
+import { actionButtonProps, asText, COMPONENTS, getPointer, isDataPointer, isObj, isSafePointer, MAX_NESTING, own, tooNestedAt, validateTree, VIEW_BUTTON, type Catalog, type CatalogAction, type ComposedNode, type Json, type Obj, type PropKind, type TreeProblem, type TreeUpdate } from "./composed.mts";
 
 // ---------------------------------------------------------------------------------------------------------------
 // The program
@@ -150,6 +150,46 @@ const ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
 /** Whether a component is Ouro HX's own (or a button), which a program places with a block of its own, never a part. */
 const isHxName = (name: string) => Object.hasOwn(COMPONENTS, name) || name === "ActionButton" || name === "ViewButton";
 const isRefText = (s: string) => s.startsWith("/") || s.startsWith("@") || s.startsWith(".") || s.startsWith("$");
+/** Whether two JSON values are the same: lists item by item, objects key by key in any order. */
+function sameJson(a: Json | undefined, b: Json | undefined): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => sameJson(x, b[i]));
+  if (!isObj(a) || !isObj(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && sameJson(a[k] as Json, b[k] as Json));
+}
+
+/** How many bytes text takes as UTF-8, as a host counts it, with no encoder needed (a lone surrogate counts as U+FFFD). */
+function utf8Length(text: string): number {
+  let n = 0;
+  for (const c of text) {
+    const cp = c.codePointAt(0)!;
+    n += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+  }
+  return n;
+}
+
+/**
+ * What is wrong with a value for one of an action's input fields, or undefined: it is of the field's kind, and never an
+ * object holding `@path`, which the composed tree reads as a binding to the data rather than as a value.
+ */
+function inputFault(field: CatalogAction["input"][string], v: Json): string | undefined {
+  if (isObj(v) && Object.hasOwn(v, "@path")) return "is an object holding @path, which the composed tree would read as a binding to the data, not a value. Fix: a reference such as /recipe/id, or a value without @path";
+  if (v === null) return "is null. Fix: leave the field out to send nothing";
+  const ok = field.kind === "string" ? typeof v === "string" : field.kind === "number" ? typeof v === "number" && Number.isFinite(v) : field.kind === "integer" ? Number.isInteger(v) : field.kind === "boolean" ? typeof v === "boolean" : typeof v === "string" && (field.values ?? []).includes(v);
+  if (ok) return undefined;
+  return `is ${field.kind === "string" ? "text" : field.kind === "number" ? "a number" : field.kind === "integer" ? "a whole number" : field.kind === "boolean" ? "true or false" : `one of ${(field.values ?? []).join(", ")}`}, got ${JSON.stringify(v)}`;
+}
+
+/** What is wrong with a literal value of a part's prop, by the kind its spec gives, or undefined. */
+function partLiteralFault(t: PropKind, v: Json): string | undefined {
+  if (t.kind === "enum") return typeof v === "string" && t.values.includes(v) ? undefined : `is one of ${t.values.join(", ")}`;
+  if (t.kind === "level") return v === 1 || v === 2 || v === 3 ? undefined : "is 1, 2 or 3";
+  if (t.kind === "terms") return Array.isArray(v) && v.every((it) => isObj(it) && typeof it.term === "string" && typeof it.detail === "string" && Object.keys(it).length === 2) ? undefined : "is a list of { term, detail } text, or a reference to one";
+  if (t.kind === "strings") return "is a list of text, or a reference to one";
+  return `is a ${t.kind}, which a part's prop can't be`;
+}
+
 const ptrUnescape = (k: string) => k.replace(/~1/g, "/").replace(/~0/g, "~");
 const ptrEscape = (k: string) => k.replace(/~/g, "~0").replace(/\//g, "~1");
 
@@ -341,6 +381,24 @@ interface BlockCtx extends Ctx {
   count: { blocks: number };
 }
 
+/** An action's input as a program gives it: each field the action takes, each literal of its kind, each reference parsed. */
+function parseInput(cx: Ctx, at: string, action: string, a: CatalogAction, input: Obj): [string, Val][] {
+  const out: [string, Val][] = [];
+  for (const [k, v] of Object.entries(input)) {
+    const here = `${at}/${ptrEscape(k)}`;
+    const field = own(a.input, k);
+    if (field === undefined) {
+      cx.problems.push({ path: here, message: `${action} has no input ${k}; its fields are ${Object.keys(a.input).join(", ") || "none"}.` });
+      continue;
+    }
+    const val = parseVal(v, here, cx);
+    const fault = val && "lit" in val ? inputFault(field, val.lit) : undefined;
+    if (fault) cx.problems.push({ path: here, message: `${action}'s ${k} ${fault}.` });
+    else if (val) out.push([k, val]);
+  }
+  return out;
+}
+
 function compileBlocks(v: Json | undefined, at: string, cx: BlockCtx): CBlock[] {
   if (!Array.isArray(v)) {
     cx.problems.push({ path: at, message: "is a list of blocks." });
@@ -471,14 +529,7 @@ function compileBlock(b: Json, at: string, cx: BlockCtx): CBlock | undefined {
       if (!isObj(input)) cx.problems.push({ path: `${at}/input`, message: "input is an object of the action's fields." });
       else if (a.personOnly && Object.keys(input).length) cx.problems.push({ path: `${at}/input`, message: a.personOnly.refusal.summary, refusal: a.personOnly.refusal });
       else {
-        out.input = [];
-        for (const [k, v] of Object.entries(input)) {
-          if (own(a.input, k) === undefined) cx.problems.push({ path: `${at}/input/${ptrEscape(k)}`, message: `${value} has no input ${k}; its fields are ${Object.keys(a.input).join(", ") || "none"}.` });
-          else {
-            const val = parseVal(v as Json, `${at}/input/${ptrEscape(k)}`, cx);
-            if (val) out.input.push([k, val]);
-          }
-        }
+        out.input = parseInput(cx, `${at}/input`, value, a, input as Obj);
       }
       break;
     }
@@ -513,7 +564,11 @@ function compileBlock(b: Json, at: string, cx: BlockCtx): CBlock | undefined {
           const val = parseVal(v, where, cx);
           if (val) out.partProps.push([key, { val }]);
         } else if (t.kind === "strings" && Array.isArray(v)) out.partProps.push([key, { tpls: v.map((x, i) => parseTpl(x, `${where}/${i}`, cx) ?? []) }]);
-        else out.partProps.push([key, { val: { lit: v } }]);
+        else {
+          const fault = partLiteralFault(t, v);
+          if (fault) cx.problems.push({ path: where, message: `${component}'s ${key} ${fault}; got ${JSON.stringify(v)}.` });
+          else out.partProps.push([key, { val: { lit: v } }]);
+        }
       }
       for (const key of Object.keys(given)) if (!own(spec.props, key) || spec.props[key]!.type.kind === "children") cx.problems.push({ path: `${at}/props/${ptrEscape(key)}`, message: `${component} has no prop ${key}${spec.props[key]?.type.kind === "children" ? "; its children are the part's children" : ""}.` });
       const holds = Object.values(spec.props).some((p) => p.type.kind === "children");
@@ -697,15 +752,7 @@ export function compileFluid(cat: Catalog, program: unknown): { fluid: CompiledF
       else if (!a) problems.push({ path: `${at}/action`, message: `${JSON.stringify(r.action)} is not one of the app's actions: ${Object.keys(full.actions).join(", ") || "none"}.` });
       else if (a.consent !== "read") problems.push({ path: `${at}/action`, message: `${r.action} is a ${a.consent} action; a surface reads only by an action whose consent is read, and changes nothing by reading.` });
       else {
-        const input: [string, Val][] = [];
-        for (const [k, v] of Object.entries((r.input ?? {}) as Obj)) {
-          if (own(a.input, k) === undefined) problems.push({ path: `${at}/input/${ptrEscape(k)}`, message: `${r.action} has no input ${k}; its fields are ${Object.keys(a.input).join(", ") || "none"}.` });
-          else {
-            const val = parseVal(v, `${at}/input/${ptrEscape(k)}`, base);
-            if (val) input.push([k, val]);
-          }
-        }
-        reads.push([pointer, r.action as string, input]);
+        reads.push([pointer, r.action as string, parseInput(base, `${at}/input`, r.action as string, a, (r.input ?? {}) as Obj)]);
       }
     }
   const events: Record<string, CStep[]> = {};
@@ -726,7 +773,7 @@ function tooDeep(v: unknown): FluidProblem | undefined {
 
 /** The problem with a program or a patch over FLUID_MAX_BYTES as UTF-8 JSON, or undefined. */
 function tooBig(v: unknown): FluidProblem | undefined {
-  const bytes = new TextEncoder().encode(JSON.stringify(v)).length;
+  const bytes = utf8Length(JSON.stringify(v));
   return bytes > FLUID_MAX_BYTES ? { path: "", message: `This is ${bytes} bytes of JSON; a program or a patch is at most ${FLUID_MAX_BYTES}.` } : undefined;
 }
 
@@ -821,8 +868,8 @@ function evalCond(f: CompiledFluid, c: Cond, s: Scope): boolean {
   if ("cs" in c) return c.op === "all" ? c.cs.every((x) => evalCond(f, x, s)) : c.cs.some((x) => evalCond(f, x, s));
   const a = evalVal(f, c.a, s);
   const b = evalVal(f, c.b, s);
-  if (c.op === "eq") return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-  if (Array.isArray(a)) return a.some((x) => JSON.stringify(x) === JSON.stringify(b ?? null));
+  if (c.op === "eq") return sameJson(a ?? null, b ?? null);
+  if (Array.isArray(a)) return a.some((x) => sameJson(x, b ?? null));
   return asText(a).toLowerCase().includes(asText(b).toLowerCase());
 }
 
@@ -844,6 +891,18 @@ interface RenderCx {
   problems: FluidProblem[];
 }
 
+/**
+ * The list a for, a list or a choose reads: nothing yet when its reference holds nothing (data still to arrive), and a
+ * problem, never an empty list, when it holds something that isn't a list.
+ */
+function listOf(rx: RenderCx, b: CBlock, s: Scope): Json[] {
+  const v = b.source ? evalVal(rx.f, b.source, s) : undefined;
+  if (v === undefined || v === null) return [];
+  if (Array.isArray(v)) return v;
+  rx.problems.push({ path: `${b.at}/${b.kind === "choose" ? "options" : b.kind}`, message: `reads ${JSON.stringify(v).slice(0, 80)}, which is not a list.` });
+  return [];
+}
+
 function renderBlocks(rx: RenderCx, blocks: readonly CBlock[], s: Scope, parent: string, suffix: string): ComposedNode[] {
   const nodes: ComposedNode[] = [];
   blocks.forEach((b, i) => {
@@ -851,8 +910,8 @@ function renderBlocks(rx: RenderCx, blocks: readonly CBlock[], s: Scope, parent:
     if (b.when && !evalCond(rx.f, b.when, s)) return;
     const id = b.id !== undefined ? `${b.id}${suffix}` : `${parent}.${i}`;
     if (b.kind === "for") {
-      const list = b.source ? evalVal(rx.f, b.source, s) : undefined;
-      let items = (Array.isArray(list) ? list : []).map((item, index) => ({ item, index }));
+      const list = listOf(rx, b, s);
+      let items = list.map((item, index) => ({ item, index }));
       if (b.where) items = items.filter((it) => evalCond(rx.f, b.where!, { ...s, item: it.item }));
       if (b.sort) items = items.map((it) => ({ ...it, by: evalVal(rx.f, b.sort!, { ...s, item: it.item }) })).sort((x, y) => compareSort(x.by, y.by) || x.index - y.index);
       if (b.take !== undefined) items = items.slice(0, b.take);
@@ -862,7 +921,8 @@ function renderBlocks(rx: RenderCx, blocks: readonly CBlock[], s: Scope, parent:
         const raw = b.key ? asText(evalVal(rx.f, b.key, { ...s, item: it.item })) : String(it.index);
         const n = seen.get(raw) ?? 0;
         seen.set(raw, n + 1);
-        const key = `${keyPart(raw)}${n ? `~${n}` : ""}`;
+        // Escaping leaves a ~ only before 0 or 1, so ~d and a count never meet an escaped key.
+        const key = `${keyPart(raw)}${n ? `~d${n}` : ""}`;
         nodes.push(...renderBlocks(rx, b.children ?? [], { ...s, item: it.item }, `${id}.${key}`, `${suffix}.${key}`));
       }
       return;
@@ -903,7 +963,7 @@ function renderNode(rx: RenderCx, b: CBlock, s: Scope, id: string, suffix: strin
       Object.assign(props, { url: asText(b.url ? evalVal(f, b.url, s) : null), description: tpl(b.alt), aspect: "landscape" });
       break;
     case "list": {
-      const items = b.items ? b.items.map(tpl) : ((v) => (Array.isArray(v) ? v.map((item) => evalTpl(f, b.itemTpl ?? [], { ...s, item })) : []))(b.source ? evalVal(f, b.source, s) : undefined);
+      const items = b.items ? b.items.map(tpl) : listOf(rx, b, s).map((item) => evalTpl(f, b.itemTpl ?? [], { ...s, item }));
       Object.assign(props, { items, ordered: false });
       break;
     }
@@ -919,7 +979,7 @@ function renderNode(rx: RenderCx, b: CBlock, s: Scope, id: string, suffix: strin
       Object.assign(props, { label: tpl(b.text), value: b.bind!, ...(b.hint ? { hint: tpl(b.hint) } : {}) });
       break;
     case "choose": {
-      const options = b.items ? b.items.map(tpl) : ((v) => (Array.isArray(v) ? v.map((item) => evalTpl(f, b.itemTpl ?? [], { ...s, item })) : []))(b.source ? evalVal(f, b.source, s) : undefined);
+      const options = b.items ? b.items.map(tpl) : listOf(rx, b, s).map((item) => evalTpl(f, b.itemTpl ?? [], { ...s, item }));
       Object.assign(props, { label: tpl(b.text), value: b.bind!, options, ...(b.hint ? { hint: tpl(b.hint) } : {}) });
       break;
     }
@@ -929,11 +989,7 @@ function renderNode(rx: RenderCx, b: CBlock, s: Scope, id: string, suffix: strin
       break;
     }
     case "action": {
-      const input: Obj = {};
-      for (const [k, v] of b.input ?? []) {
-        const got = evalVal(f, v, s);
-        if (got !== undefined) input[k] = got;
-      }
+      const input = resolveInput(f, b.action!, b.input ?? [], s, `${b.at}/input`, rx.problems);
       Object.assign(props, actionButtonProps(f.catalog, b.action!, input), { emphasis: "secondary" });
       break;
     }
@@ -957,6 +1013,23 @@ function renderNode(rx: RenderCx, b: CBlock, s: Scope, id: string, suffix: strin
   return { id, component, props, children };
 }
 
+/**
+ * An action's input as it stands: each reference read now, a field whose reference holds nothing left out, and every
+ * value checked against its field's kind, so no malformed value reaches the app.
+ */
+function resolveInput(f: CompiledFluid, action: string, input: readonly (readonly [string, Val])[], s: Scope, at: string, problems: FluidProblem[]): Obj {
+  const out: Obj = {};
+  const a = f.catalog.actions[action]!;
+  for (const [k, v] of input) {
+    const got = evalVal(f, v, s);
+    if (got === undefined || got === null) continue;
+    const fault = inputFault(a.input[k]!, got);
+    if (fault) problems.push({ path: `${at}/${ptrEscape(k)}`, message: `${action}'s ${k} ${fault}.` });
+    else out[k] = got;
+  }
+  return out;
+}
+
 /** The data model a renderer's fields read and write: the app's data, and the surface's text and flag states under `/@`. */
 function modelFor(f: CompiledFluid, data: Json, run: FluidRun): Obj {
   const states: Obj = {};
@@ -964,7 +1037,42 @@ function modelFor(f: CompiledFluid, data: Json, run: FluidRun): Obj {
   return { ...(isObj(data) ? (data as Obj) : {}), "@": states };
 }
 
+/** A number a value gives: a finite number, or text that reads as one ("60"), else undefined. */
+function numberOf(v: Json | undefined): number | undefined {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
+  return Number.isFinite(n) ? n : undefined;
+}
+
 const nowProblem = (now: unknown): FluidProblem[] => (typeof now === "number" && Number.isSafeInteger(now) ? [] : [{ path: "/now", message: "now is whole milliseconds since the epoch." }]);
+
+/**
+ * Every problem with a run against its program: it is what startRun, pressFluid and carryRun give, each state's value
+ * of its type and the views the program's, at most FLUID_MAX_STACK deep. A run a host kept is checked before it runs, so
+ * a malformed one is refused rather than drawn; carryRun mends one from an older program.
+ */
+export function runProblems(f: CompiledFluid, run: unknown): FluidProblem[] {
+  if (!isObj(run) || !isObj(run.values) || !Array.isArray(run.stack) || Object.keys(run).some((k) => k !== "values" && k !== "stack")) return [{ path: "", message: "A run is { values, stack }. Fix: startRun, or carryRun to mend one." }];
+  const problems: FluidProblem[] = [];
+  const stack = run.stack as unknown[];
+  if (stack.length < 1 || stack.length > FLUID_MAX_STACK) problems.push({ path: "/stack", message: `A run's stack holds 1 to ${FLUID_MAX_STACK} views; this one holds ${stack.length}.` });
+  stack.forEach((fr, i) => {
+    if (!isObj(fr) || typeof fr.view !== "string" || !Object.hasOwn(f.views, fr.view) || Object.keys(fr).some((k) => !["view", "focus", "anchor"].includes(k)) || (fr.focus !== undefined && typeof fr.focus !== "string") || (fr.anchor !== undefined && typeof fr.anchor !== "string")) problems.push({ path: `/stack/${i}`, message: `A frame is { view, focus?, anchor? }, its view one of this program's: ${Object.keys(f.views).join(", ")}.` });
+  });
+  const values = run.values as Obj;
+  for (const key of Object.keys(values)) if (!Object.hasOwn(f.states, key)) problems.push({ path: `/values/${ptrEscape(key)}`, message: `${key} is no state of this program. Fix: carryRun.` });
+  for (const [name, type] of Object.entries(f.states)) {
+    const v = values[name];
+    const ok = type === "text" ? typeof v === "string" || v === null : type === "flag" ? typeof v === "boolean" : type === "index" ? Number.isSafeInteger(v) && (v as number) >= 0 : v === null || (isObj(v) && Object.keys(v).length === 1 && (Number.isSafeInteger(v.endsAt) || (Number.isSafeInteger(v.left) && (v.left as number) > 0)));
+    if (!ok) problems.push({ path: `/values/${ptrEscape(name)}`, message: `${name} is ${type === "text" ? "text or null" : type === "flag" ? "true or false" : type === "index" ? "a whole number from 0" : "null, { endsAt } in whole milliseconds, or { left } in whole seconds above 0"}.` });
+  }
+  return problems;
+}
+
+/** Every problem with what a call was given: the time, the run, and data no deeper than MAX_NESTING. */
+function givenProblems(f: CompiledFluid, data: Json, run: FluidRun, now: number): FluidProblem[] {
+  const deep = tooNestedAt(data, "/data");
+  return [...nowProblem(now), ...runProblems(f, run).map((p) => ({ ...p, path: `/run${p.path}` })), ...(deep === undefined ? [] : [{ path: deep, message: `The data is more than ${MAX_NESTING} lists and objects deep.` }])];
+}
 
 /**
  * What the person sees now: the tree of the view they are on, checked against the catalog (`validateTree`); the data
@@ -972,11 +1080,10 @@ const nowProblem = (now: unknown): FluidProblem[] => (typeof now === "number" &&
  * second), when it does. Or every problem, and nothing to draw.
  */
 export function renderFluid(f: CompiledFluid, data: Json, run: FluidRun, now: number): { tree: ComposedNode; data: Obj; wakeAt?: number } | { problems: FluidProblem[] } {
-  const bad = nowProblem(now);
+  const bad = givenProblems(f, data, run, now);
   if (bad.length) return { problems: bad };
-  const frame = run.stack.at(-1);
-  const blocks = frame ? own(f.views, frame.view) : undefined;
-  if (!frame || !blocks) return { problems: [{ path: "/stack", message: `The run's view ${JSON.stringify(frame?.view ?? null)} is not one of this program's; carry the run over with carryRun.` }] };
+  const frame = run.stack.at(-1)!;
+  const blocks = f.views[frame.view]!;
   const rx: RenderCx = { f, count: 1, problems: [] };
   const s: Scope = { data, run, now };
   const children = renderBlocks(rx, blocks, s, frame.view, "");
@@ -1002,9 +1109,13 @@ export function renderFluid(f: CompiledFluid, data: Json, run: FluidRun, now: nu
  * changes). The surface itself never fetches: the host runs each through its own door for the person, with its own
  * authority, and puts what it gives at the pointer.
  */
-export function fluidReads(f: CompiledFluid, data: Json, run: FluidRun, now: number): { path: string; action: string; input: Obj }[] {
+export function fluidReads(f: CompiledFluid, data: Json, run: FluidRun, now: number): { reads: { path: string; action: string; input: Obj }[] } | { problems: FluidProblem[] } {
+  const bad = givenProblems(f, data, run, now);
+  if (bad.length) return { problems: bad };
   const s: Scope = { data, run, now };
-  return f.reads.map(([path, action, input]) => ({ path, action, input: Object.fromEntries(input.map(([k, v]) => [k, evalVal(f, v, s) ?? null])) }));
+  const problems: FluidProblem[] = [];
+  const reads = f.reads.map(([path, action, input]) => ({ path, action, input: resolveInput(f, action, input, s, `/reads/${ptrEscape(path)}/input`, problems) }));
+  return problems.length ? { problems } : { reads };
 }
 
 /**
@@ -1014,7 +1125,7 @@ export function fluidReads(f: CompiledFluid, data: Json, run: FluidRun, now: num
  * the program lacks is a problem, never ignored.
  */
 export function pressFluid(f: CompiledFluid, data: Json, run: FluidRun, press: FluidPress, now: number): { run: FluidRun; focus?: string; anchor?: string } | { problems: FluidProblem[] } {
-  const bad = nowProblem(now);
+  const bad = givenProblems(f, data, run, now);
   if (bad.length) return { problems: bad };
   if (!isObj(press) || typeof press.on !== "string") return { problems: [{ path: "/on", message: "A press is { on: event, value?, from?, anchor? }." }] };
   for (const key of ["value", "from", "anchor"] as const) if (press[key] !== undefined && typeof press[key] !== "string") return { problems: [{ path: `/${key}`, message: `${key} is text.` }] };
@@ -1023,7 +1134,9 @@ export function pressFluid(f: CompiledFluid, data: Json, run: FluidRun, press: F
   const next: FluidRun = structuredClone(run);
   let focus: string | undefined;
   let anchor: string | undefined;
-  for (const step of steps) {
+  // A press changes all or nothing: a step that can't do what it says refuses the whole press, with the step's path.
+  const refuse = (i: number, message: string) => ({ problems: [{ path: press.on === FLUID_BACK ? "/on" : `/on/${ptrEscape(press.on)}/${i}`, message }] });
+  for (const [i, step] of steps.entries()) {
     const s: Scope = { data, run: next, now, value: press.value ?? null };
     if (step.when && !evalCond(f, step.when, s)) continue;
     const top = next.stack.at(-1)!;
@@ -1034,8 +1147,9 @@ export function pressFluid(f: CompiledFluid, data: Json, run: FluidRun, press: F
         if (type === "text") next.values[step.name] = v === undefined || v === null ? null : asText(v);
         else if (type === "flag") next.values[step.name] = truthy(v);
         else {
-          const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
-          next.values[step.name] = Number.isFinite(n) ? Math.max(0, Math.min(Math.trunc(n), listAt(f, step.name, s).length - 1)) : indexNow(f, step.name, s);
+          const n = numberOf(v);
+          if (n === undefined || !Number.isInteger(n) || n < 0) return refuse(i, `set ${step.name} takes a whole number from 0; got ${JSON.stringify(v ?? null)}.`);
+          next.values[step.name] = Math.max(0, Math.min(n, listAt(f, step.name, s).length - 1));
         }
         break;
       }
@@ -1051,8 +1165,10 @@ export function pressFluid(f: CompiledFluid, data: Json, run: FluidRun, press: F
       case "start": {
         const t = next.values[step.name];
         if (step.seconds) {
-          const secs = evalVal(f, step.seconds, s);
-          if (typeof secs === "number" && Number.isFinite(secs) && secs > 0) next.values[step.name] = { endsAt: now + Math.round(secs * 1000) };
+          const given = evalVal(f, step.seconds, s);
+          const secs = numberOf(given);
+          if (secs === undefined || secs <= 0) return refuse(i, `start ${step.name} takes seconds above 0, as a number or as text such as "60"; got ${JSON.stringify(given ?? null)}.`);
+          next.values[step.name] = { endsAt: now + Math.round(secs * 1000) };
         } else if (isObj(t) && typeof t.left === "number") next.values[step.name] = { endsAt: now + t.left * 1000 };
         break;
       }
@@ -1065,7 +1181,8 @@ export function pressFluid(f: CompiledFluid, data: Json, run: FluidRun, press: F
         next.values[step.name] = null;
         break;
       case "peek":
-        if (top.view === step.view || next.stack.length >= FLUID_MAX_STACK) break;
+        if (top.view === step.view) break;
+        if (next.stack.length >= FLUID_MAX_STACK) return refuse(i, `peek ${step.view} would go ${FLUID_MAX_STACK + 1} views deep; a person goes back before peeking past ${FLUID_MAX_STACK}.`);
         if (press.from !== undefined) top.focus = press.from;
         else delete top.focus;
         if (press.anchor !== undefined) top.anchor = press.anchor;
@@ -1099,6 +1216,8 @@ export function pressFluid(f: CompiledFluid, data: Json, run: FluidRun, press: F
  * write to a state the program lacks, or of the wrong type, is a problem.
  */
 export function writeFluid(f: CompiledFluid, run: FluidRun, pointer: string, value: Json): { run: FluidRun } | { problems: FluidProblem[] } {
+  const bad = runProblems(f, run).map((p) => ({ ...p, path: `/run${p.path}` }));
+  if (bad.length) return { problems: bad };
   if (pointer !== FLUID_STATE_ROOT && !pointer.startsWith(`${FLUID_STATE_ROOT}/`)) return { run };
   const name = ptrUnescape(pointer.slice(FLUID_STATE_ROOT.length + 1));
   const type = own(f.states, name);
@@ -1142,7 +1261,7 @@ export function patchFluid(program: FluidProgram, patch: unknown): { program: Fl
   const problems: FluidProblem[] = [];
   const next = structuredClone(program) as unknown as Obj & { views: Obj; state?: Obj; on?: Obj; reads?: Obj };
   for (const key of Object.keys(patch)) if (!["base", "rev", "start", "state", "views", "on", "blocks", "reads"].includes(key)) problems.push({ path: `/${ptrEscape(key)}`, message: `A patch has no ${key}. ${shape}` });
-  if (program.rev !== undefined && patch.base !== program.rev) problems.push({ path: "/base", message: `This patch is to ${JSON.stringify(patch.base ?? null)}, and the program is at ${JSON.stringify(program.rev)}; patch the program as it is now.` });
+  if ((program.rev !== undefined || patch.base !== undefined) && patch.base !== program.rev) problems.push({ path: "/base", message: program.rev === undefined ? `This patch is to ${JSON.stringify(patch.base)}, and the program has no revision, so it was written for another one. Fix: patch the program as it is now, without base.` : `This patch is to ${JSON.stringify(patch.base ?? null)}, and the program is at ${JSON.stringify(program.rev)}; patch the program as it is now.` });
   if (patch.rev !== undefined) {
     if (typeof patch.rev !== "string") problems.push({ path: "/rev", message: "rev is text." });
     else next.rev = patch.rev;
@@ -1197,27 +1316,37 @@ function replaceBlock(views: Obj, id: string, by: Json): boolean {
 // Sending what changed
 // ---------------------------------------------------------------------------------------------------------------
 
-const same = (a: Json | undefined, b: Json | undefined) => JSON.stringify(a) === JSON.stringify(b);
-
 /**
  * The composed update (`TreeUpdate`) that turns one render into the next, for a renderer that applies Ouro's updates
  * (`applyTreeUpdate`) and runs no program itself: each node whose own props or children's ids changed is replaced, and
- * each top-level data key that changed is set (or deleted, with null). A root whose id or component changed is replaced
- * whole.
+ * each top-level data key that changed is set, or deleted with null. A key whose new value is null, which an update can't
+ * set apart from deleting it, sends the whole data model instead. Trees with different roots, or an id twice, have no
+ * update by id: a problem says to send the next tree whole.
  */
-export function updateBetween(prevTree: ComposedNode, prevData: Obj, nextTree: ComposedNode, nextData: Obj): TreeUpdate {
+export function updateBetween(prevTree: ComposedNode, prevData: Obj, nextTree: ComposedNode, nextData: Obj): { update: TreeUpdate } | { problems: FluidProblem[] } {
+  const twice = (t: ComposedNode, at: string): FluidProblem[] => {
+    const seen = new Set<string>();
+    const found: FluidProblem[] = [];
+    const walk = (n: ComposedNode) => {
+      if (seen.has(n.id)) found.push({ path: at, message: `${JSON.stringify(n.id)} names more than one node, so no update can name it. Fix: send the tree whole.` });
+      seen.add(n.id);
+      n.children.forEach(walk);
+    };
+    walk(t);
+    return found;
+  };
+  const problems = [...twice(prevTree, "/prevTree"), ...twice(nextTree, "/nextTree")];
+  if (prevTree.id !== nextTree.id) problems.push({ path: "/nextTree/id", message: `The trees have different roots, ${JSON.stringify(prevTree.id)} and ${JSON.stringify(nextTree.id)}, so no update turns one into the other. Fix: send the next tree whole.` });
+  if (problems.length) return { problems };
   const nodes: ComposedNode[] = [];
+  const kids = (n: ComposedNode) => n.children.map((c) => [c.id, c.component] as Json);
   const visit = (a: ComposedNode, b: ComposedNode) => {
-    const kids = (n: ComposedNode) => n.children.map((c) => `${c.id}\u0000${c.component}`);
-    if (a.component !== b.component || !same(a.props, b.props) || !same(kids(a), kids(b))) return void nodes.push(structuredClone(b));
+    if (a.component !== b.component || !sameJson(a.props, b.props) || !sameJson(kids(a), kids(b))) return void nodes.push(structuredClone(b));
     a.children.forEach((c, i) => visit(c, b.children[i]!));
   };
-  if (prevTree.id !== nextTree.id) nodes.push(structuredClone(nextTree));
-  else visit(prevTree, nextTree);
-  const data: { path: string; value: Json }[] = [];
-  for (const key of new Set([...Object.keys(prevData), ...Object.keys(nextData)])) {
-    if (same(prevData[key], nextData[key])) continue;
-    data.push({ path: `/${ptrEscape(key)}`, value: Object.hasOwn(nextData, key) ? structuredClone(nextData[key]!) : null });
-  }
-  return { ...(nodes.length ? { nodes } : {}), ...(data.length ? { data } : {}) };
+  visit(prevTree, nextTree);
+  const keys = [...new Set([...Object.keys(prevData), ...Object.keys(nextData)])].filter((k) => !sameJson(prevData[k], nextData[k]));
+  const nulls = keys.some((k) => Object.hasOwn(nextData, k) && nextData[k] === null);
+  const data = nulls ? [{ path: "/", value: structuredClone(nextData) as Json }] : keys.map((k) => ({ path: `/${ptrEscape(k)}`, value: Object.hasOwn(nextData, k) ? structuredClone(nextData[k]!) : null }));
+  return { update: { ...(nodes.length ? { nodes } : {}), ...(data.length ? { data } : {}) } };
 }

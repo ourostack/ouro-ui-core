@@ -42,7 +42,7 @@ A cook mode with a step, a timer and a peek at the ingredients (the full program
 
 ## Check it when you build
 
-Vendor `ouro-fluid.mts` beside `ouro-composed.mts` from a core release, and lower every program you ship in your tests:
+Vendor `ouro-fluid.mts` beside `ouro-composed.mts` from a core release, or, for an engine that reads no modules (JavaScriptCore in an Apple app), `ouro-fluid.js`, one plain script that sets `globalThis.OuroFluid`. Lower every program you ship in your tests:
 
 ```ts
 import { compileFluid } from "./ouro-fluid.mts";
@@ -83,10 +83,10 @@ Core lowers, checks, renders and runs, all as pure functions of what you give it
 
 - **Transport and revisions:** receiving programs and patches, and choosing each `rev`.
 - **Admission:** checking a program against [`program.schema.json`](../../standard/hx/fluid/program.schema.json) and its `x-ouro-limits` before it reaches a runtime, if you parse it outside JavaScript.
-- **Data:** running each read `fluidReads` lists through your own door, with your person's authority, and putting what it gives at its pointer. A surface reads only by your actions whose consent is `read`, and never fetches.
+- **Data:** running each read `fluidReads` lists (`{ reads }`, or `{ problems }` when an input it reads isn't of its field's kind) through your own door, with your person's authority, and putting what it gives at its pointer. A surface reads only by your actions whose consent is `read`, and never fetches.
 - **Actions:** running an `ActionButton`'s press as your composed renderer already does. A program can only press what your catalog declares, with its consent.
 - **Your own components:** drawing each `part`, as you draw your catalog's own components today.
-- **Keeping the run:** saving it, discarding it or moving it to another device. It is plain JSON, and a timer holds an absolute end, so it keeps counting.
+- **Keeping the run:** saving it, discarding it or moving it to another device. It is plain JSON, and a timer holds an absolute end, so it keeps counting. Core checks a run you give it (`runProblems`) and refuses a malformed one; `carryRun` mends one from an older program.
 - **Time, gestures and focus:** passing `now`, mapping your platform's back to `$back`, and moving focus and scroll to `focus` and `anchor`.
 
 ## Conformance
