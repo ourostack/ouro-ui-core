@@ -33,6 +33,10 @@ let cookbook = OuroTokens.theme(.cookbook).extras
 expect(hex(cookbook.color(.sjBrass, .light)!), "#9b6834", "cookbook extra sjBrass (light)")
 expect(hex(cookbook.color(.sjPhotoCharcoal, .dark)!), "#1d1915", "cookbook extra sjPhotoCharcoal (dark)")
 expect(String(format: "%.2f", NSColor(cookbook.color(.sjBorder, .light)!).alphaComponent), "0.18", "cookbook extra sjBorder alpha, color-mix(in srgb, var(--sj-charcoal) 18%, transparent)")
+expect(hex(cookbook.color(.sjFoldShade, .light)!), "#28231d", "cookbook extra sjFoldShade (light), sj-charcoal")
+expect(String(format: "%.2f", NSColor(cookbook.color(.sjFoldShade, .light)!).alphaComponent), "0.10", "cookbook extra sjFoldShade alpha (light)")
+expect(hex(cookbook.color(.sjFoldShade, .dark)!), "#000000", "cookbook extra sjFoldShade (dark), black")
+expect(String(format: "%.2f", NSColor(cookbook.color(.sjFoldShade, .dark)!).alphaComponent), "0.32", "cookbook extra sjFoldShade alpha (dark)")
 expect(cookbook.fonts[.sjDisplay]!.first!, "Fraunces", "cookbook font sjDisplay")
 expect(String(cookbook.lengths[.sjMarginFold]!), "40.0", "cookbook sjMarginFold in points")
 let eyebrow = cookbook.type[.sjTypeEyebrow]!
