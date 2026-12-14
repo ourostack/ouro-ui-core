@@ -12,6 +12,9 @@
 //   dist/hx/accessible-names.cases.json  the rule's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/hx/ouro-same-tree.mts    Ouro HX's comparison of a case's accessibility trees across themes, light and dark, and increased contrast, byte for byte from src/same-tree.mts, for kits and apps to vendor
 //   dist/hx/same-tree.cases.json  the comparison's cases, which every kit's copy of it passes, byte for byte from standard/hx/
+//   dist/hx/ouro-same-screen.mts  Ouro HX's comparison of a native screen's reading with web's, and its CLI, byte for byte from src/same-screen.mts, for kits to vendor
+//   dist/hx/same-screen.cases.json  that comparison's cases, which every kit's copy of it passes, byte for byte from standard/hx/
+//   dist/hx/journeys/*.json       the journeys every kit runs, and web's readings of them, byte for byte from standard/hx/journeys/
 //   dist/feel/feel.spec.json      Ouro Feel's spec, byte for byte from standard/feel/
 //   dist/actions/ouro-actions.mts the one action model's generator, byte for byte from src/actions.mts, for apps to vendor
 //   dist/actions/ouro-actions-windows.mts  the Windows projections (App Actions, the MCP bundle, OuroActions.g.cs), from src/actions-windows.mts importing ./ouro-actions.mts
@@ -36,6 +39,7 @@ import { nameProblems } from "../src/accessible-name.mts";
 import { loadHxClaimSet } from "../src/hx-claims.mts";
 import { checkSpec, type ComponentSpec } from "../src/hx-specs.mts";
 import { SAME_TREE_SETTINGS, caseReadings, treeDifferences, type SameTreeCase } from "../src/same-tree.mts";
+import { BOX_TOLERANCE, compareScreens, journeyProblems, readingProblems, type Journey, type PlatformAllowances, type ScreenSteps } from "../src/same-screen.mts";
 import { renderAndroid } from "../src/android.mts";
 import { renderApple } from "../src/apple.mts";
 import { renderSwatches } from "../src/swatches.mts";
@@ -110,6 +114,32 @@ for (const c of treeVector.cases) {
   if (JSON.stringify(treeDifferences(caseReadings(c))) !== JSON.stringify(c.differences)) throw new Error(`standard/hx/same-tree.cases.json: the comparison doesn't give the case "${c.why}" its differences. Fix: the comparison or the case.`);
 }
 files.set("hx/same-tree.cases.json", treeCases);
+// Ouro HX's same-screen comparison imports nothing too. Its cases ship only when it gives every one of them, and the
+// journeys, and web's readings of them, only when they are well formed.
+files.set("hx/ouro-same-screen.mts", await vendored("src/same-screen.mts", []));
+const screenCases = await readFile(new URL("standard/hx/same-screen.cases.json", root), "utf8");
+const screenVector = JSON.parse(screenCases) as { tolerance: number; cases: { why: string; web: ScreenSteps; native: ScreenSteps; allow?: PlatformAllowances; today?: string; differences: unknown[]; unused?: unknown[] }[] };
+if (screenVector.tolerance !== BOX_TOLERANCE) throw new Error(`standard/hx/same-screen.cases.json: its tolerance isn't BOX_TOLERANCE, ${BOX_TOLERANCE}. Fix: make them agree.`);
+for (const c of screenVector.cases) {
+  if (JSON.stringify(compareScreens(c.web, c.native, c.allow, c.today)) !== JSON.stringify({ differences: c.differences, unused: c.unused ?? [] })) throw new Error(`standard/hx/same-screen.cases.json: the comparison doesn't give the case "${c.why}" its differences. Fix: the comparison or the case.`);
+}
+files.set("hx/same-screen.cases.json", screenCases);
+const journeyFiles = (await readdir(new URL("standard/hx/journeys/", root))).filter((n) => n.endsWith(".json")).sort();
+for (const name of journeyFiles.filter((n) => n.endsWith(".journey.json"))) {
+  const text = await readFile(new URL(`standard/hx/journeys/${name}`, root), "utf8");
+  const problems = journeyProblems(JSON.parse(text));
+  if (problems.length) throw new Error(`standard/hx/journeys/${name}:\n${problems.join("\n")}`);
+  files.set(`hx/journeys/${name}`, text);
+}
+for (const name of journeyFiles.filter((n) => !n.endsWith(".journey.json"))) {
+  const journey = name.replace(/\.web\.json$/, ".journey.json");
+  if (!name.endsWith(".web.json") || !files.has(`hx/journeys/${journey}`)) throw new Error(`standard/hx/journeys/${name} is neither a journey nor web's reading of one. Fix: name a journey <name>.journey.json, and web's reading of it <name>.web.json.`);
+  const text = await readFile(new URL(`standard/hx/journeys/${name}`, root), "utf8");
+  const reading = JSON.parse(text) as { platform?: unknown };
+  const problems = [...readingProblems(JSON.parse(files.get(`hx/journeys/${journey}`)!) as Journey, reading), ...(reading.platform === "web" ? [] : [`Its platform is ${JSON.stringify(reading.platform)}. Fix: keep only web's reading here; a kit compares its own reading in its own tests.`])];
+  if (problems.length) throw new Error(`standard/hx/journeys/${name}:\n${problems.join("\n")}`);
+  files.set(`hx/journeys/${name}`, text);
+}
 files.set("a2ui/ouro-a2ui.mts", await vendored("src/a2ui.mts", ["composed", "mcp-app"]));
 // The Windows projection runs as a CLI, so it imports node: modules too, and otherwise only the action model.
 const actionsWindows = (await readFile(new URL("src/actions-windows.mts", root), "utf8")).replace('from "./actions.mts"', 'from "./ouro-actions.mts"');

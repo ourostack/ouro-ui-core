@@ -43,6 +43,9 @@ standard/hx/accessible-names.md   Ouro HX: a name a screen reader speaks is one 
 src/accessible-name.mts           that rule as code, with its cases in standard/hx/accessible-names.cases.json; pnpm hx:names copies it where it can't be imported
 standard/hx/same-tree.md          Ouro HX: in every theme, light and dark, and with increased contrast, each case reads the same accessibility tree
 src/same-tree.mts                 the comparison of those trees as code, with its cases in standard/hx/same-tree.cases.json
+standard/hx/same-screen.md        Ouro HX: a native screen reads as its web version, by role, name, states, value, focus order, reading order and box
+standard/hx/journeys/             the journeys every kit runs, such as list.journey.json, and web's readings of them
+src/same-screen.mts               the comparison of a native reading with web's, and its command, with its cases in standard/hx/same-screen.cases.json
 standard/ax/surfaces/apple.md     Ouro AX for Apple: the App Intents surfaces and their claims
 standard/ax/surfaces/apple.claims.json  the same claims as data, published as dist/ax/apple.claims.json
 src/actions.mts                   the one action model: declare an action once, generate its CLI, MCP, WebMCP, web, App Intent, button and Reins
@@ -69,6 +72,7 @@ docs/decisions/                   decision records, with their history from ouro
 - `dist/hx/components.claims.json`: Ouro HX's component claims, byte for byte, which each platform's tests prove.
 - `dist/hx/ouro-accessible-name.mts` and `dist/hx/accessible-names.cases.json`: Ouro HX's accessible-name rule, byte for byte from `src/accessible-name.mts`, and the cases every kit's copy of it passes ([the rule](standard/hx/accessible-names.md)).
 - `dist/hx/ouro-same-tree.mts` and `dist/hx/same-tree.cases.json`: Ouro HX's comparison of a case's accessibility trees across themes, light and dark, and increased contrast, byte for byte from `src/same-tree.mts`, and the cases every kit's copy of it passes ([the rule](standard/hx/same-tree.md)).
+- `dist/hx/ouro-same-screen.mts`, `dist/hx/same-screen.cases.json` and `dist/hx/journeys/`: Ouro HX's comparison of a native screen's reading with web's and the command that runs it, byte for byte from `src/same-screen.mts`, the cases every kit's copy of it passes, and the journeys every kit runs ([the rule](standard/hx/same-screen.md)).
 - `dist/actions/ouro-actions.mts`: the one action model's generator, byte for byte from `src/actions.mts`, which apps vendor and run with Node; [the adopter guide](docs/guides/actions.md) says how.
 - `dist/actions/ouro-actions-tools.mts`: the in-turn tools projection, vendored beside it: `tools.json`, the function tools an agent harness hands its model, each with its Ouro AX card ([the adopter guide](docs/guides/actions.md#in-turn-tools-for-an-agent-harness)).
 - `dist/ax/actions.claims.json`: Ouro AX's action claims, byte for byte.
