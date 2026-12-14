@@ -1114,6 +1114,18 @@ test("driftOf sets each projection's generator stamp aside, and still names a re
   assert.match(driftOf("manifest.json", '"version": "1.0.1"\n', '"version": "1.0.0"\n')!, /^manifest\.json:1: drifted/, "only a generator's version is a stamp");
 });
 
+test("driftOf sets the A2UI catalog's ouro-a2ui stamp aside too, and words a drift as its caller asks (ouro-ui-core#209)", () => {
+  const expected = ["{", `  "generator": "ouro-a2ui ${ACTIONS_VERSION}",`, '  "set": "recipe"', "}", ""].join("\n");
+  const older = expected.replace(`ouro-a2ui ${ACTIONS_VERSION}`, "ouro-a2ui 1.4.0");
+  assert.notEqual(older, expected, "the catalog carries a stamp");
+  assert.equal(driftOf("catalog.json", expected, older), undefined, "an older stamp alone is not drift");
+  assert.equal(
+    driftOf("catalog.json", expected, older.replace('"recipe"', '"recipes"'), { from: "what catalog writes", fix: "run catalog; never edit it by hand" }),
+    `catalog.json:3: drifted from what catalog writes: expected ${JSON.stringify('  "set": "recipe"')}, found ${JSON.stringify('  "set": "recipes"')}. Fix: run catalog; never edit it by hand.`,
+  );
+  assert.match(driftOf("catalog.json", expected, expected.replace("ouro-a2ui", "ouro-actions"))!, /^catalog\.json:2: drifted from its declaration/, "another generator's stamp is not this one's");
+});
+
 test("a default appears typed in commands.json, MCP and WebMCP, and only where it is declared", () => {
   const defaultOf = (property: unknown) => (property as { default?: unknown }).default;
   const commands = JSON.parse(renderActions(shopping).get("commands.json")!);
