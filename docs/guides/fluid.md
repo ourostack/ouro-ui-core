@@ -42,7 +42,7 @@ A cook mode with a step, a timer and a peek at the ingredients (the full program
 
 ## Check it when you build
 
-Vendor `ouro-fluid.mts` beside `ouro-composed.mts` from a core release, or, for an engine that reads no modules (JavaScriptCore in an Apple app), `ouro-fluid.js`, one plain script that sets `globalThis.OuroFluid`. Lower every program you ship in your tests:
+Vendor `ouro-fluid.mts` beside `ouro-composed.mts` from a core release, or, for an engine that reads no modules (JavaScriptCore in an Apple app), `ouro-fluid.js`, one plain script that sets `globalThis.OuroFluid`. Pin the release asset's SHA-256: its first line names the release, so a build from a branch has other bytes. Pass values in as JSON the engine parsed. Where the engine has no `structuredClone`, the script copies values through JSON, which reads `-0` as `0`; a program's values are JSON, so give no `-0` where a platform's result must match another's. Lower every program you ship in your tests:
 
 ```ts
 import { compileFluid } from "./ouro-fluid.mts";
@@ -91,4 +91,4 @@ Core lowers, checks, renders and runs, all as pure functions of what you give it
 
 ## Conformance
 
-Replay every case in [`standard/hx/fluid/cases/`](../../standard/hx/fluid/cases/) in your kit's tests: start a run, apply each script entry at its time, and compare the run, the tree, the surface's states (`/@`), `wakeAt`, `focus` and `anchor` with its `expect`. A case named `invalid-*` must give its problems.
+Replay every case in [`standard/hx/fluid/cases/`](../../standard/hx/fluid/cases/) in your kit's tests. A case's `catalog` names a file in [`standard/hx/a2ui/conformance/`](../../standard/hx/a2ui/conformance/), the A2UI conformance catalogs: start a run, apply each script entry at its time, and compare the run, the tree, the surface's states (`/@`), `wakeAt`, `focus` and `anchor` with its `expect`. A case named `invalid-*` must give its problems.
