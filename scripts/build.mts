@@ -107,7 +107,7 @@ files.set("composed/ouro-chat-choice.mts", await vendored("src/chat-choice.mts",
 files.set("composed/ouro-fluid.mts", await vendored("src/fluid.mts", ["composed"]));
 files.set("composed/ouro-fluid.js", fluidScript(tag));
 const fluidSchemaText = await readFile(new URL("standard/hx/fluid/program.schema.json", root), "utf8");
-if (fluidSchemaText !== `${JSON.stringify(fluidSchema(), null, 2)}\n`) throw new Error("standard/hx/fluid/program.schema.json differs from what src/fluid.mts's tables give. Fix: pnpm fluid:generate.");
+if (fluidSchemaText.replace(/\r\n/g, "\n") !== `${JSON.stringify(fluidSchema(), null, 2)}\n`) throw new Error("standard/hx/fluid/program.schema.json differs from what src/fluid.mts's tables give. Fix: pnpm fluid:generate.");
 files.set("hx/fluid/program.schema.json", fluidSchemaText);
 for (const { name, c, catalog } of await readFluidCases()) {
   if (JSON.stringify(replayCase(catalog, c)) !== JSON.stringify(c.expect)) throw new Error(`standard/hx/fluid/cases/${name}: the reference runtime doesn't give its expect. Fix: pnpm fluid:generate and review the diff.`);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { loadCatalog } from "../src/a2ui.mts";
@@ -378,4 +379,78 @@ test("the plain script runs every case in a bare JavaScript context, with no Nod
   // Values cross into the context as its own JSON, as a host's would.
   const inside = (v: unknown) => vm.runInContext(`JSON.parse(${JSON.stringify(JSON.stringify(v))})`, ctx) as unknown;
   for (const { name, c, catalog } of cases) assert.deepEqual(JSON.parse(JSON.stringify(replayCase(inside(catalog), inside(c) as typeof c, api))), c.expect, name);
+});
+
+// Regression tests for the re-review of 14fad00: each failed on that commit.
+
+test("a timer that would end later than a run can hold refuses the whole press, from seconds or from a pause", () => {
+  const f = lower(once([{ text: "x" }], { state: { t: { timer: null }, i: { index: "/l" } }, on: { go: [{ next: "i" }, { start: "t", seconds: "$value" }], resume: [{ next: "i" }, { start: "t" }] } }));
+  const before = startRun(f);
+  for (const value of ["1e308", String(Number.MAX_SAFE_INTEGER)]) {
+    const r = pressFluid(f, { l: [1, 2] }, before, { on: "go", value }, 1);
+    assert.deepEqual(problemsOf(r).map((p) => p.path), ["/on/go/1"], value);
+  }
+  const paused: FluidRun = { ...before, values: { ...before.values, t: { left: Number.MAX_SAFE_INTEGER } } };
+  assert.deepEqual(runProblems(f, paused), []);
+  assert.deepEqual(problemsOf(pressFluid(f, { l: [1, 2] }, paused, { on: "resume" }, 1)).map((p) => p.path), ["/on/resume/1"]);
+  // Refused whole: the step before it changed nothing either.
+  assert.deepEqual(paused.values.i, 0);
+});
+
+test("carryRun turns anything a host kept into a run runProblems accepts", () => {
+  const f = lower(program);
+  const ok = startRun(f);
+  const bad: unknown[] = [
+    null,
+    "run",
+    { values: null, stack: null },
+    { values: { ...ok.values, timer: { left: 0 } }, stack: ok.stack },
+    { values: { ...ok.values, timer: { endsAt: 1, left: 2 } }, stack: ok.stack },
+    { values: { ...ok.values, timer: { endsAt: Number.NaN } }, stack: ok.stack },
+    { values: { ...ok.values, timer: { endsAt: 1.5 } }, stack: ok.stack },
+    { values: { ...ok.values, step: 2 ** 60 }, stack: ok.stack },
+    { values: { ...ok.values, step: -1 }, stack: ok.stack },
+    { values: ok.values, stack: [{ view: "cook", focus: 3, anchor: "instruction", extra: true }] },
+    { values: ok.values, stack: [{ view: "cook" }, "ingredients", { view: "nowhere" }] },
+  ];
+  for (const run of bad) {
+    const carried = carryRun(f, run);
+    assert.deepEqual(runProblems(f, carried), [], JSON.stringify(run));
+  }
+  assert.deepEqual(carryRun(f, bad[9]).stack, [{ view: "cook", anchor: "instruction" }]);
+});
+
+test("a for, a list, a choose or a part's list read from text that isn't a reference is refused when the program lowers", () => {
+  const local = { AppTags: { description: "Tags.", props: { tags: { description: "The tags.", type: { kind: "strings" as const } }, rows: { description: "Rows.", type: { kind: "terms" as const } } } } };
+  const cat: Catalog = { ...app, components: { ...app.components, ...local } };
+  const r = compileFluid(cat, once([{ for: "recipe/steps", each: [{ text: "x" }] }, { list: "steps" }, { choose: "Pick", bind: "@pick", options: "a, b" }, { part: "AppTags", props: { tags: "lunch", rows: "rows" } }], { state: { pick: { text: null } } }));
+  assert.deepEqual(problemsOf(r).map((p) => p.path), ["/views/v/0/for", "/views/v/1/list", "/views/v/2/options", "/views/v/3/props/tags", "/views/v/3/props/rows"]);
+});
+
+test("updateBetween turns one data model into the next and back when a top-level key is empty", () => {
+  const cat = fluidCatalog(app);
+  const t: ComposedNode = { id: "surface", component: "Stack", props: { direction: "vertical", gap: "medium" }, children: [] };
+  for (const [prev, next] of [[{ "": 1, b: 2 }, { b: 2 }], [{ b: 2 }, { "": 1, b: 2 }], [{ "": 1 }, { "": 2 }]] as [Obj, Obj][]) {
+    const between = updateBetween(t, prev, t, next);
+    assert.ok("update" in between);
+    assert.deepEqual(applyTreeUpdate(cat, t, prev, between.update), { tree: t, data: next }, JSON.stringify([prev, next]));
+  }
+});
+
+test("no state, event, view or block takes a name a pointer never follows", () => {
+  const r = compileFluid(app, { fluid: 1, start: "constructor", state: { constructor: { text: "" } }, views: { constructor: [{ text: "x", id: "prototype" }] }, on: { prototype: [] } });
+  assert.deepEqual(problemsOf(r).map((p) => p.path).sort(), ["/on/prototype", "/state/constructor", "/views/constructor", "/views/constructor/0/id"]);
+  const ajv = new Ajv2020({ strict: true, allErrors: true, allowUnionTypes: true });
+  ajv.addKeyword("x-ouro-limits");
+  assert.equal(ajv.validate(schema, { fluid: 1, start: "v", state: { constructor: { text: "" } }, views: { v: [] } }), false);
+});
+
+test("the plain script builds the same from sources with Windows line ends", () => {
+  const crlf = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\n/g, "\r\n");
+  const ctx = vm.createContext({});
+  vm.runInContext(fluidScript("test", crlf), ctx);
+  const api = vm.runInContext("OuroFluid", ctx) as FluidApi;
+  const inside = (v: unknown) => vm.runInContext(`JSON.parse(${JSON.stringify(JSON.stringify(v))})`, ctx) as unknown;
+  const { c, catalog } = cases.find((x) => x.name === "cook-peek-resume.json")!;
+  assert.deepEqual(JSON.parse(JSON.stringify(replayCase(inside(catalog), inside(c) as typeof c, api))), c.expect);
 });
