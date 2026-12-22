@@ -977,9 +977,9 @@ test("the CLI: check --report writes the report and exits 1 on drift or a must c
     const file = join(tmp, "xray", "report.json");
     const ok = await run(["check", decl, gen, "--report", file, "--claims", claims, "--app", "Shopping", "--commit", "abc"]);
     assert.equal(ok.code, 0);
-    assert.match(ok.out, /3 of 3 must claims and 5 of 5 claims hold; wrote /);
+    assert.match(ok.out, /4 of 4 must claims and 6 of 6 claims hold; wrote /);
     const written = JSON.parse(await read(file, "utf8"));
-    assert.deepEqual([written.target.app.name, written.target.commit, written.summary.mustHolding], ["Shopping", "abc", 3]);
+    assert.deepEqual([written.target.app.name, written.target.commit, written.summary.mustHolding], ["Shopping", "abc", 4]);
     // A must claim that does not hold fails the check, even with no drift, and the error names it.
     const extra = join(tmp, "claims.json");
     const set = JSON.parse(await read(claims, "utf8"));
@@ -988,7 +988,7 @@ test("the CLI: check --report writes the report and exits 1 on drift or a must c
     await write(extra, JSON.stringify(set));
     const failing = await run(["check", decl, gen, "--report", file, "--claims", extra]);
     assert.equal(failing.code, 1);
-    assert.match(failing.out, /3 of 4 must claims/);
+    assert.match(failing.out, /4 of 5 must claims/);
     assert.match(failing.err, /must claim action\.new-claim does not hold/);
     for (const argv of [["check", decl, gen, "--claims", claims], ["check", decl, gen, "--report"], ["check", decl, gen, "--report", file, "--report", file], ["check", decl, gen, "--app", "x", "--report"], ["generate", decl, gen, "--report", file]]) {
       assert.equal((await run(argv)).code, 2, argv.join(" "));
