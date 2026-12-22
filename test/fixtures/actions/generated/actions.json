@@ -1,5 +1,5 @@
 {
-  "generator": "ouro-actions 1.15.4",
+  "generator": "ouro-actions 1.16.0",
   "set": "shopping",
   "tool": "shop",
   "actions": [
@@ -160,6 +160,7 @@
     {
       "id": "share_shopping_list",
       "consent": "consequential",
+      "source": "https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-13-agents-use-agent-interfaces.md",
       "label": "Share list",
       "description": "Share your shopping list with someone in your household.",
       "agent": "Share the person's shopping list with another person, who can then see and change it.",
@@ -200,6 +201,7 @@
     {
       "id": "place_grocery_order",
       "consent": "person-only",
+      "source": "https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-13-agents-use-agent-interfaces.md",
       "label": "Place order",
       "description": "Order everything on your list and pay for it.",
       "agent": "Order the shopping list's items for delivery and pay for them.",
