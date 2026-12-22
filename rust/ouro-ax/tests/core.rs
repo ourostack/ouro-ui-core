@@ -244,7 +244,7 @@ fn cli_catalog_drives_help_and_refuses_invalid_definitions() {
     assert_eq!(manifest["commands"][0]["dryRun"], true);
     assert_eq!(
         manifest["commands"][0]["usage"],
-        "tool send <conversation> --why \"<who asked you, and what they said>\" [--dry-run]"
+        "tool send <conversation> --why \"<reason and requester, if any>\" [--dry-run]"
     );
     assert_eq!(
         manifest["commands"][0]["inputSchema"]["required"],

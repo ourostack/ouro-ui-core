@@ -100,7 +100,7 @@ fn renders_actionable_command_help_from_definition() {
     let catalog = fixture();
     let command = catalog.command("send").expect("send command");
     let text = help::render_command(&catalog, command, Some(100));
-    assert!(text.contains("run it only when a human asked you to"));
+    assert!(text.contains("record the reason with --why"));
     assert!(text.contains("tool send"));
     assert!(text.contains("<conversation>"));
     assert!(text.contains("--why"));
@@ -119,7 +119,7 @@ fn per_command_json_matches_catalog_manifest() {
     assert_eq!(manifest["dryRun"], true);
     assert_eq!(
         manifest["usage"],
-        "tool send <conversation> --why \"<who asked you, and what they said>\" [--dry-run]"
+        "tool send <conversation> --why \"<reason and requester, if any>\" [--dry-run]"
     );
     assert_eq!(
         manifest["inputSchema"]["required"],

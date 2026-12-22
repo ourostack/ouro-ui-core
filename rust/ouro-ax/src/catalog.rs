@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::exit_codes::ExitTable;
 
 pub const WHY_FLAG: &str = "why";
-pub const WHY_PLACEHOLDER: &str = "<who asked you, and what they said>";
+pub const WHY_PLACEHOLDER: &str = "<reason and requester, if any>";
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -548,7 +548,7 @@ fn effective_flags(command: &CommandDefinition) -> BTreeMap<String, FlagSpec> {
     {
         let mut why = flag(
             FlagType::String,
-            "Who asked you, and what they said, like \"Riley asked me to post the banner\"; it is logged with the action.",
+            "Why you are acting and who requested it, if anyone. Logged with the action.",
         );
         why.required = Some(why_required(command));
         why.placeholder = Some(format!("\"{WHY_PLACEHOLDER}\""));

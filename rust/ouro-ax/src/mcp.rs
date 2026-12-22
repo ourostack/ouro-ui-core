@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 
 use crate::help::{input_schema, invocation};
 use crate::{
-    CommandDefinition, CommandRegistry, Effect, Outcome, WHY_FLAG, WHY_PLACEHOLDER, did_you_mean,
+    CommandDefinition, CommandRegistry, Effect, Outcome, WHY_FLAG, did_you_mean,
     error_json, error_line, is_outcome, is_wait, outcome_text, wait_text,
 };
 
@@ -80,11 +80,8 @@ impl<'a> McpServer<'a> {
                 let title = invocation(catalog, command);
                 let who = if command.effect == Effect::Others {
                     format!(
-                        "{}: call it only when a human asked you to, with \"--{WHY_FLAG}\" ({}).",
-                        catalog.headings.others,
-                        WHY_PLACEHOLDER
-                            .trim_start_matches('<')
-                            .trim_end_matches('>')
+                        "{}: record the reason with \"{WHY_FLAG}\".",
+                        catalog.headings.others
                     )
                 } else {
                     format!(

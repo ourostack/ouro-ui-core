@@ -153,7 +153,7 @@ fn effective_flags(command: &crate::CommandDefinition) -> Vec<(String, FlagSpec)
     {
         let mut why = FlagSpec {
             kind: FlagType::String,
-            description: "Who asked you, and what they said, like \"Riley asked me to post the banner\"; it is logged with the action.".into(),
+            description: "Why you are acting and who requested it, if anyone. Logged with the action.".into(),
             required: Some(why_required(command)),
             placeholder: Some(format!("\"{WHY_PLACEHOLDER}\"")),
             values: None,
@@ -341,7 +341,7 @@ pub fn render_command(
     if command.effect == Effect::Others {
         lines.extend(wrap(
             &format!(
-                "{}: run it only when a human asked you to, with --{WHY_FLAG}.",
+                "{}: record the reason with --{WHY_FLAG}.",
                 catalog.headings.others
             ),
             0,
