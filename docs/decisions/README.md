@@ -55,3 +55,4 @@ New decision records go here. Each has a "Prior art" section linking every find 
 | 2026-12-13 | [Component specs carry behaviour cases each kit replays](2026-12-13-behaviour-cases.md) |
 | 2026-12-14 | [Ouro Fluid: a surface's behaviour as data that core lowers to the composed tree, ahead of time or live](2026-12-14-ouro-fluid.md) |
 | 2026-12-22 | [A page gets its margins from the kit, and a check looks for the ones that are missing](2026-12-22-page-margins.md) |
+| 2026-12-22 | [What a person catches by eye becomes a rule](2026-12-22-misses-become-rules.md) |
