@@ -123,7 +123,7 @@ fn tools_are_catalog_derived_and_exclude_person_only_commands() {
         tools[1].input_schema["required"],
         json!(["conversation", "why"])
     );
-    assert!(tools[1].description.contains("Other people see these"));
+    assert!(tools[1].description.contains("Other people see these: record the reason with \"why\"."));
     let not_runnable = server
         .handle(modern(
             "tools/call",
