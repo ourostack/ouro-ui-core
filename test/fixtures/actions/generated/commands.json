@@ -1,5 +1,5 @@
 {
-  "generator": "ouro-actions 1.15.4",
+  "generator": "ouro-actions 1.16.0",
   "set": "shopping",
   "tool": "shop",
   "commands": [
@@ -114,7 +114,8 @@
   "personOnly": {
     "list order": {
       "reason": "You can't place an order or pay for the person; only they can.",
-      "how": "with Place order on the shopping list"
+      "how": "with Place order on the shopping list",
+      "source": "https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-13-agents-use-agent-interfaces.md"
     }
   }
 }

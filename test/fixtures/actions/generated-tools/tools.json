@@ -1,5 +1,5 @@
 {
-  "generator": "ouro-actions-tools 1.15.4",
+  "generator": "ouro-actions-tools 1.16.0",
   "set": "shopping",
   "tools": [
     {
@@ -181,7 +181,8 @@
           }
         ],
         "destructive": true,
-        "confirm": "Share your list with this person? They will be able to see it and change it."
+        "confirm": "Share your list with this person? They will be able to see it and change it.",
+        "approvalSource": "https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-13-agents-use-agent-interfaces.md"
       }
     }
   ],

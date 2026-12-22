@@ -12,6 +12,8 @@ import {
   defineAction,
   defineActions,
   driftOf,
+  effectOf,
+  isGateSource,
   field,
   inputSchema,
   names,
@@ -239,7 +241,7 @@ test("the generated JSON lists person-only actions only as refusals, on every ag
   assert.equal(web.tools.length, 4);
   assert.deepEqual(web.refusals, mcp.refusals);
   const cli = JSON.parse(files.get("commands.json")!);
-  assert.deepEqual(cli.personOnly, { "list order": { reason: placeGroceryOrder.personOnly!.reason, how: placeGroceryOrder.personOnly!.how } });
+  assert.deepEqual(cli.personOnly, { "list order": { reason: placeGroceryOrder.personOnly!.reason, how: placeGroceryOrder.personOnly!.how, source: placeGroceryOrder.source } });
   assert.equal(cli.commands.length, 4);
   assert.deepEqual(JSON.parse(files.get("actions.json")!).actions.map((a: { id: string }) => a.id), shopping.actions.map((a) => a.id));
 });
@@ -934,7 +936,7 @@ test("check --report proves the action claims on the committed projections, as a
   const claimSet = JSON.parse(await read(new URL("../standard/ax/actions.claims.json", import.meta.url), "utf8")) as { version: string; claims: { id: string; tier: "must" | "should"; rule: string }[] };
   const at = () => new Date("2026-11-16T00:00:00Z");
   const good = actionsReport(shopping, found, claimSet.claims, { claimSetVersion: claimSet.version, app: "Shopping", commit: "abc", now: at });
-  assert.deepEqual(good.summary, { claims: claimSet.claims.length, holding: claimSet.claims.length, must: 3, mustHolding: 3, checks: claimSet.claims.length });
+  assert.deepEqual(good.summary, { claims: claimSet.claims.length, holding: claimSet.claims.length, must: 4, mustHolding: 4, checks: claimSet.claims.length });
   assert.deepEqual([good.tool, good.target.app.name, good.target.commit, good.claimSet.version, good.at], ["ouro-actions", "Shopping", "abc", claimSet.version, "2026-11-16T00:00:00.000Z"]);
 
   // A person-only action offered as an MCP tool, and a consequential one no longer marked so on WebMCP.
@@ -949,7 +951,7 @@ test("check --report proves the action claims on the committed projections, as a
   assert.equal(verdict["action.person-only-refuses"], false);
   assert.equal(verdict["action.consequential-confirms"], false);
   assert.match(bad.claims.find((c) => c.id === "action.person-only-refuses")!.problems[0]!, /place_grocery_order: mcp\.json offers it as a tool/);
-  assert.deepEqual([bad.summary.must, bad.summary.mustHolding], [3, 0]);
+  assert.deepEqual([bad.summary.must, bad.summary.mustHolding], [4, 1]);
   assert.equal(bad.target.app.name, shopping.tool ?? shopping.name, "the app is named for the set's tool when --app is not given");
 
   // A claim this ouro-actions has no proof for never passes.
@@ -1250,4 +1252,25 @@ test("a default is typed as its field's value: an enum's is one of its values, a
     field.list({ label: "Ids", description: "Ids.", of: field.string({ label: "Id", description: "An id." }), optional: true, default: [] });
   };
   assert.equal(typeof refused, "function");
+});
+
+test("a stop links to who asked for it: source on a consequential or person-only action, and a write that reaches others asks nobody", async () => {
+  const page = "https://github.com/acme/shop/issues/3";
+  for (const ok of [page, "https://example.test/#rule"]) assert.equal(isGateSource(ok), true, ok);
+  for (const bad of [undefined, "", "someone asked", "http://example.test/policy", "https://example.test/", "https://u:p@example.test/x"]) assert.equal(isGateSource(bad), false, String(bad));
+  const base = { label: "Send it", description: "Send it.", agent: "Send it.", input: {}, output: {} };
+  assert.throws(() => defineAction({ ...base, id: "send_it", consent: "write", source: page }), /source is only for consent "consequential" or "person-only"/);
+  assert.throws(() => defineAction({ ...base, id: "send_it", consent: "consequential", source: "the owner asked" }), /source is "the owner asked", not a link to who asked for the stop\. Fix: source: "https:\/\/<the decision, issue or policy that asked for it>", or make it a write\./);
+  assert.throws(() => defineAction({ ...base, id: "send_it", consent: "read", reaches: "others" }), /reaches is only for consent "write" or "person-only"/);
+  const loud = defineAction({ ...base, id: "send_it", consent: "write", reaches: "others" });
+  assert.equal(effectOf(loud), "others");
+  assert.equal(toCommand(loud).effect, "others", "the CLI asks for --why");
+  assert.equal(renderActions(defineActions("loud", [loud])).get("OuroActions.swift")!.includes("requestConfirmation("), false, "and nobody is asked first");
+  const asks = defineAction({ ...base, id: "ask_first", consent: "consequential" });
+  const report = actionsReport(defineActions("loud", [loud, asks]), renderActions(defineActions("loud", [loud, asks])), [{ id: "action.gate-source", tier: "must", rule: "x" }], { claimSetVersion: "0.2.0" });
+  assert.deepEqual(report.claims[0]!.problems, ['ask_first: it is consequential, so it stops the agent, and no source links who asked for that. Fix: source: "https://<the decision, issue or policy>", or consent "write" with reaches: "others".']);
+  const sourced = defineAction({ ...base, id: "ask_first", consent: "consequential", source: page });
+  const files = renderActions(defineActions("loud", [sourced]));
+  assert.equal(actionsReport(defineActions("loud", [sourced]), files, [{ id: "action.gate-source", tier: "must", rule: "x" }], { claimSetVersion: "0.2.0" }).claims[0]!.holds, true);
+  assert.equal(JSON.parse(files.get("actions.json")!).actions[0].source, page);
 });

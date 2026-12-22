@@ -70,6 +70,7 @@ export const removeShoppingListItem = defineAction({
 export const shareShoppingList = defineAction({
   id: "share_shopping_list",
   consent: "consequential",
+  source: "https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-13-agents-use-agent-interfaces.md",
   label: "Share list",
   description: "Share your shopping list with someone in your household.",
   agent: "Share the person's shopping list with another person, who can then see and change it.",
@@ -88,6 +89,7 @@ export const shareShoppingList = defineAction({
 export const placeGroceryOrder = defineAction({
   id: "place_grocery_order",
   consent: "person-only",
+  source: "https://github.com/ourostack/ouro-ui-core/blob/main/docs/decisions/2026-11-13-agents-use-agent-interfaces.md",
   label: "Place order",
   description: "Order everything on your list and pay for it.",
   agent: "Order the shopping list's items for delivery and pay for them.",
