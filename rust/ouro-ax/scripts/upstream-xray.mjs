@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fetchAgain } from "../../../scripts/fetch-again.mts";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const crateDir = resolve(scriptDir, "..");
@@ -42,7 +43,7 @@ try {
   const sources = await Promise.all(
     files.map(async (file) => {
       const url = `https://raw.githubusercontent.com/ourostack/ouro-ui/${revision}/registry/ouro/ax/${file}`;
-      const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      const response = await fetchAgain(url, (from) => fetch(from, { signal: AbortSignal.timeout(10_000) }));
       if (!response.ok) {
         throw new Error(`Could not fetch pinned upstream file ${file}: HTTP ${response.status}`);
       }
