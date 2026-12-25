@@ -22,7 +22,7 @@ fn main() {
         }
         [command, flag] if command == "events" && flag == "--json" => {
             let event = work_event_of(
-                &send_outcome(false),
+                &send_outcome(false, None),
                 WorkEventContext {
                     id: "fixture-event".into(),
                     actor: "agent:ax-core-fixture".into(),
@@ -81,7 +81,12 @@ fn main() {
                 err(&error_line("ax-core-fixture", &shape));
                 2
             } else {
-                let result = send_outcome(rest.iter().any(|arg| arg == "--dry-run"));
+                let why = rest
+                    .iter()
+                    .position(|arg| arg == "--why")
+                    .and_then(|index| rest.get(index + 1))
+                    .map(String::as_str);
+                let result = send_outcome(rest.iter().any(|arg| arg == "--dry-run"), why);
                 if rest.iter().any(|arg| arg == "--json") {
                     out(&serde_json::to_string(&result).expect("outcome serializes"));
                 } else {
@@ -131,7 +136,7 @@ fn main() {
     std::process::exit(exit);
 }
 
-fn send_outcome(dry_run: bool) -> ouro_ax::Outcome {
+fn send_outcome(dry_run: bool, why: Option<&str>) -> ouro_ax::Outcome {
     outcome(OutcomeDraft {
         action: "message.send".into(),
         state: if dry_run {
@@ -166,7 +171,7 @@ fn send_outcome(dry_run: bool) -> ouro_ax::Outcome {
                 id: "fixture-receipt".into(),
                 at: "2026-10-30T20:00:00.000Z".into(),
                 by: "ax-core-fixture".into(),
-                why: Some("black-box conformance probe".into()),
+                why: why.map(str::to_string),
                 kind: None,
             }))
         },

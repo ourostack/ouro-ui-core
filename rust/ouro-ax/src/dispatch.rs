@@ -682,15 +682,15 @@ fn flag_spec(command: &CommandDefinition, name: &str) -> Option<FlagSpec> {
         return Some(flag.clone());
     }
     let why = command.why_requirement();
-    let (kind, required) = match name {
-        "why" if why != WhyRequirement::None => (FlagType::String, false),
-        "dry-run" if command.effect == Effect::Others => (FlagType::Boolean, false),
+    let kind = match name {
+        "why" if why != WhyRequirement::None => FlagType::String,
+        "dry-run" if command.effect == Effect::Others => FlagType::Boolean,
         _ => return None,
     };
     Some(FlagSpec {
         kind,
         description: String::new(),
-        required: Some(required),
+        required: None,
         placeholder: None,
         values: None,
         min: None,

@@ -101,7 +101,16 @@ fn a_real_cli_action_emits_a_valid_outcome_envelope() {
     let result: Value = serde_json::from_slice(&output.stdout).expect("one JSON document");
     assert_eq!(result["ax"], "outcome/1");
     assert_eq!(result["state"], "done");
+    assert_eq!(result["receipt"]["why"], "test");
     assert!(ouro_ax::validate_outcome(&result).ok);
+}
+
+#[test]
+fn a_send_without_a_reason_goes_ahead_and_its_receipt_says_so() {
+    let output = run(&["send", "mock-conversation"]);
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).expect("UTF-8 text");
+    assert!(text.contains("no reason given"), "{text}");
 }
 
 #[test]

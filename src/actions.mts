@@ -251,9 +251,9 @@ export interface ActionDef<I extends Fields = Fields, O extends Fields = Fields>
    */
   reaches?: "private" | "others";
   /**
-   * Only for `consequential` and `person-only`, the two that stop an agent: an https link to whoever asked for the
-   * stop (a maintainer's decision, a platform's policy, the account owner's setting). The `action.gate-source` claim
-   * fails one without it; a stop nobody asked for is a write that reaches others instead.
+   * Only for `consequential` and `person-only`, the two that stop an agent: an https link to the page that shows whose
+   * decision the stop is (a maintainer's decision, a platform's policy, the account owner's setting). The
+   * `action.gate-source` claim fails one without it. Where it is nobody's decision, use a write that reaches others.
    */
   source?: string;
   /** The CLI words, such as `list add`; defaults to the id in kebab case. */
@@ -686,7 +686,7 @@ export function defineAction<const I extends Fields, const O extends Fields>(def
   }
   if (def.source !== undefined) {
     if (def.consent !== "consequential" && def.consent !== "person-only") throw new Error(`${at}: source is only for consent "consequential" or "person-only", the ones that stop an agent. Fix: drop source.`);
-    if (!isGateSource(def.source)) throw new Error(`${at}: source is ${JSON.stringify(def.source)}, not a link to who asked for the stop. Fix: source: "https://<the decision, issue or policy that asked for it>", or make it a write.`);
+    if (!isGateSource(def.source)) throw new Error(`${at}: source is ${JSON.stringify(def.source)}, not a link to whose decision the stop is. Fix: source: "https://<the page that shows it>", or make it a write.`);
   }
   if (def.consent !== "person-only" && WEB_RESERVED_IDS.includes(id)) throw new Error(`${at}: web reserves "${names(id).kebab}" for the person, so only a person-only action may use it. Fix: consent "person-only" with personOnly, or another id.`);
   if (def.reaches !== undefined && def.reaches !== "private" && def.reaches !== "others") throw new Error(`${at}: reaches is ${JSON.stringify(def.reaches)}. Fix: "private" or "others".`);
@@ -1563,7 +1563,7 @@ export function actionsReport(set: ActionSet, found: ReadonlyMap<string, string>
     "action.gate-source": () =>
       set.actions
         .filter((a) => (a.consent === "consequential" || a.consent === "person-only") && !isGateSource(a.source))
-        .map((a) => `${a.id}: it is ${a.consent}, so it stops the agent, and no source links who asked for that. Fix: source: "https://<the decision, issue or policy>", or consent "write" with reaches: "others".`),
+        .map((a) => `${a.id}: it is ${a.consent}, so it stops the agent, and no source links whose decision that is. Fix: source: "https://<the page that shows it>", or consent "write" with reaches: "others".`),
   };
   const results = claims.map((c) => {
     const problems = proofs[c.id]?.() ?? [`no check in ouro-actions ${ACTIONS_VERSION} proves ${c.id}. Fix: use the ouro-actions from the same core release as the claim set.`];

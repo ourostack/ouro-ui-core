@@ -3,7 +3,10 @@ use std::collections::{BTreeMap, HashSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::exit_codes::ExitTable;
+use crate::{
+    exit_codes::ExitTable,
+    help::{arg_usage, flag_usage},
+};
 
 pub const WHY_FLAG: &str = "why";
 pub const WHY_PLACEHOLDER: &str = "<reason and requester, if any>";
@@ -370,7 +373,7 @@ impl CliCatalog {
         manifest
     }
 
-    fn usage(&self, command: &CommandDefinition) -> String {
+    pub(crate) fn usage(&self, command: &CommandDefinition) -> String {
         let mut parts = Vec::new();
         if self.default_command.as_deref() != Some(&command.name) {
             parts.extend(command.name.split(' ').map(str::to_string));
@@ -514,7 +517,7 @@ fn validate_command(command: &CommandDefinition, cli_name: &str) -> Result<(), C
                 arg.name
             )));
         }
-        if flags.contains_key(&arg.name) {
+        if flags.iter().any(|(name, _)| *name == arg.name) {
             return Err(CatalogError(format!(
                 "{cli_name}: <{}> and --{} share one input key. Fix: rename one.",
                 arg.name, arg.name
@@ -534,37 +537,43 @@ fn validate_command(command: &CommandDefinition, cli_name: &str) -> Result<(), C
     Ok(())
 }
 
-fn effective_flags(command: &CommandDefinition) -> BTreeMap<String, FlagSpec> {
-    let mut flags = BTreeMap::new();
-    flags.insert(
-        "json".into(),
+/// A command's flags in the order help shows them, as web's kit does: the built-ins, `--why`, `--dry-run`, its own.
+pub(crate) fn effective_flags(command: &CommandDefinition) -> Vec<(String, FlagSpec)> {
+    let mut flags = Vec::new();
+    flags.push((
+        "json".to_string(),
         flag(
             FlagType::Boolean,
             "Print one JSON document on stdout instead of text.",
         ),
-    );
-    flags.insert(
+    ));
+    flags.push((
         "help".into(),
         flag(FlagType::Boolean, "This command's help."),
-    );
+    ));
     if command.why_requirement() != WhyRequirement::None {
         let mut why = flag(
             FlagType::String,
             "Why you are acting and who requested it, if anyone. Logged with the action.",
         );
         why.placeholder = Some(format!("\"{WHY_PLACEHOLDER}\""));
-        flags.insert(WHY_FLAG.into(), why);
+        flags.push((WHY_FLAG.into(), why));
     }
     if command.effect == Effect::Others {
-        flags.insert(
+        flags.push((
             "dry-run".into(),
             flag(
                 FlagType::Boolean,
                 "Show what it would do and who would see it, and do nothing.",
             ),
-        );
+        ));
     }
-    flags.extend(command.flags.clone());
+    for (name, spec) in &command.flags {
+        match flags.iter_mut().find(|flag| flag.0 == *name) {
+            Some(flag) => flag.1 = spec.clone(),
+            None => flags.push((name.clone(), spec.clone())),
+        }
+    }
     flags
 }
 
@@ -604,39 +613,4 @@ fn with_unless(description: &str, value: &Option<Value>) -> String {
     } else {
         format!("{description} Not needed with {}.", values.join(" or "))
     }
-}
-
-fn arg_usage(arg: &ArgSpec) -> String {
-    let rest = match &arg.rest {
-        Some(RestArgument::Enabled(true) | RestArgument::Mode(_)) => "...",
-        _ => "",
-    };
-    let name = format!("<{}{rest}>", arg.name);
-    if let Some(default) = &arg.default {
-        format!("[{name}={default}]")
-    } else if arg.required == Some(true) && !has_unless(&arg.unless) {
-        name
-    } else {
-        format!("[{name}]")
-    }
-}
-
-fn flag_usage(name: &str, spec: &FlagSpec) -> String {
-    if spec.kind == FlagType::Boolean {
-        return format!("--{name}");
-    }
-    let placeholder = spec.placeholder.clone().unwrap_or_else(|| match spec.kind {
-        FlagType::Enum => spec
-            .values
-            .as_ref()
-            .map(|values| values.join("|"))
-            .unwrap_or_else(|| format!("<{name}>")),
-        FlagType::Number => "<N>".into(),
-        FlagType::List => format!("<{name},{name}>"),
-        _ => format!("<{name}>"),
-    });
-    format!(
-        "--{name} {placeholder}{}",
-        if spec.repeat == Some(true) { "..." } else { "" }
-    )
 }

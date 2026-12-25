@@ -49,7 +49,7 @@ const addShoppingListItem = defineAction({
 | consequential | `effect: "others"` (web's kit then takes an optional `--why` and previews with `--dry-run`) | `destructiveHint`, `openWorldHint` | `consequentialHint` | agent action, others | `requestConfirmation()` before it acts |
 | person-only | a `personOnly` word that refuses | not listed; a call answers the typed refusal | not registered; a call answers the typed refusal | `personOnly` with its reason, `refuseAs` the CLI words | no App Intent; a plain `Button(action:)` |
 
-The MCP annotations are exactly web's `effectAnnotations(effect, readOnly)`, so core and web cannot disagree. Builder's call: consequential maps to web's "others", because web's kit already makes an "others" command preview who sees it and state why (prepare, then commit).
+The MCP annotations are exactly web's `effectAnnotations(effect, readOnly)`, so core and web cannot disagree. Builder's call: consequential maps to web's "others", because web's kit already makes an "others" command preview who sees it (prepare, then commit).
 
 ## The typed refusal
 
