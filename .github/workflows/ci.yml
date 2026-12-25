@@ -124,7 +124,7 @@ jobs:
           SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
         run: |
           name="cargo-audit-x86_64-unknown-linux-musl-v$VERSION"
-          curl -fsSL -o "$RUNNER_TEMP/$name.tgz" \
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/$name.tgz" \
             "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v$VERSION/$name.tgz"
           echo "$SHA256  $RUNNER_TEMP/$name.tgz" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/$name.tgz" -C "$RUNNER_TEMP"

@@ -7,6 +7,7 @@
 //   node scripts/release-sets.mts --check   fail when release-sets.json differs from what the newest releases say
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { fetchAgain } from "./fetch-again.mts";
 
 /** Where each kit records the core it copied, by what the copy is for. */
 export const SOURCES: Record<string, { repository: string; files: Record<string, { path: string; read: (json: any) => string | undefined }> }> = {
@@ -75,7 +76,9 @@ export function render(kits: Record<string, Kit>): string {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
   const get = async (url: string) => {
-    const response = await fetch(url, { headers: url.startsWith("https://api.github.com/") && token ? { Authorization: `Bearer ${token}` } : {} });
+    const response = await fetchAgain(url, (from) =>
+      fetch(from, { headers: from.startsWith("https://api.github.com/") && token ? { Authorization: `Bearer ${token}` } : {} }),
+    );
     if (!response.ok) throw new Error(`${response.status} fetching ${url}`);
     return response.text();
   };
