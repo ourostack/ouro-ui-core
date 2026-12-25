@@ -51,6 +51,19 @@ accepts an adopter's event reader, clock and sleep functions
 The deadline is checked around each read, but cannot interrupt a read or sleep
 future that never completes. Adopters must bound those futures themselves.
 
+## A reason is optional
+
+`--why` never stops a command. When a call leaves it out, or it is blank, the
+handler's input has no `why`, and the receipt says no reason was given.
+
+If you used `WhyRequirement::Required`, which is gone:
+
+- Remove `why: Some(WhyRequirement::Required)`, and `"why": "required"` from a
+  definition you load as JSON; neither is accepted now.
+- Read the reason with `input["why"].as_str()` and keep `None` when it is
+  absent. Code that unwraps it panics on a call without one.
+- Expect `needsWhy: false` in `help --json`.
+
 ## MCP server
 
 Serve the registry's catalog over newline-delimited JSON-RPC on stdin/stdout:
@@ -72,7 +85,7 @@ For action attribution, `work_event_of` maps outcomes to `work-event/1`;
 `check_work_event` validates an event and `fold_work` summarizes events by
 target.
 
-A person's event may carry `origin`, how their press arrived: `pointer`, `keyboard` or `assistive-technology` (`PRESS_ORIGINS`, the action model's names). `work_event_of` takes it from `WorkEventContext::origin`, and `check_work_event` refuses an unknown value and an origin on an agent's event ([tests](tests/work_event.rs)). An origin is a hint, not proof that a person acted. Web's checker at the pinned revision ignores the field until [ourostack/ouro-ui#6188](https://github.com/ourostack/ouro-ui/issues/6188) adds it.
+A person's event may carry `origin`, how their press arrived: `pointer`, `keyboard` or `assistive-technology` (`PRESS_ORIGINS`, the action model's names). `work_event_of` takes it from `WorkEventContext::origin`, and `check_work_event` refuses an unknown value and an origin on an agent's event ([tests](tests/work_event.rs)). An origin is a hint, not proof that a person acted.
 
 ```sh
 cargo run --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --bin ouro-ax-example -- watch --wait --timeout 0ms --json

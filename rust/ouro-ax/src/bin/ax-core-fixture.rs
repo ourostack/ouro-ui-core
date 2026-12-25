@@ -42,6 +42,23 @@ fn main() {
             out("Usage: ax-core-fixture events --json");
             0
         }
+        [command, flag] if command == "feedback" && flag == "--help" => {
+            out("Usage: ax-core-fixture feedback <what> [--json]");
+            0
+        }
+        [command, what] | [command, what, _]
+            if command == "feedback"
+                && !what.starts_with('-')
+                && args.get(2).is_none_or(|flag| flag == "--json") =>
+        {
+            let result = feedback_outcome();
+            if args.len() == 3 {
+                out(&serde_json::to_string(&result).expect("outcome serializes"));
+            } else {
+                out(&outcome_text(&result, "ax-core-fixture"));
+            }
+            0
+        }
         [command, rest @ ..] if command == "send" => {
             if rest.iter().any(|arg| arg == "--help") {
                 out(
@@ -68,7 +85,11 @@ fn main() {
             };
             if let Some(problem) = problem {
                 let shape = ouro_ax::AxErrorShape {
-                    code: "wrong-ref".into(),
+                    code: if target.is_none() {
+                        "missing-arg".into()
+                    } else {
+                        "wrong-ref".into()
+                    },
                     exit: 2,
                     thing: "send".into(),
                     problem,
@@ -97,7 +118,7 @@ fn main() {
         }
         [command, flag] if command == "refuse" && flag == "--json" => {
             let shape = ouro_ax::AxErrorShape {
-                code: "wrong-ref".into(),
+                code: "missing-arg".into(),
                 exit: 2,
                 thing: "send".into(),
                 problem: "needs a conversation reference.".into(),
@@ -184,6 +205,22 @@ fn send_outcome(dry_run: bool, why: Option<&str>) -> ouro_ax::Outcome {
     })
 }
 
+fn feedback_outcome() -> ouro_ax::Outcome {
+    outcome(OutcomeDraft {
+        action: "feedback.draft".into(),
+        state: OutcomeState::Done,
+        summary: "Read your feedback. This fixture sends nothing.".into(),
+        effect: Some(Effect::Private),
+        audience: None,
+        target: None,
+        postcondition: None,
+        receipt: None,
+        next: None,
+        error: None,
+        human: None,
+    })
+}
+
 fn print_help() {
     let command = CommandDefinition {
         name: "send".into(),
@@ -239,11 +276,30 @@ fn print_help() {
         CommandDefinition::new("events", "List attributed work events.", Effect::Private);
     events.read_only = Some(true);
     events.output = Some("a list of work-event/1 envelopes".into());
+    let mut feedback = CommandDefinition::new(
+        "feedback",
+        "Tell the people who make this fixture what went wrong.",
+        Effect::Private,
+    );
+    feedback.args = vec![ArgSpec {
+        name: "what".into(),
+        description: "What went wrong.".into(),
+        required: Some(true),
+        rest: None,
+        stdin: None,
+        unless: None,
+        source: None,
+        missing: None,
+        values: None,
+        default: None,
+        cli_only: None,
+    }];
+    feedback.output = Some("a typed outcome/1 envelope".into());
     let catalog = CliCatalog::define(CliDefinition {
         name: "ax-core-fixture".into(),
         about: vec!["AX core black-box fixture.".into()],
         command: None,
-        commands: Some(vec![command, status, events]),
+        commands: Some(vec![command, status, events, feedback]),
         headings: None,
         exits: Some(ExitTable::default()),
     })
@@ -258,6 +314,7 @@ fn print_text_help() {
     out("  send    Send a message to a conversation.");
     out("  status  Read the fixture status.");
     out("  events  List attributed work events.");
+    out("  feedback  Tell the people who make this fixture what went wrong.");
 }
 
 fn out(line: &str) {

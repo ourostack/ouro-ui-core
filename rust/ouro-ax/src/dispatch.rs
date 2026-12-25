@@ -729,11 +729,10 @@ fn validate(
             "input must be an object",
         )
     })?;
-    // A blank reason is none, so it stays out of the record.
+    // A blank or null reason is none, so it stays out of the record.
     if input
         .get("why")
-        .and_then(Value::as_str)
-        .is_some_and(|why| why.trim().is_empty())
+        .is_some_and(|why| why.is_null() || why.as_str().is_some_and(|why| why.trim().is_empty()))
         && command.why_requirement() != WhyRequirement::None
     {
         input.remove("why");

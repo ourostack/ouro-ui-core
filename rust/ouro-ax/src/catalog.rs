@@ -537,7 +537,7 @@ fn validate_command(command: &CommandDefinition, cli_name: &str) -> Result<(), C
     Ok(())
 }
 
-/// A command's flags in the order help shows them, as web's kit does: the built-ins, `--why`, `--dry-run`, its own.
+/// A command's flags in the order help shows them, as web's kit does: the built-ins, `--why`, `--dry-run`, then its own by name.
 pub(crate) fn effective_flags(command: &CommandDefinition) -> Vec<(String, FlagSpec)> {
     let mut flags = Vec::new();
     flags.push((

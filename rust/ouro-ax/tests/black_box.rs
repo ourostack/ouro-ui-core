@@ -74,7 +74,7 @@ fn a_real_cli_error_is_one_json_shape_with_its_exit_code() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(String::from_utf8_lossy(&output.stderr).lines().count(), 1);
     let result: Value = serde_json::from_slice(&output.stdout).expect("one JSON document");
-    assert_eq!(result["error"]["code"], "wrong-ref");
+    assert_eq!(result["error"]["code"], "missing-arg");
     assert_eq!(result["error"]["exit"], 2);
     assert_eq!(
         result["error"]["message"],

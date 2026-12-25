@@ -46,7 +46,7 @@ The claims section below is generated from the data with `pnpm actions:page`; ed
 
 ### `action.gate-source`
 
-**must**, for cli, mcp, webmcp, web-control, app-intent. A consequential or person-only action, the two that stop an agent, stands only where the decision is a person's or a platform won't allow the action, and links to that in `source`: one https link to a maintainer's decision, a platform's policy or the account owner's setting.
+**must**, for cli, mcp, webmcp, web-control, app-intent. A consequential or person-only action, the two that can stop an agent, stands only where the decision is a person's or a platform won't let an agent do it, and links to that in `source`: one https link to a maintainer's decision, a platform's policy or the account owner's setting.
 
 - Why: A tool the agent calls does what it is asked; anything else it should know goes in the reply while the call goes ahead. The link is how anyone checks whose decision it is; a link alone doesn't earn the stop. Declare anything else as a write that reaches others: it is logged, with the agent's --why when it gives one, and nobody is asked first.
 - Source: <https://github.com/ourostack/ouroboros-website/blob/main/src/pages/blog/trust-the-agent.astro>. A tool refused to archive an agent's own sessions on a rule nobody had asked for, and nothing in the declaration said where the rule came from.

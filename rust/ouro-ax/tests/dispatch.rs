@@ -79,10 +79,14 @@ fn registration_and_call_share_one_catalog_and_reject_duplicate_handlers() {
             json!({"target":"room","why":" "}),
             json!({"target":"room","priority":2}),
         ),
+        (
+            json!({"target":"room","why":null}),
+            json!({"target":"room","priority":2}),
+        ),
     ] {
         assert_eq!(registry.call("send", input).unwrap(), received);
     }
-    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
     for input in [
         json!({"why":"asked"}),
         json!({"target":"room","why":"asked","priority":6}),
@@ -96,7 +100,7 @@ fn registration_and_call_share_one_catalog_and_reject_duplicate_handlers() {
             "invalid-input"
         );
     }
-    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
 }
 
 #[test]
