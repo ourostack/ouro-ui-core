@@ -409,13 +409,22 @@ fn outcomes_fill_defaults_and_validate_state_rules_like_the_upstream_contract() 
                     .contains(&"queued needs a receipt, so the request can be found again".into())
             );
             assert!(errors.contains(&"queued needs a next step".into()));
-            assert!(
-                errors.contains(&"an effect other people see needs a receipt with a why".into())
-            );
         } else {
             assert_eq!(validate_outcome(&candidate).errors, errors);
         }
     }
+
+    let mut unreceipted = send_outcome();
+    unreceipted["receipt"] = Value::Null;
+    assert_eq!(
+        validate_outcome(&unreceipted).errors,
+        vec!["an effect other people see needs a receipt"]
+    );
+    let mut unexplained = send_outcome();
+    unexplained["receipt"]["why"] = Value::Null;
+    assert!(validate_outcome(&unexplained).ok);
+    let unexplained: ouro_ax::Outcome = serde_json::from_value(unexplained).unwrap();
+    assert!(outcome_text(&unexplained, "tool").contains("no reason given)"));
 
     let mut refused = send_outcome();
     refused["state"] = json!("refused");

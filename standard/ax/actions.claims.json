@@ -47,7 +47,7 @@
       "id": "action.consequential-confirms",
       "tier": "must",
       "appliesTo": ["cli", "mcp", "webmcp", "web-control", "app-intent"],
-      "rule": "A consequential action is prepared by the agent and committed by the person: web's effect is \"others\" (web's kit then requires --why and previews with --dry-run), MCP marks it destructive and open-world, WebMCP marks it consequential, and its App Intent asks requestConfirmation() before it acts.",
+      "rule": "A consequential action is prepared by the agent and committed by the person: web's effect is \"others\" (web's kit then says who sees it and previews with --dry-run), MCP marks it destructive and open-world, WebMCP marks it consequential, and its App Intent asks requestConfirmation() before it acts.",
       "why": "An effect other people see, or one that can't be taken back, must not happen on an agent's say alone.",
       "evidence": {
         "basis": "hazard",

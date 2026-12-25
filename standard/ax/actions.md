@@ -37,7 +37,7 @@ The claims section below is generated from the data with `pnpm actions:page`; ed
 
 ### `action.consequential-confirms`
 
-**must**, for cli, mcp, webmcp, web-control, app-intent. A consequential action is prepared by the agent and committed by the person: web's effect is "others" (web's kit then requires --why and previews with --dry-run), MCP marks it destructive and open-world, WebMCP marks it consequential, and its App Intent asks requestConfirmation() before it acts.
+**must**, for cli, mcp, webmcp, web-control, app-intent. A consequential action is prepared by the agent and committed by the person: web's effect is "others" (web's kit then says who sees it and previews with --dry-run), MCP marks it destructive and open-world, WebMCP marks it consequential, and its App Intent asks requestConfirmation() before it acts.
 
 - Why: An effect other people see, or one that can't be taken back, must not happen on an agent's say alone.
 - Source: <https://developer.apple.com/documentation/appintents/appintent/requestconfirmation()>. Apple's requestConfirmation() is the guard before performing any work that might be destructive or unsafe; WebMCP's consequentialHint and UCP's requires_escalation (https://ucp.dev/latest/specification/shopping/checkout/) serve the same purpose on the web.

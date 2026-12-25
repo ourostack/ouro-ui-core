@@ -246,8 +246,8 @@ export interface ActionDef<I extends Fields = Fields, O extends Fields = Fields>
   personOnly?: PersonOnly;
   /**
    * For a write or a person-only action, whether other people see its effect; it decides web's effect class. Default
-   * "private". A write that reaches others is logged with the agent's `--why` like a consequential one, and nobody is
-   * asked first.
+   * "private". A write that reaches others is logged like a consequential one, with the agent's `--why` when it gives one, and
+   * nobody is asked first.
    */
   reaches?: "private" | "others";
   /**
@@ -1555,7 +1555,7 @@ export function actionsReport(set: ActionSet, found: ReadonlyMap<string, string>
         return [
           ...(hintsOf(mcp, a.id)?.["destructiveHint"] === true ? [] : [`${a.id}: mcp.json does not mark it destructive. Fix: run generate.`]),
           ...(hintsOf(webmcp, a.id)?.["consequentialHint"] === true ? [] : [`${a.id}: webmcp.json does not mark it consequential. Fix: run generate.`]),
-          ...(commandOf(a)?.["effect"] === "others" ? [] : [`${a.id}: commands.json does not give "${a.cliWords}" the effect "others", so the CLI does not ask for --why. Fix: run generate.`]),
+          ...(commandOf(a)?.["effect"] === "others" ? [] : [`${a.id}: commands.json does not give "${a.cliWords}" the effect "others", so the CLI does not say that other people see it. Fix: run generate.`]),
           ...(swiftIntent === null || swiftIntent.includes("requestConfirmation(") ? [] : [`${a.id}: its App Intent does not call requestConfirmation. Fix: run generate.`]),
         ];
       }),

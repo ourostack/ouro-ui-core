@@ -1264,7 +1264,7 @@ test("a stop links to who asked for it: source on a consequential or person-only
   assert.throws(() => defineAction({ ...base, id: "send_it", consent: "read", reaches: "others" }), /reaches is only for consent "write" or "person-only"/);
   const loud = defineAction({ ...base, id: "send_it", consent: "write", reaches: "others" });
   assert.equal(effectOf(loud), "others");
-  assert.equal(toCommand(loud).effect, "others", "the CLI asks for --why");
+  assert.equal(toCommand(loud).effect, "others", "the CLI says that other people see it");
   assert.equal(renderActions(defineActions("loud", [loud])).get("OuroActions.swift")!.includes("requestConfirmation("), false, "and nobody is asked first");
   const asks = defineAction({ ...base, id: "ask_first", consent: "consequential" });
   const report = actionsReport(defineActions("loud", [loud, asks]), renderActions(defineActions("loud", [loud, asks])), [{ id: "action.gate-source", tier: "must", rule: "x" }], { claimSetVersion: "0.2.0" });

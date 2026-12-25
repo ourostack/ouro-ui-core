@@ -101,14 +101,6 @@ fn with_unless(description: &str, value: &Option<Value>) -> String {
     }
 }
 
-fn why_required(command: &crate::CommandDefinition) -> bool {
-    command.why.unwrap_or(if command.effect == Effect::Others {
-        WhyRequirement::Required
-    } else {
-        WhyRequirement::None
-    }) == WhyRequirement::Required
-}
-
 fn effective_flags(command: &crate::CommandDefinition) -> Vec<(String, FlagSpec)> {
     let mut flags = std::collections::BTreeMap::<String, FlagSpec>::new();
     flags.insert(
@@ -145,16 +137,12 @@ fn effective_flags(command: &crate::CommandDefinition) -> Vec<(String, FlagSpec)
             default: None,
         },
     );
-    if command.why.unwrap_or(if command.effect == Effect::Others {
-        WhyRequirement::Required
-    } else {
-        WhyRequirement::None
-    }) != WhyRequirement::None
-    {
-        let mut why = FlagSpec {
+    if command.why_requirement() != WhyRequirement::None {
+        let why = FlagSpec {
             kind: FlagType::String,
-            description: "Why you are acting and who requested it, if anyone. Logged with the action.".into(),
-            required: Some(why_required(command)),
+            description:
+                "Why you are acting and who requested it, if anyone. Logged with the action.".into(),
+            required: Some(command.why_requirement() == WhyRequirement::Required),
             placeholder: Some(format!("\"{WHY_PLACEHOLDER}\"")),
             values: None,
             min: None,
@@ -165,9 +153,6 @@ fn effective_flags(command: &crate::CommandDefinition) -> Vec<(String, FlagSpec)
             repeat: None,
             default: None,
         };
-        if command.why == Some(WhyRequirement::Optional) {
-            why.required = Some(false);
-        }
         flags.insert(WHY_FLAG.into(), why);
     }
     if command.effect == Effect::Others {
@@ -340,10 +325,14 @@ pub fn render_command(
     let mut lines = Vec::new();
     if command.effect == Effect::Others {
         lines.extend(wrap(
-            &format!(
-                "{}: record the reason with --{WHY_FLAG}.",
-                catalog.headings.others
-            ),
+            &if command.why_requirement() == WhyRequirement::None {
+                format!("{}.", catalog.headings.others)
+            } else {
+                format!(
+                    "{}: record the reason with --{WHY_FLAG}.",
+                    catalog.headings.others
+                )
+            },
             0,
             Some(0),
             Some(width),

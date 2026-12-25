@@ -162,6 +162,15 @@ pub struct CommandDefinition {
 }
 
 impl CommandDefinition {
+    /// Whether the command takes a reason: its own setting, or by default an optional one when other people see its effect.
+    pub fn why_requirement(&self) -> WhyRequirement {
+        self.why.unwrap_or(if self.effect == Effect::Others {
+            WhyRequirement::Optional
+        } else {
+            WhyRequirement::None
+        })
+    }
+
     pub fn new(name: impl Into<String>, summary: impl Into<String>, effect: Effect) -> Self {
         Self {
             name: name.into(),
@@ -333,7 +342,6 @@ impl CliCatalog {
     }
 
     fn command_manifest(&self, command: &CommandDefinition) -> Value {
-        let required_why = why_required(command);
         let default = self.default_command.as_deref() == Some(&command.name);
         let mut manifest = json!({
             "name": command.name,
@@ -341,7 +349,7 @@ impl CliCatalog {
             "effect": command.effect.as_str(),
             "whoSees": command.effect.label(&self.headings),
             "readOnly": command.read_only.unwrap_or(false),
-            "needsWhy": required_why,
+            "needsWhy": command.why_requirement() == WhyRequirement::Required,
             "dryRun": command.effect == Effect::Others && command.plan.unwrap_or(false),
             "runs": command.runs && !command.loose.unwrap_or(false),
             "summary": command.summary,
@@ -540,17 +548,12 @@ fn effective_flags(command: &CommandDefinition) -> BTreeMap<String, FlagSpec> {
         "help".into(),
         flag(FlagType::Boolean, "This command's help."),
     );
-    if command.why.unwrap_or(if command.effect == Effect::Others {
-        WhyRequirement::Required
-    } else {
-        WhyRequirement::None
-    }) != WhyRequirement::None
-    {
+    if command.why_requirement() != WhyRequirement::None {
         let mut why = flag(
             FlagType::String,
             "Why you are acting and who requested it, if anyone. Logged with the action.",
         );
-        why.required = Some(why_required(command));
+        why.required = Some(command.why_requirement() == WhyRequirement::Required);
         why.placeholder = Some(format!("\"{WHY_PLACEHOLDER}\""));
         flags.insert(WHY_FLAG.into(), why);
     }
@@ -582,14 +585,6 @@ fn flag(kind: FlagType, description: &str) -> FlagSpec {
         repeat: None,
         default: None,
     }
-}
-
-fn why_required(command: &CommandDefinition) -> bool {
-    command.why.unwrap_or(if command.effect == Effect::Others {
-        WhyRequirement::Required
-    } else {
-        WhyRequirement::None
-    }) == WhyRequirement::Required
 }
 
 fn has_unless(value: &Option<Value>) -> bool {

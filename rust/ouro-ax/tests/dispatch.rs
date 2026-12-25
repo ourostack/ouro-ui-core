@@ -70,8 +70,21 @@ fn registration_and_call_share_one_catalog_and_reject_duplicate_handlers() {
         .unwrap();
     assert_eq!(result, json!({"target":"room","why":"asked","priority":2}));
     assert_eq!(calls.load(Ordering::SeqCst), 1);
+    for (input, received) in [
+        (
+            json!({"target":"room"}),
+            json!({"target":"room","priority":2}),
+        ),
+        (
+            json!({"target":"room","why":" "}),
+            json!({"target":"room","priority":2}),
+        ),
+    ] {
+        assert_eq!(registry.call("send", input).unwrap(), received);
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
     for input in [
-        json!({"target":"room"}),
+        json!({"why":"asked"}),
         json!({"target":"room","why":"asked","priority":6}),
         json!({"target":"room","why":"asked","tag":"not-an-array"}),
         json!({"target":"room","why":"asked","mode":"wrong"}),
@@ -83,7 +96,38 @@ fn registration_and_call_share_one_catalog_and_reject_duplicate_handlers() {
             "invalid-input"
         );
     }
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+}
+
+#[test]
+fn a_command_can_still_require_a_reason_and_a_blank_one_is_missing() {
+    let send: CommandDefinition = serde_json::from_value(json!({
+        "name":"send", "summary":"Send a message", "effect":"others", "why":"required"
+    }))
+    .unwrap();
+    let catalog = CliCatalog::define(CliDefinition {
+        name: "sample".into(),
+        about: vec![],
+        command: None,
+        commands: Some(vec![send]),
+        headings: None,
+        exits: None,
+    })
+    .unwrap();
+    let mut registry = CommandRegistry::new(catalog).unwrap();
+    registry
+        .register("send", |input| Ok(input.clone()))
+        .unwrap();
+    for input in [json!({}), json!({"why":" "})] {
+        assert_eq!(
+            registry.call("send", input).unwrap_err().shape.thing,
+            "--why"
+        );
+    }
+    assert_eq!(
+        registry.call("send", json!({"why":"asked"})).unwrap(),
+        json!({"why":"asked"})
+    );
 }
 
 #[test]
@@ -120,7 +164,7 @@ fn cli_json_errors_stderr_and_preview_are_single_dispatch() {
     assert!(result.stdout.ends_with('\n'));
     assert!(result.stderr.is_empty());
     assert_eq!(calls.load(Ordering::SeqCst), 0);
-    let result = registry.run_cli(&strings(&["send", "room", "--json"]));
+    let result = registry.run_cli(&strings(&["send", "--json"]));
     assert_eq!(result.exit, 2);
     assert_eq!(
         serde_json::from_str::<Value>(&result.stdout).unwrap()["error"]["code"],
@@ -129,7 +173,7 @@ fn cli_json_errors_stderr_and_preview_are_single_dispatch() {
     assert!(result.stderr.starts_with("sample: "));
     assert_eq!(result.stderr.lines().count(), 1);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
-    let result = registry.run_cli(&strings(&["send", "room", "--why", "asked"]));
+    let result = registry.run_cli(&strings(&["send", "room"]));
     assert_eq!(result.stdout, "sent\n");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }

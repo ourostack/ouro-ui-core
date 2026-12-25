@@ -344,10 +344,6 @@ pub fn validate_outcome(value: &Value) -> OutcomeValidation {
     }
     let receipt_value = receipt_value.unwrap_or(&Value::Null);
     let has_receipt = receipt_valid && !receipt_value.is_null();
-    let receipt_why = receipt_value
-        .as_object()
-        .and_then(|receipt| receipt.get("why"))
-        .and_then(Value::as_str);
     let has_next = value
         .get("next")
         .and_then(Value::as_array)
@@ -476,13 +472,10 @@ pub fn validate_outcome(value: &Value) -> OutcomeValidation {
         _ => unreachable!("state checked above"),
     }
 
-    if effect == Some("others")
-        && matches!(state, "done" | "queued" | "uncertain")
-        && !receipt_why.is_some_and(is_text)
-    {
+    if effect == Some("others") && state == "done" && !has_receipt {
         result
             .errors
-            .push("an effect other people see needs a receipt with a why".into());
+            .push("an effect other people see needs a receipt".into());
     }
     result.ok = result.errors.is_empty();
     result
@@ -544,6 +537,9 @@ pub fn outcome_text(outcome: &Outcome, tool: &str) -> String {
         }
         if outcome.effect == Effect::Others && !outcome.audience.only {
             notes.push(format!("seen by {}", trim_sentence(&outcome.audience.who)));
+        }
+        if outcome.effect == Effect::Others && !receipt.why.as_deref().is_some_and(is_text) {
+            notes.push("no reason given".into());
         }
         let detail = if notes.is_empty() {
             String::new()
