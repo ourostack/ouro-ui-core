@@ -15,6 +15,7 @@ import { isAlias, aliasPath, parseValue } from "../src/css-value.mts";
 import { cssNameToPath } from "../src/names.mts";
 import { flatten, keepNonWeb, nest, pinDarkAliases, THEMES, type RawToken, type ThemeName, type TokenMap } from "../src/tokens.mts";
 import { render } from "../src/web.mts";
+import { fetchAgain } from "./fetch-again.mts";
 
 const { values: args } = parseArgs({ options: { from: { type: "string" } } });
 const root = new URL("../", import.meta.url);
@@ -22,7 +23,7 @@ const parity = JSON.parse(await readFile(new URL("parity.json", root), "utf8")) 
 
 async function webFile(path: string): Promise<string> {
   if (args.from) return execFileSync("git", ["-C", args.from, "show", `${parity.webTag}:${path}`], { encoding: "utf8" });
-  const response = await fetch(`https://raw.githubusercontent.com/${parity.webRepo}/${parity.webTag}/${path}`);
+  const response = await fetchAgain(`https://raw.githubusercontent.com/${parity.webRepo}/${parity.webTag}/${path}`);
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
   return response.text();
 }

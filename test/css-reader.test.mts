@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { fetchAgain } from "../scripts/fetch-again.mts";
 import { readDeclarations } from "../src/css-reader.mts";
 
 test("a base-layer rule that applies a token is not a token", () => {
@@ -52,7 +53,7 @@ test("the reader reads every token stylesheet of web's latest release", async (t
   if (!latest?.ok) return t.skip("web's latest release could not be read (offline or rate limited)");
   const tag = ((await latest.json()) as { tag_name: string }).tag_name;
   for (const path of Object.values(files)) {
-    const response = await fetch(`https://raw.githubusercontent.com/${webRepo}/${tag}/${path}`);
+    const response = await fetchAgain(`https://raw.githubusercontent.com/${webRepo}/${tag}/${path}`);
     assert.ok(response.ok, `${path} at ${tag}: HTTP ${response.status}`);
     const text = await response.text();
     assert.doesNotThrow(() => readDeclarations(text), `${path} at ${tag}: add it to src/css-reader.mts and rerun pnpm tokens:import`);
