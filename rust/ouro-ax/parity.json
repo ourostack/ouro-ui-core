@@ -1,7 +1,7 @@
 {
   "upstream": {
     "repository": "ourostack/ouro-ui",
-    "revision": "1fda432ff7092696cdacc72333d5319433c0eb41",
+    "revision": "65e271a9b46a3d5d0c77352ba5c0fa6211d6ab76",
     "claims": "registry/ouro/ax/ax-claims.ts",
     "xray": "registry/ouro/ax/xray.ts",
     "mcp": "registry/ouro/ax/mcp.ts",
