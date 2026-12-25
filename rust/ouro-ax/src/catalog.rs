@@ -60,7 +60,6 @@ pub enum FlagType {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WhyRequirement {
-    Required,
     Optional,
     None,
 }
@@ -349,7 +348,7 @@ impl CliCatalog {
             "effect": command.effect.as_str(),
             "whoSees": command.effect.label(&self.headings),
             "readOnly": command.read_only.unwrap_or(false),
-            "needsWhy": command.why_requirement() == WhyRequirement::Required,
+            "needsWhy": command.flags.get(WHY_FLAG).is_some_and(|why| why.required == Some(true)),
             "dryRun": command.effect == Effect::Others && command.plan.unwrap_or(false),
             "runs": command.runs && !command.loose.unwrap_or(false),
             "summary": command.summary,
@@ -553,7 +552,6 @@ fn effective_flags(command: &CommandDefinition) -> BTreeMap<String, FlagSpec> {
             FlagType::String,
             "Why you are acting and who requested it, if anyone. Logged with the action.",
         );
-        why.required = Some(command.why_requirement() == WhyRequirement::Required);
         why.placeholder = Some(format!("\"{WHY_PLACEHOLDER}\""));
         flags.insert(WHY_FLAG.into(), why);
     }

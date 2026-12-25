@@ -175,6 +175,12 @@ fn modern_discovery_listing_calls_and_errors_follow_mcp_and_ax_shapes() {
         json!(PROTOCOL_VERSIONS)
     );
     assert_eq!(discovered["result"]["resultType"], "complete");
+    assert!(
+        discovered["result"]["instructions"]
+            .as_str()
+            .unwrap()
+            .contains("their receipt keeps the reason you give as \"why\"")
+    );
     assert_eq!(
         discovered["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
         "sample"

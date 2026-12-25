@@ -142,7 +142,7 @@ fn effective_flags(command: &crate::CommandDefinition) -> Vec<(String, FlagSpec)
             kind: FlagType::String,
             description:
                 "Why you are acting and who requested it, if anyone. Logged with the action.".into(),
-            required: Some(command.why_requirement() == WhyRequirement::Required),
+            required: None,
             placeholder: Some(format!("\"{WHY_PLACEHOLDER}\"")),
             values: None,
             min: None,

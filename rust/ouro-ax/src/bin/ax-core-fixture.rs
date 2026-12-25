@@ -1,7 +1,7 @@
 use ouro_ax::{
     ArgSpec, CliCatalog, CliDefinition, CommandDefinition, Effect, ExitTable, OutcomeDraft,
-    OutcomeState, WhyRequirement, WorkEventContext, canonical_json, error_json, error_line,
-    next_step, outcome, outcome_text, work_event_of,
+    OutcomeState, WorkEventContext, canonical_json, error_json, error_line, next_step, outcome,
+    outcome_text, work_event_of,
 };
 use serde_json::json;
 
@@ -45,19 +45,18 @@ fn main() {
         [command, rest @ ..] if command == "send" => {
             if rest.iter().any(|arg| arg == "--help") {
                 out(
-                    "Usage: ax-core-fixture send <conversation> --why <reason> [--dry-run] [--json]",
+                    "Usage: ax-core-fixture send <conversation> [--why <reason>] [--dry-run] [--json]",
                 );
                 return;
             }
-            let has_why = rest.windows(2).any(|pair| pair[0] == "--why");
             let target = rest
                 .iter()
                 .enumerate()
-                .find(|(index, arg)| !arg.starts_with('-') && *index != 1)
+                .find(|(index, arg)| {
+                    !arg.starts_with('-') && (*index == 0 || rest[index - 1] != "--why")
+                })
                 .map(|(_, arg)| arg.as_str());
-            let problem = if !has_why {
-                Some("needs --why.".to_string())
-            } else if target.is_none() {
+            let problem = if target.is_none() {
                 Some("needs a conversation reference.".to_string())
             } else if !target.is_some_and(|target| target == "mock-conversation") {
                 Some(format!(
@@ -69,7 +68,7 @@ fn main() {
             };
             if let Some(problem) = problem {
                 let shape = ouro_ax::AxErrorShape {
-                    code: "needs-why".into(),
+                    code: "wrong-ref".into(),
                     exit: 2,
                     thing: "send".into(),
                     problem,
@@ -93,11 +92,11 @@ fn main() {
         }
         [command, flag] if command == "refuse" && flag == "--json" => {
             let shape = ouro_ax::AxErrorShape {
-                code: "needs-why".into(),
+                code: "wrong-ref".into(),
                 exit: 2,
                 thing: "send".into(),
-                problem: "needs --why.".into(),
-                fix: Some("ax-core-fixture send <conversation> --why <reason>".into()),
+                problem: "needs a conversation reference.".into(),
+                fix: Some("ax-core-fixture send <conversation>".into()),
                 precise_failure: None,
             };
             out(&serde_json::to_string(&error_json(&shape)).expect("error serializes"));
@@ -188,7 +187,7 @@ fn print_help() {
         effect: Effect::Others,
         needs: None,
         read_only: None,
-        why: Some(WhyRequirement::Required),
+        why: None,
         args: vec![ArgSpec {
             name: "conversation".into(),
             description: "The conversation reference.".into(),

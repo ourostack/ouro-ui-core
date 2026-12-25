@@ -81,4 +81,4 @@ const rejectedTarget = run([
   "--json",
 ]);
 assert.equal(rejectedTarget.status, 2);
-assert.equal(JSON.parse(rejectedTarget.stdout).error.code, "needs-why");
+assert.equal(JSON.parse(rejectedTarget.stdout).error.code, "wrong-ref");

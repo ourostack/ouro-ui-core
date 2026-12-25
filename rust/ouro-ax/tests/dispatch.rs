@@ -100,37 +100,6 @@ fn registration_and_call_share_one_catalog_and_reject_duplicate_handlers() {
 }
 
 #[test]
-fn a_command_can_still_require_a_reason_and_a_blank_one_is_missing() {
-    let send: CommandDefinition = serde_json::from_value(json!({
-        "name":"send", "summary":"Send a message", "effect":"others", "why":"required"
-    }))
-    .unwrap();
-    let catalog = CliCatalog::define(CliDefinition {
-        name: "sample".into(),
-        about: vec![],
-        command: None,
-        commands: Some(vec![send]),
-        headings: None,
-        exits: None,
-    })
-    .unwrap();
-    let mut registry = CommandRegistry::new(catalog).unwrap();
-    registry
-        .register("send", |input| Ok(input.clone()))
-        .unwrap();
-    for input in [json!({}), json!({"why":" "})] {
-        assert_eq!(
-            registry.call("send", input).unwrap_err().shape.thing,
-            "--why"
-        );
-    }
-    assert_eq!(
-        registry.call("send", json!({"why":"asked"})).unwrap(),
-        json!({"why":"asked"})
-    );
-}
-
-#[test]
 fn cli_json_errors_stderr_and_preview_are_single_dispatch() {
     let mut registry = CommandRegistry::new(catalog()).unwrap();
     let calls = Arc::new(AtomicUsize::new(0));

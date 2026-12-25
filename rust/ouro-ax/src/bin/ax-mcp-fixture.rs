@@ -17,7 +17,6 @@ fn registry() -> Result<CommandRegistry, Box<dyn std::error::Error>> {
         "name":"send",
         "summary":"Send a message to a conversation.",
         "effect":"others",
-        "why":"required",
         "plan":true,
         "args":[{"name":"conversation","description":"The conversation reference.","required":true}],
         "output":"a typed outcome/1 envelope"

@@ -1,9 +1,9 @@
 use ouro_ax::{
     ArgSpec, Audience, AxErrorShape, CliCatalog, CliDefinition, CommandDefinition, Effect,
     EffectHeadings, ExitCode, ExitTable, FlagSpec, FlagType, OutcomeDraft, OutcomeState,
-    Postcondition, Receipt, WhyRequirement, canonical_json, command_line, did_you_mean, error_json,
-    error_line, error_message, is_generic_audience, is_outcome, next_step, outcome, outcome_exit,
-    outcome_text, validate_outcome,
+    Postcondition, Receipt, canonical_json, command_line, did_you_mean, error_json, error_line,
+    error_message, is_generic_audience, is_outcome, next_step, outcome, outcome_exit, outcome_text,
+    validate_outcome,
 };
 use serde_json::{Value, json};
 
@@ -203,7 +203,7 @@ fn cli_catalog_drives_help_and_refuses_invalid_definitions() {
         effect: Effect::Others,
         needs: None,
         read_only: None,
-        why: Some(WhyRequirement::Required),
+        why: None,
         args: vec![ArgSpec {
             name: "conversation".into(),
             description: "Where the message goes.".into(),
@@ -240,15 +240,15 @@ fn cli_catalog_drives_help_and_refuses_invalid_definitions() {
     assert_eq!(catalog.command("post"), Some(&command));
     let manifest = catalog.help_json();
     assert_eq!(manifest["commands"][0]["effect"], "others");
-    assert_eq!(manifest["commands"][0]["needsWhy"], true);
+    assert_eq!(manifest["commands"][0]["needsWhy"], false);
     assert_eq!(manifest["commands"][0]["dryRun"], true);
     assert_eq!(
         manifest["commands"][0]["usage"],
-        "tool send <conversation> --why \"<reason and requester, if any>\" [--dry-run]"
+        "tool send <conversation> [--why \"<reason and requester, if any>\"] [--dry-run]"
     );
     assert_eq!(
         manifest["commands"][0]["inputSchema"]["required"],
-        json!(["conversation", "why"])
+        json!(["conversation"])
     );
     assert_eq!(manifest["exitCodes"][0]["name"], "ok");
 
@@ -424,7 +424,10 @@ fn outcomes_fill_defaults_and_validate_state_rules_like_the_upstream_contract() 
     unexplained["receipt"]["why"] = Value::Null;
     assert!(validate_outcome(&unexplained).ok);
     let unexplained: ouro_ax::Outcome = serde_json::from_value(unexplained).unwrap();
-    assert!(outcome_text(&unexplained, "tool").contains("no reason given)"));
+    assert!(
+        outcome_text(&unexplained, "tool")
+            .contains("Receipt: a1b2c3d4e5f6 (seen by everyone in Design sync; no reason given)")
+    );
 
     let mut refused = send_outcome();
     refused["state"] = json!("refused");
