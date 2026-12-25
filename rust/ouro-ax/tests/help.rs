@@ -4,7 +4,7 @@ use serde_json::json;
 
 pub use ouro_ax::{
     ArgSpec, CliCatalog, CommandDefinition, Effect, FlagSpec, FlagType, RestArgument, WHY_FLAG,
-    WHY_PLACEHOLDER, WhyRequirement,
+    WHY_PLACEHOLDER,
 };
 
 fn fixture() -> CliCatalog {
@@ -20,7 +20,7 @@ fn fixture() -> CliCatalog {
                 effect: Effect::Others,
                 needs: None,
                 read_only: None,
-                why: Some(WhyRequirement::Required),
+                why: None,
                 args: vec![ArgSpec {
                     name: "conversation".into(),
                     description: "Where the message goes.".into(),
@@ -115,16 +115,13 @@ fn per_command_json_matches_catalog_manifest() {
     let manifest = help::command_help_json(&catalog, "post").expect("alias manifest");
     assert_eq!(manifest["name"], "send");
     assert_eq!(manifest["effect"], "others");
-    assert_eq!(manifest["needsWhy"], true);
+    assert_eq!(manifest["needsWhy"], false);
     assert_eq!(manifest["dryRun"], true);
     assert_eq!(
         manifest["usage"],
-        "tool send <conversation> --why \"<reason and requester, if any>\" [--dry-run]"
+        "tool send <conversation> [--why \"<reason and requester, if any>\"] [--dry-run]"
     );
-    assert_eq!(
-        manifest["inputSchema"]["required"],
-        json!(["conversation", "why"])
-    );
+    assert_eq!(manifest["inputSchema"]["required"], json!(["conversation"]));
 }
 
 #[test]

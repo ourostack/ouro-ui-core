@@ -1254,21 +1254,21 @@ test("a default is typed as its field's value: an enum's is one of its values, a
   assert.equal(typeof refused, "function");
 });
 
-test("a stop links to who asked for it: source on a consequential or person-only action, and a write that reaches others asks nobody", async () => {
+test("a stop links to whose decision it is: source on a consequential or person-only action, and a write that reaches others asks nobody", async () => {
   const page = "https://github.com/acme/shop/issues/3";
   for (const ok of [page, "https://example.test/#rule"]) assert.equal(isGateSource(ok), true, ok);
   for (const bad of [undefined, "", "someone asked", "http://example.test/policy", "https://example.test/", "https://u:p@example.test/x"]) assert.equal(isGateSource(bad), false, String(bad));
   const base = { label: "Send it", description: "Send it.", agent: "Send it.", input: {}, output: {} };
   assert.throws(() => defineAction({ ...base, id: "send_it", consent: "write", source: page }), /source is only for consent "consequential" or "person-only"/);
-  assert.throws(() => defineAction({ ...base, id: "send_it", consent: "consequential", source: "the owner asked" }), /source is "the owner asked", not a link to who asked for the stop\. Fix: source: "https:\/\/<the decision, issue or policy that asked for it>", or make it a write\./);
+  assert.throws(() => defineAction({ ...base, id: "send_it", consent: "consequential", source: "the owner asked" }), /source is "the owner asked", not a link to a page that shows whose decision the stop is\. Fix: source: "https:\/\/<the page that shows it>", or make it a write\./);
   assert.throws(() => defineAction({ ...base, id: "send_it", consent: "read", reaches: "others" }), /reaches is only for consent "write" or "person-only"/);
   const loud = defineAction({ ...base, id: "send_it", consent: "write", reaches: "others" });
   assert.equal(effectOf(loud), "others");
-  assert.equal(toCommand(loud).effect, "others", "the CLI asks for --why");
+  assert.equal(toCommand(loud).effect, "others", "the CLI says that other people see it");
   assert.equal(renderActions(defineActions("loud", [loud])).get("OuroActions.swift")!.includes("requestConfirmation("), false, "and nobody is asked first");
   const asks = defineAction({ ...base, id: "ask_first", consent: "consequential" });
   const report = actionsReport(defineActions("loud", [loud, asks]), renderActions(defineActions("loud", [loud, asks])), [{ id: "action.gate-source", tier: "must", rule: "x" }], { claimSetVersion: "0.2.0" });
-  assert.deepEqual(report.claims[0]!.problems, ['ask_first: it is consequential, so it stops the agent, and no source links who asked for that. Fix: source: "https://<the decision, issue or policy>", or consent "write" with reaches: "others".']);
+  assert.deepEqual(report.claims[0]!.problems, ['ask_first: it is consequential, so it can stop the agent, and no source links to a page that shows whose decision that is. Fix: source: "https://<the page that shows it>", or consent "write" with reaches: "others".']);
   const sourced = defineAction({ ...base, id: "ask_first", consent: "consequential", source: page });
   const files = renderActions(defineActions("loud", [sourced]));
   assert.equal(actionsReport(defineActions("loud", [sourced]), files, [{ id: "action.gate-source", tier: "must", rule: "x" }], { claimSetVersion: "0.2.0" }).claims[0]!.holds, true);

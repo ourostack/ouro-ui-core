@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 
 use crate::help::{input_schema, invocation};
 use crate::{
-    CommandDefinition, CommandRegistry, Effect, Outcome, WHY_FLAG, did_you_mean,
+    CommandDefinition, CommandRegistry, Effect, Outcome, WHY_FLAG, WhyRequirement, did_you_mean,
     error_json, error_line, is_outcome, is_wait, outcome_text, wait_text,
 };
 
@@ -78,7 +78,11 @@ impl<'a> McpServer<'a> {
             .map(|command| {
                 let name = tool_name(catalog, command);
                 let title = invocation(catalog, command);
-                let who = if command.effect == Effect::Others {
+                let who = if command.effect == Effect::Others
+                    && command.why_requirement() == WhyRequirement::None
+                {
+                    format!("{}.", catalog.headings.others)
+                } else if command.effect == Effect::Others {
                     format!(
                         "{}: record the reason with \"{WHY_FLAG}\".",
                         catalog.headings.others
@@ -388,7 +392,7 @@ impl<'a> McpServer<'a> {
         [
             catalog.about.join(" "),
             format!(
-                "Tools under \"{}\" touch only the person's own space; tools under \"{}\" reach other people and need \"--{}\". Every error has a fix: the arguments to send instead.",
+                "Tools under \"{}\" touch only the person's own space; tools under \"{}\" reach other people, and their receipt keeps the reason you give as \"{}\". Every error has a fix: the arguments to send instead.",
                 catalog.headings.private, catalog.headings.others, WHY_FLAG
             ),
         ]

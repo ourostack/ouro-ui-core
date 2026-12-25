@@ -681,20 +681,16 @@ fn flag_spec(command: &CommandDefinition, name: &str) -> Option<FlagSpec> {
     if let Some(flag) = command.flags.get(name) {
         return Some(flag.clone());
     }
-    let why = command.why.unwrap_or(if command.effect == Effect::Others {
-        WhyRequirement::Required
-    } else {
-        WhyRequirement::None
-    });
-    let (kind, required) = match name {
-        "why" if why != WhyRequirement::None => (FlagType::String, why == WhyRequirement::Required),
-        "dry-run" if command.effect == Effect::Others => (FlagType::Boolean, false),
+    let why = command.why_requirement();
+    let kind = match name {
+        "why" if why != WhyRequirement::None => FlagType::String,
+        "dry-run" if command.effect == Effect::Others => FlagType::Boolean,
         _ => return None,
     };
     Some(FlagSpec {
         kind,
         description: String::new(),
-        required: Some(required),
+        required: None,
         placeholder: None,
         values: None,
         min: None,
@@ -733,6 +729,14 @@ fn validate(
             "input must be an object",
         )
     })?;
+    // A blank or null reason is none, so it stays out of the record.
+    if input
+        .get("why")
+        .is_some_and(|why| why.is_null() || why.as_str().is_some_and(|why| why.trim().is_empty()))
+        && command.why_requirement() != WhyRequirement::None
+    {
+        input.remove("why");
+    }
     for key in input.keys() {
         let argument = command
             .args

@@ -119,11 +119,13 @@ fn tools_are_catalog_derived_and_exclude_person_only_commands() {
         }
     );
     assert_eq!(tools[1].annotations.destructive_hint, true);
-    assert_eq!(
-        tools[1].input_schema["required"],
-        json!(["conversation", "why"])
+    assert_eq!(tools[1].input_schema["required"], json!(["conversation"]));
+    assert!(tools[1].input_schema["properties"]["why"].is_object());
+    assert!(
+        tools[1]
+            .description
+            .contains("Other people see these: record the reason with \"why\".")
     );
-    assert!(tools[1].description.contains("Other people see these: record the reason with \"why\"."));
     let not_runnable = server
         .handle(modern(
             "tools/call",
@@ -138,6 +140,30 @@ fn tools_are_catalog_derived_and_exclude_person_only_commands() {
 }
 
 #[test]
+fn a_tool_that_takes_no_reason_does_not_ask_for_one() {
+    let send: CommandDefinition = serde_json::from_value(json!({
+        "name":"send", "summary":"Send.", "effect":"others", "why":"none"
+    }))
+    .unwrap();
+    let catalog = CliCatalog::define(CliDefinition {
+        name: "sample".into(),
+        about: vec![],
+        command: None,
+        commands: Some(vec![send]),
+        headings: None,
+        exits: None,
+    })
+    .unwrap();
+    let help = ouro_ax::help::render_command(&catalog, &catalog.commands[0], None);
+    assert!(help.contains("Other people see these."));
+    assert!(!help.contains("--why"));
+    let registry = CommandRegistry::new(catalog).unwrap();
+    let tools = McpServer::new(&registry).tools();
+    assert!(tools[0].description.contains("Other people see these."));
+    assert!(!tools[0].description.contains("why"));
+}
+
+#[test]
 fn modern_discovery_listing_calls_and_errors_follow_mcp_and_ax_shapes() {
     let registry = registry();
     let mut server = McpServer::new(&registry);
@@ -149,6 +175,12 @@ fn modern_discovery_listing_calls_and_errors_follow_mcp_and_ax_shapes() {
         json!(PROTOCOL_VERSIONS)
     );
     assert_eq!(discovered["result"]["resultType"], "complete");
+    assert!(
+        discovered["result"]["instructions"]
+            .as_str()
+            .unwrap()
+            .contains("their receipt keeps the reason you give as \"why\"")
+    );
     assert_eq!(
         discovered["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
         "sample"

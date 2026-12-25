@@ -1,7 +1,7 @@
 use ouro_ax::{
     ArgSpec, CliCatalog, CliDefinition, CommandDefinition, Effect, ExitTable, OutcomeDraft,
-    OutcomeState, WhyRequirement, WorkEventContext, canonical_json, error_json, error_line,
-    next_step, outcome, outcome_text, work_event_of,
+    OutcomeState, WorkEventContext, canonical_json, error_json, error_line, next_step, outcome,
+    outcome_text, work_event_of,
 };
 use serde_json::json;
 
@@ -22,7 +22,7 @@ fn main() {
         }
         [command, flag] if command == "events" && flag == "--json" => {
             let event = work_event_of(
-                &send_outcome(false),
+                &send_outcome(false, None),
                 WorkEventContext {
                     id: "fixture-event".into(),
                     actor: "agent:ax-core-fixture".into(),
@@ -42,22 +42,38 @@ fn main() {
             out("Usage: ax-core-fixture events --json");
             0
         }
+        [command, flag] if command == "feedback" && flag == "--help" => {
+            out("Usage: ax-core-fixture feedback <what> [--json]");
+            0
+        }
+        [command, what] | [command, what, _]
+            if command == "feedback"
+                && !what.starts_with('-')
+                && args.get(2).is_none_or(|flag| flag == "--json") =>
+        {
+            let result = feedback_outcome();
+            if args.len() == 3 {
+                out(&serde_json::to_string(&result).expect("outcome serializes"));
+            } else {
+                out(&outcome_text(&result, "ax-core-fixture"));
+            }
+            0
+        }
         [command, rest @ ..] if command == "send" => {
             if rest.iter().any(|arg| arg == "--help") {
                 out(
-                    "Usage: ax-core-fixture send <conversation> --why <reason> [--dry-run] [--json]",
+                    "Usage: ax-core-fixture send <conversation> [--why <reason>] [--dry-run] [--json]",
                 );
                 return;
             }
-            let has_why = rest.windows(2).any(|pair| pair[0] == "--why");
             let target = rest
                 .iter()
                 .enumerate()
-                .find(|(index, arg)| !arg.starts_with('-') && *index != 1)
+                .find(|(index, arg)| {
+                    !arg.starts_with('-') && (*index == 0 || rest[index - 1] != "--why")
+                })
                 .map(|(_, arg)| arg.as_str());
-            let problem = if !has_why {
-                Some("needs --why.".to_string())
-            } else if target.is_none() {
+            let problem = if target.is_none() {
                 Some("needs a conversation reference.".to_string())
             } else if !target.is_some_and(|target| target == "mock-conversation") {
                 Some(format!(
@@ -69,7 +85,11 @@ fn main() {
             };
             if let Some(problem) = problem {
                 let shape = ouro_ax::AxErrorShape {
-                    code: "needs-why".into(),
+                    code: if target.is_none() {
+                        "missing-arg".into()
+                    } else {
+                        "wrong-ref".into()
+                    },
                     exit: 2,
                     thing: "send".into(),
                     problem,
@@ -82,7 +102,12 @@ fn main() {
                 err(&error_line("ax-core-fixture", &shape));
                 2
             } else {
-                let result = send_outcome(rest.iter().any(|arg| arg == "--dry-run"));
+                let why = rest
+                    .iter()
+                    .position(|arg| arg == "--why")
+                    .and_then(|index| rest.get(index + 1))
+                    .map(String::as_str);
+                let result = send_outcome(rest.iter().any(|arg| arg == "--dry-run"), why);
                 if rest.iter().any(|arg| arg == "--json") {
                     out(&serde_json::to_string(&result).expect("outcome serializes"));
                 } else {
@@ -93,11 +118,11 @@ fn main() {
         }
         [command, flag] if command == "refuse" && flag == "--json" => {
             let shape = ouro_ax::AxErrorShape {
-                code: "needs-why".into(),
+                code: "missing-arg".into(),
                 exit: 2,
                 thing: "send".into(),
-                problem: "needs --why.".into(),
-                fix: Some("ax-core-fixture send <conversation> --why <reason>".into()),
+                problem: "needs a conversation reference.".into(),
+                fix: Some("ax-core-fixture send <conversation>".into()),
                 precise_failure: None,
             };
             out(&serde_json::to_string(&error_json(&shape)).expect("error serializes"));
@@ -132,7 +157,7 @@ fn main() {
     std::process::exit(exit);
 }
 
-fn send_outcome(dry_run: bool) -> ouro_ax::Outcome {
+fn send_outcome(dry_run: bool, why: Option<&str>) -> ouro_ax::Outcome {
     outcome(OutcomeDraft {
         action: "message.send".into(),
         state: if dry_run {
@@ -167,7 +192,7 @@ fn send_outcome(dry_run: bool) -> ouro_ax::Outcome {
                 id: "fixture-receipt".into(),
                 at: "2026-10-30T20:00:00.000Z".into(),
                 by: "ax-core-fixture".into(),
-                why: Some("black-box conformance probe".into()),
+                why: why.map(str::to_string),
                 kind: None,
             }))
         },
@@ -175,6 +200,22 @@ fn send_outcome(dry_run: bool) -> ouro_ax::Outcome {
             "ax-core-fixture status --json",
             "check the result",
         )]),
+        error: None,
+        human: None,
+    })
+}
+
+fn feedback_outcome() -> ouro_ax::Outcome {
+    outcome(OutcomeDraft {
+        action: "feedback.draft".into(),
+        state: OutcomeState::Done,
+        summary: "Read your feedback. This fixture sends nothing.".into(),
+        effect: Some(Effect::Private),
+        audience: None,
+        target: None,
+        postcondition: None,
+        receipt: None,
+        next: None,
         error: None,
         human: None,
     })
@@ -188,7 +229,7 @@ fn print_help() {
         effect: Effect::Others,
         needs: None,
         read_only: None,
-        why: Some(WhyRequirement::Required),
+        why: None,
         args: vec![ArgSpec {
             name: "conversation".into(),
             description: "The conversation reference.".into(),
@@ -235,11 +276,30 @@ fn print_help() {
         CommandDefinition::new("events", "List attributed work events.", Effect::Private);
     events.read_only = Some(true);
     events.output = Some("a list of work-event/1 envelopes".into());
+    let mut feedback = CommandDefinition::new(
+        "feedback",
+        "Tell the people who make this fixture what went wrong.",
+        Effect::Private,
+    );
+    feedback.args = vec![ArgSpec {
+        name: "what".into(),
+        description: "What went wrong.".into(),
+        required: Some(true),
+        rest: None,
+        stdin: None,
+        unless: None,
+        source: None,
+        missing: None,
+        values: None,
+        default: None,
+        cli_only: None,
+    }];
+    feedback.output = Some("a typed outcome/1 envelope".into());
     let catalog = CliCatalog::define(CliDefinition {
         name: "ax-core-fixture".into(),
         about: vec!["AX core black-box fixture.".into()],
         command: None,
-        commands: Some(vec![command, status, events]),
+        commands: Some(vec![command, status, events, feedback]),
         headings: None,
         exits: Some(ExitTable::default()),
     })
@@ -254,6 +314,7 @@ fn print_text_help() {
     out("  send    Send a message to a conversation.");
     out("  status  Read the fixture status.");
     out("  events  List attributed work events.");
+    out("  feedback  Tell the people who make this fixture what went wrong.");
 }
 
 fn out(line: &str) {

@@ -54,7 +54,7 @@ fn cli_help_json_covers_the_actual_registration_and_inventory() {
     );
     assert_eq!(
         help["commands"][0]["inputSchema"]["required"],
-        json!(["conversation", "why"])
+        json!(["conversation"])
     );
     assert_eq!(help["exitCodes"][0]["code"], 0);
 
@@ -74,15 +74,15 @@ fn a_real_cli_error_is_one_json_shape_with_its_exit_code() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(String::from_utf8_lossy(&output.stderr).lines().count(), 1);
     let result: Value = serde_json::from_slice(&output.stdout).expect("one JSON document");
-    assert_eq!(result["error"]["code"], "needs-why");
+    assert_eq!(result["error"]["code"], "missing-arg");
     assert_eq!(result["error"]["exit"], 2);
     assert_eq!(
         result["error"]["message"],
-        "send: needs --why. Fix: ax-core-fixture send <conversation> --why <reason>."
+        "send: needs a conversation reference. Fix: ax-core-fixture send <conversation>."
     );
     assert_eq!(
         result["error"]["fix"],
-        "ax-core-fixture send <conversation> --why <reason>"
+        "ax-core-fixture send <conversation>"
     );
 
     let text_error = run(&["invalid"]);
@@ -101,7 +101,16 @@ fn a_real_cli_action_emits_a_valid_outcome_envelope() {
     let result: Value = serde_json::from_slice(&output.stdout).expect("one JSON document");
     assert_eq!(result["ax"], "outcome/1");
     assert_eq!(result["state"], "done");
+    assert_eq!(result["receipt"]["why"], "test");
     assert!(ouro_ax::validate_outcome(&result).ok);
+}
+
+#[test]
+fn a_send_without_a_reason_goes_ahead_and_its_receipt_says_so() {
+    let output = run(&["send", "mock-conversation"]);
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).expect("UTF-8 text");
+    assert!(text.contains("no reason given"), "{text}");
 }
 
 #[test]

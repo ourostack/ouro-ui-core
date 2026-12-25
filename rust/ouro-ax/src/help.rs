@@ -7,8 +7,8 @@
 use serde_json::Value;
 
 use crate::{
-    ArgSpec, CliCatalog, Effect, FlagSpec, FlagType, RestArgument, WHY_FLAG, WHY_PLACEHOLDER,
-    WhyRequirement,
+    ArgSpec, CliCatalog, Effect, FlagSpec, FlagType, RestArgument, WHY_FLAG, WhyRequirement,
+    catalog::effective_flags,
 };
 
 pub const DEFAULT_WIDTH: usize = 100;
@@ -101,127 +101,8 @@ fn with_unless(description: &str, value: &Option<Value>) -> String {
     }
 }
 
-fn why_required(command: &crate::CommandDefinition) -> bool {
-    command.why.unwrap_or(if command.effect == Effect::Others {
-        WhyRequirement::Required
-    } else {
-        WhyRequirement::None
-    }) == WhyRequirement::Required
-}
-
-fn effective_flags(command: &crate::CommandDefinition) -> Vec<(String, FlagSpec)> {
-    let mut flags = std::collections::BTreeMap::<String, FlagSpec>::new();
-    flags.insert(
-        "json".into(),
-        FlagSpec {
-            kind: FlagType::Boolean,
-            description: "Print one JSON document on stdout instead of text.".into(),
-            required: None,
-            placeholder: None,
-            values: None,
-            min: None,
-            max: None,
-            stdin: None,
-            unless: None,
-            sensitive: None,
-            repeat: None,
-            default: None,
-        },
-    );
-    flags.insert(
-        "help".into(),
-        FlagSpec {
-            kind: FlagType::Boolean,
-            description: "This command's help.".into(),
-            required: None,
-            placeholder: None,
-            values: None,
-            min: None,
-            max: None,
-            stdin: None,
-            unless: None,
-            sensitive: None,
-            repeat: None,
-            default: None,
-        },
-    );
-    if command.why.unwrap_or(if command.effect == Effect::Others {
-        WhyRequirement::Required
-    } else {
-        WhyRequirement::None
-    }) != WhyRequirement::None
-    {
-        let mut why = FlagSpec {
-            kind: FlagType::String,
-            description: "Why you are acting and who requested it, if anyone. Logged with the action.".into(),
-            required: Some(why_required(command)),
-            placeholder: Some(format!("\"{WHY_PLACEHOLDER}\"")),
-            values: None,
-            min: None,
-            max: None,
-            stdin: None,
-            unless: None,
-            sensitive: None,
-            repeat: None,
-            default: None,
-        };
-        if command.why == Some(WhyRequirement::Optional) {
-            why.required = Some(false);
-        }
-        flags.insert(WHY_FLAG.into(), why);
-    }
-    if command.effect == Effect::Others {
-        flags.insert(
-            "dry-run".into(),
-            FlagSpec {
-                kind: FlagType::Boolean,
-                description: "Preview the action without doing it.".into(),
-                required: None,
-                placeholder: None,
-                values: None,
-                min: None,
-                max: None,
-                stdin: None,
-                unless: None,
-                sensitive: None,
-                repeat: None,
-                default: None,
-            },
-        );
-    }
-    for (name, spec) in &command.flags {
-        flags.insert(name.clone(), spec.clone());
-    }
-    flags.into_iter().collect()
-}
-
 pub fn usage_of(catalog: &CliCatalog, command: &crate::CommandDefinition) -> String {
-    let mut parts = Vec::new();
-    if catalog.default_command.as_deref() != Some(&command.name) {
-        parts.extend(command.name.split_whitespace().map(str::to_string));
-    }
-    for arg in &command.args {
-        parts.push(arg_usage(arg));
-    }
-    let flags = effective_flags(command);
-    for (name, spec) in &flags {
-        if matches!(name.as_str(), "json" | "help") {
-            continue;
-        }
-        if spec.required == Some(true) {
-            parts.push(flag_usage(name, spec));
-        }
-    }
-    for (name, spec) in &flags {
-        if matches!(name.as_str(), "json" | "help") || spec.required == Some(true) {
-            continue;
-        }
-        parts.push(format!("[{}]", flag_usage(name, spec)));
-    }
-    std::iter::once(catalog.name.as_str())
-        .chain(parts.iter().map(String::as_str))
-        .collect::<Vec<_>>()
-        .join(" ")
+    catalog.usage(command)
 }
 
 pub(crate) fn invocation(catalog: &CliCatalog, command: &crate::CommandDefinition) -> String {
@@ -340,10 +221,14 @@ pub fn render_command(
     let mut lines = Vec::new();
     if command.effect == Effect::Others {
         lines.extend(wrap(
-            &format!(
-                "{}: record the reason with --{WHY_FLAG}.",
-                catalog.headings.others
-            ),
+            &if command.why_requirement() == WhyRequirement::None {
+                format!("{}.", catalog.headings.others)
+            } else {
+                format!(
+                    "{}: record the reason with --{WHY_FLAG}.",
+                    catalog.headings.others
+                )
+            },
             0,
             Some(0),
             Some(width),

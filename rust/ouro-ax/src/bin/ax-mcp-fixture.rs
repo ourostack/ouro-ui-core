@@ -17,7 +17,6 @@ fn registry() -> Result<CommandRegistry, Box<dyn std::error::Error>> {
         "name":"send",
         "summary":"Send a message to a conversation.",
         "effect":"others",
-        "why":"required",
         "plan":true,
         "args":[{"name":"conversation","description":"The conversation reference.","required":true}],
         "output":"a typed outcome/1 envelope"
@@ -38,8 +37,8 @@ fn registry() -> Result<CommandRegistry, Box<dyn std::error::Error>> {
         exits: None,
     })?;
     let mut registry = CommandRegistry::new(catalog)?;
-    registry.register("send", |_| {
-        serde_json::to_value(send_outcome(false)).map_err(|error| {
+    registry.register("send", |input| {
+        serde_json::to_value(send_outcome(false, input["why"].as_str())).map_err(|error| {
             ouro_ax::AxProblem::new(ouro_ax::AxErrorShape {
                 code: "fixture".into(),
                 exit: 1,
@@ -51,7 +50,7 @@ fn registry() -> Result<CommandRegistry, Box<dyn std::error::Error>> {
         })
     })?;
     registry.register_plan("send", |_| {
-        serde_json::to_value(send_outcome(true)).map_err(|error| {
+        serde_json::to_value(send_outcome(true, None)).map_err(|error| {
             ouro_ax::AxProblem::new(ouro_ax::AxErrorShape {
                 code: "fixture".into(),
                 exit: 1,
@@ -65,7 +64,7 @@ fn registry() -> Result<CommandRegistry, Box<dyn std::error::Error>> {
     registry.register("status", |_| Ok(json!({"status":"ok"})))?;
     registry.register("events", |_| {
         let event = work_event_of(
-            &send_outcome(false),
+            &send_outcome(false, None),
             WorkEventContext {
                 id: "fixture-event".into(),
                 actor: "agent:ax-core-fixture".into(),
@@ -88,7 +87,7 @@ fn registry() -> Result<CommandRegistry, Box<dyn std::error::Error>> {
     Ok(registry)
 }
 
-fn send_outcome(dry_run: bool) -> ouro_ax::Outcome {
+fn send_outcome(dry_run: bool, why: Option<&str>) -> ouro_ax::Outcome {
     outcome(OutcomeDraft {
         action: "message.send".into(),
         state: if dry_run {
@@ -115,7 +114,7 @@ fn send_outcome(dry_run: bool) -> ouro_ax::Outcome {
                 id: "fixture-receipt".into(),
                 at: "2026-10-30T20:00:00.000Z".into(),
                 by: "ax-mcp-fixture".into(),
-                why: Some("black-box conformance probe".into()),
+                why: why.map(str::to_string),
                 kind: None,
             }))
         },

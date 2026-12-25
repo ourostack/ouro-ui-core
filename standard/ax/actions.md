@@ -2,7 +2,7 @@
 
 **One declaration per action, and every surface generated from it.** An app declares each action once with `defineAction` (core's `src/actions.mts`, released as `ouro-actions.mts`): its id, typed input and output, consent class, the person's label and description, and the agent's description. `generate` writes its CLI command, MCP and WebMCP tools, web control and component AX entry, App Intent, SwiftUI button and Reins action; `check` and `compare-mcp` fail CI when one drifts. The design is [the decision record of 2026-11-13](../../docs/decisions/2026-11-13-agents-use-agent-interfaces.md); how to adopt it is [the guide](../../docs/guides/actions.md).
 
-The claims are data in [`actions.claims.json`](actions.claims.json), version 0.1.0, published as `dist/ax/actions.claims.json`. The rules are Ouro AX's: a claim is one checkable rule with its reason, source, check and fix, and it is `must` only when it states a hazard with a check, or an evaluation reproduced the failure. `appliesTo` names projections: cli, mcp, webmcp, web-control, app-intent, swiftui-button and reins.
+The claims are data in [`actions.claims.json`](actions.claims.json), version 0.2.1, published as `dist/ax/actions.claims.json`. The rules are Ouro AX's: a claim is one checkable rule with its reason, source, check and fix, and it is `must` only when it states a hazard with a check, or an evaluation reproduced the failure. `appliesTo` names projections: cli, mcp, webmcp, web-control, app-intent, swiftui-button and reins.
 
 The claims section below is generated from the data with `pnpm actions:page`; edit the JSON, not the page.
 
@@ -37,7 +37,7 @@ The claims section below is generated from the data with `pnpm actions:page`; ed
 
 ### `action.consequential-confirms`
 
-**must**, for cli, mcp, webmcp, web-control, app-intent. A consequential action is prepared by the agent and committed by the person: web's effect is "others" (web's kit then requires --why and previews with --dry-run), MCP marks it destructive and open-world, WebMCP marks it consequential, and its App Intent asks requestConfirmation() before it acts.
+**must**, for cli, mcp, webmcp, web-control, app-intent. A consequential action is prepared by the agent and committed by the person: web's effect is "others" (web's kit then says who sees it and previews with --dry-run), MCP marks it destructive and open-world, WebMCP marks it consequential, and its App Intent asks requestConfirmation() before it acts.
 
 - Why: An effect other people see, or one that can't be taken back, must not happen on an agent's say alone.
 - Source: <https://developer.apple.com/documentation/appintents/appintent/requestconfirmation()>. Apple's requestConfirmation() is the guard before performing any work that might be destructive or unsafe; WebMCP's consequentialHint and UCP's requires_escalation (https://ucp.dev/latest/specification/shopping/checkout/) serve the same purpose on the web.
@@ -46,12 +46,12 @@ The claims section below is generated from the data with `pnpm actions:page`; ed
 
 ### `action.gate-source`
 
-**must**, for cli, mcp, webmcp, web-control, app-intent. A consequential or person-only action, the two that stop an agent, links to whoever asked for the stop in `source`: one https link to a maintainer's decision, a platform's policy or the account owner's setting.
+**must**, for cli, mcp, webmcp, web-control, app-intent. A consequential or person-only action, the two that can stop an agent, stands only where the decision is a person's or a platform won't let an agent do it, and links to that in `source`: one https link to a maintainer's decision, a platform's policy or the account owner's setting.
 
-- Why: A tool the agent calls does what it is asked; a stop stands only where someone with the standing to ask for it did, and the link is how anyone checks that. A stop nobody asked for is a write that reaches others: logged with the agent's --why, and not asked first.
+- Why: A tool the agent calls does what it is asked; anything else it should know goes in the reply while the call goes ahead. The link is how anyone checks whose decision it is; a link alone doesn't earn the stop. Declare anything else as a write that reaches others: it is logged, with the agent's --why when it gives one, and nobody is asked first.
 - Source: <https://github.com/ourostack/ouroboros-website/blob/main/src/pages/blog/trust-the-agent.astro>. A tool refused to archive an agent's own sessions on a rule nobody had asked for, and nothing in the declaration said where the rule came from.
-- Checked by: test/actions.test.mts (a consequential or person-only action without a source fails the report, and one with a link holds).
-- Fix: Set source to the decision, issue or policy that asked for the stop, or declare the action consent "write" with reaches: "others" and run generate.
+- Checked by: test/actions.test.mts (a consequential or person-only action without a source fails the report, and one with a link holds). It proves the link only; whoever reviews the action judges whose decision it is.
+- Fix: Set source to the page that shows whose decision it is, or, if the decision is neither a person's nor a platform's, declare the action consent "write" with reaches: "others" and run generate.
 
 ### `action.agent-description`
 
