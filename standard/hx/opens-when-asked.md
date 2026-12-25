@@ -32,4 +32,4 @@ Read on 2026-12-25.
 
 - [Apple Human Interface Guidelines: alerts](https://developer.apple.com/design/human-interface-guidelines/alerts): **adopt**. "Avoid showing an alert when your app starts. If you need to inform people about new or important information the moment they open your app, design a way to make the information easily discoverable."
 - [Apple Human Interface Guidelines: privacy](https://developer.apple.com/design/human-interface-guidelines/privacy): **borrow**. "Ideally, wait to request permission until people actually use an app feature that requires access." Apple allows a request at launch when the app can't work without it; `OA-03` doesn't.
-- [Nielsen Norman Group: popups](https://www.nngroup.com/articles/popups/): **borrow**. "Never show a popup before users can glean value from your website or application." It allows a popup later on; `OA-01` doesn't.
+- [Nielsen Norman Group: popups](https://www.nngroup.com/articles/popups/): **borrow**: "never show a popup before users can glean value from your website or application." It allows a popup later on; `OA-01` doesn't.
