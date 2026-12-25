@@ -15,7 +15,11 @@ Before you design one, ask: **has the person asked this yet?** If not, the words
 | `OA-03` | The system's own permission question comes after the person presses the control that needs it. It is never asked at launch. |
 | `OA-04` | What somebody opens by tapping a notification or a link counts as asked. |
 
-These are not popups: a first-run screen that is the app's own screen, with nothing behind it, and a toast that takes no focus and leaves by itself (`UP-06` in [updates](updates.md)).
+These are not popups:
+
+- a first-run screen that is the app's own screen, with nothing behind it;
+- a toast that takes no focus and leaves by itself (`UP-06` in [updates](updates.md));
+- an app darkening its own screen when nobody has touched it for a while, if the next touch only brings the screen back.
 
 There are no exceptions. If something has to be known at once to save somebody's work or money, open an issue here before you build it.
 
