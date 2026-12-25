@@ -11,6 +11,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { fetchAgain } from "./fetch-again.mts";
 
 interface ParityConfig {
   webRepo: string;
@@ -48,7 +49,7 @@ const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
 
 async function webBytes(path: string): Promise<Uint8Array> {
   const url = `https://raw.githubusercontent.com/${config.webRepo}/${tag}/${path}`;
-  const response = await fetch(url);
+  const response = await fetchAgain(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   return new Uint8Array(await response.arrayBuffer());
 }
