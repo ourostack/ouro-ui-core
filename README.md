@@ -37,7 +37,7 @@ standard/hx/banner-layout.md      Ouro HX: a banner puts its one action beside i
 standard/hx/surface-craft.md      Ouro HX: a status surface fits its content, in one quiet band
 standard/hx/motion-craft.md       Ouro HX's motion and craft rules, tokens and check coverage
 standard/hx/updates.md            Ouro HX's rules for showing an app's update: its own window, never a Sheet, bar or modal
-standard/hx/opens-when-asked.md    Ouro HX: nothing opens over somebody's screen unless they did something to open it
+standard/hx/opens-when-asked.md    Ouro HX: nothing opens over somebody's screen unless they did something to open it, and it stays until they close it
 templates/skills/                 reusable Ouro builder skills for motion review and UI stress testing
 standard/hx/components.claims.json  the same claims as data, published as dist/hx/components.claims.json
 standard/hx/behaviour.md          Ouro HX: the behaviour cases each kit replays on its Button, Switch, Select and Dialog, with inputs from a pointer, the keyboard and assistive technology
