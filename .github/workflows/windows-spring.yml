@@ -1,0 +1,63 @@
+name: Windows spring
+
+# What WinUI means by a spring's Period, measured on the screen (#257). It runs when the spring's sources or the check
+# change, and by hand, not on every pull request.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/windows-spring.yml
+      - windows/spring-check/**
+      - src/windows.mts
+      - src/android.mts
+      - src/tokens.mts
+      - tokens/ouro.tokens.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  spring:
+    name: spring on WinUI
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tokens
+      - run: dotnet publish windows/spring-check -c Release -o out/spring
+      - name: Film the springs
+        run: |
+          $p = Start-Process -FilePath out/spring/SpringCheck.exe -ArgumentList samples.json -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "SpringCheck did not finish in two minutes." }
+          if (Test-Path samples.json.error.txt) { Get-Content samples.json.error.txt }
+          if ($p.ExitCode) { exit $p.ExitCode }
+      - name: Fit ω to what was drawn
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          $visual = [regex]::Match((Get-Content dist/windows/OuroTokens.cs -Raw), 'VisualDurationMilliseconds = (\d+);').Groups[1].Value
+          $table = node windows/spring-check/fit.mts samples.json $visual
+          $code = $LASTEXITCODE
+          @("$($os.Caption), build $($os.BuildNumber)", "") + $table | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spring-samples
+          path: samples.json*
