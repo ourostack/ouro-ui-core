@@ -9,7 +9,7 @@ commands naming a person-owned switch, a switch check.
 
 ```toml
 [dependencies]
-ouro-ax = { git = "https://github.com/ourostack/ouro-ui-core", tag = "v1.17.12" }
+ouro-ax = { git = "https://github.com/ourostack/ouro-ui-core", tag = "v1.17.13" }
 serde_json = "1"
 ```
 
