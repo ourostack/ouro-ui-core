@@ -37,6 +37,7 @@
 //   dist/dist-manifest.json       { coreTag, files: { "dist/<path>": sha256 } }, for core-provenance.json
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { sep } from "node:path";
 import { ACTIONS_VERSION } from "../src/actions.mts";
 import { loadActionClaimSet } from "../src/action-claims.mts";
 import { loadAppleClaimSet } from "../src/ax-claims.mts";
@@ -184,7 +185,7 @@ files.set("a2ui/ouro-a2ui-catalog.mts", a2uiCatalog);
 files.set("hx/a2ui/catalog.json", await readFile(new URL("standard/hx/a2ui/catalog.json", root), "utf8"));
 
 // The standard's pages, so a release holds every rule, also one that is only words (standard/hx/opens-when-asked.md).
-for (const path of (await readdir(new URL("standard/", root), { recursive: true })).filter((p) => p.endsWith(".md")).sort()) {
+for (const path of (await readdir(new URL("standard/", root), { recursive: true })).map((p) => p.split(sep).join("/")).filter((p) => p.endsWith(".md")).sort()) {
   files.set(`standard/${path}`, await readFile(new URL(`standard/${path}`, root), "utf8"));
 }
 
