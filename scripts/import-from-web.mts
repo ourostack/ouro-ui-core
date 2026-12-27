@@ -142,20 +142,20 @@ function makeToken(entry: Entry, states: State[], where: string): RawToken {
 const baseTokens: TokenMap = new Map();
 for (const [id, entry] of base) baseTokens.set(id, makeToken(entry, [base], "base"));
 
-// The Apple platform needs the spring as SwiftUI does it, and ouro-base.css names it in prose:
-// "Motion: a Motion spring(0.4, 0.15) as CSS". No stylesheet writes these two.
+// The native platforms need the spring as SwiftUI takes it, and ouro-base.css names one in prose: "Motion: a Motion
+// spring(0.4, 0.15) as CSS". No stylesheet writes these two. Motion draws 0.4 as 0.48 (#261), and the native ones don't.
 const baseCss = sources.find((s) => s.webPath.endsWith("registry/ouro/theme/ouro-base.css"))!.css;
 if (!baseCss.includes("a Motion spring(0.4, 0.15) as CSS")) throw new Error("ouro-base.css no longer names the spring; update the spring tokens by hand");
 baseTokens.set("ouro.spring.visual-duration", {
   $type: "duration",
   $value: { value: 400, unit: "ms" },
-  $description: "The spring's perceived duration: Motion's spring(0.4, 0.15), which --ouro-ease-spring draws as CSS",
+  $description: "The spring native apps move with: one undamped oscillation (2π/ω), as SwiftUI's spring(duration:bounce:) takes it. The web's retiring --ouro-ease-spring is slower, a 480 ms spring, because it came from Motion's spring(0.4, 0.15) and Motion multiplies that duration by 1.2",
   $extensions: { "bot.ouro": { web: false } },
 });
 baseTokens.set("ouro.spring.bounce", {
   $type: "number",
   $value: 0.15,
-  $description: "The spring's bounce: Motion's spring(0.4, 0.15), which --ouro-ease-spring draws as CSS",
+  $description: "The spring's bounce, 1 − its damping ratio: the same in native apps and in the web's retiring --ouro-ease-spring",
   $extensions: { "bot.ouro": { web: false } },
 });
 const currentBase = JSON.parse(await readFile(new URL("tokens/ouro.tokens.json", root), "utf8")) as Record<string, unknown>;
