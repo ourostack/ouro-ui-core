@@ -32,7 +32,8 @@ There are no exceptions. If something has to be known at once to save somebody's
 
 - Apple: Ouro Feel's check for things that open is [ouro-ui-apple#499](https://github.com/ourostack/ouro-ui-apple/issues/499).
 - Web: Ouro Feel's check for things that open is [ouro-ui#7158](https://github.com/ourostack/ouro-ui/issues/7158).
-- `OA-05` has no check yet: [ouro-ui-core#245](https://github.com/ourostack/ouro-ui-core/issues/245).
+- `OA-05` on Apple: Ouro Feel's `feel.staysOpen(afterPicking:with:)`, which an app's tests have to call ([ouro-ui-apple#590](https://github.com/ourostack/ouro-ui-apple/pull/590)).
+- `OA-05` on web has no check yet: [ouro-ui#7346](https://github.com/ourostack/ouro-ui/issues/7346).
 
 [Updates](updates.md) already hold to this: `UP-01` keeps an update out of a sheet, a bar and a modal.
 
