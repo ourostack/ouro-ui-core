@@ -7,7 +7,7 @@
 //   {{primary@dark}}          its CSS text in the dark mode
 //   {{ouro.ease.out|description}}  its $description
 import { readdir, readFile } from "node:fs/promises";
-import { relative } from "node:path";
+import { relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cssText, layered, THEMES, type ThemeName, type TokenMap } from "./tokens.mts";
 
@@ -35,7 +35,7 @@ export async function webTemplates(): Promise<{ path: string; theme: ThemeName |
   const entries = await readdir(templatesRoot, { recursive: true, withFileTypes: true });
   return entries
     .filter((e) => e.isFile() && e.name.endsWith(".css"))
-    .map((e) => relative(fileURLToPath(templatesRoot), `${e.parentPath}/${e.name}`))
+    .map((e) => relative(fileURLToPath(templatesRoot), `${e.parentPath}/${e.name}`).split(sep).join("/")) // Windows gives themes\\x.css
     .sort()
     .map((path) => {
       const theme = /^themes\/([\w-]+)\.css$/.exec(path)?.[1];
