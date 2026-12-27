@@ -94,6 +94,39 @@ test("the schema requires each case's focus order, made of stops a person operat
   }
 });
 
+test("a platform whose Tab stops differ lists its own for that case and says why (focus.order)", () => {
+  const list = structuredClone(specs.find((s) => s.name === "message-list")!);
+  const web = list.platforms!["web"]!;
+  assert.deepEqual(web.focusOrder!["two-messages"], [{ role: "listitem", name: "You, 9:42, On my way." }]);
+  // The shared cases stay as they are, for the kits where Tab passes the messages by.
+  assert.deepEqual(list.cases.map((c) => c.focusOrder), [[], [{ role: "button", name: "Load older messages" }]]);
+  web.focusOrder = {
+    "two-messages": [{ role: "listitem", name: "You, 9:42, On my way." }, { role: "listitem", name: "Ana, 9:41, See you at noon." }],
+    "older-available": [{ role: "button", name: "Load older messages" }],
+    "no-messages": [],
+  };
+  delete web.deviations;
+  assert.deepEqual(checkSpec(list, claims), [
+    "message-list: web has its own focus order and no deviations. Fix: say in its deviations what differs and why.",
+    `message-list: web's focus order for case two-messages reaches the listitem "Ana, 9:41, See you at noon." after something the agent tree reads after it. Fix: follow the tree's order, which is the order a screen reader reads.`,
+    "message-list: web's focus order for case older-available is the case's own. Fix: remove it.",
+    `message-list: web's focus order names case "no-messages", which the spec doesn't have. Fix: use two-messages, older-available.`,
+  ]);
+
+  // Web's Retry isn't in the shared tree, because only web draws it; its name still has to be one a person can say.
+  const message = structuredClone(specs.find((s) => s.name === "message")!);
+  const own = message.platforms!["web"]!.focusOrder!;
+  assert.deepEqual(own, { "own-failed": [{ role: "button", name: "Retry" }] });
+  own["own-failed"] = [{ role: "button", name: "↻" }];
+  const problems = checkSpec(message, claims);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0]!, /^message: web's focus order for case own-failed names the button "↻", whose name holds no letter or number/);
+
+  // The schema holds a platform's stops to the same shape as a case's.
+  own["own-failed"] = [{ role: "heading", name: "Not sent" }];
+  assert.equal(validate(message), false);
+});
+
 test("the checker holds each case's focus order to its agent tree, in the order the tree reads (focus.order)", () => {
   const field = structuredClone(specs.find((s) => s.name === "text-field")!);
   const password = field.cases.find((c) => c.id === "password")!;
