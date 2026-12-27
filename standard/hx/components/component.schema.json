@@ -270,7 +270,7 @@
         "type": { "type": "string", "minLength": 1 },
         "deviations": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "focusOrder": {
-          "description": "Where Tab stops elsewhere on this platform than a case's focusOrder says: by case id, every stop there, in order, in place of the case's. A stop may be a control only this platform draws. The deviations say why.",
+          "description": "Where Tab stops elsewhere on this platform than a case's focusOrder says: by case id, every stop there, in order, in place of the case's. A button, a checkbox or a text box may be one the case's agent tree doesn't have. The deviations say why.",
           "type": "object",
           "minProperties": 1,
           "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },

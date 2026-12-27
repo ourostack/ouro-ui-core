@@ -156,8 +156,8 @@
       "deviations": [
         "Web also has the post and reply variants, avatars, quotes, attachments, footers and actions; native kits draw the chat variant's text, author, time and state, and take the rest as later slots.",
         "Web draws failed as a Not sent marker, read as the message's description, not its name, with a Retry button and, when the app can delete it, a Delete button, so Tab reaches them; Windows and Android fold Not sent into the spoken name and draw no buttons, so Tab passes the message by.",
-        "Web shows pending only after a send has taken more than a second; native kits show it as soon as it is set.",
-        "Web names the author through `name` and the picture through `avatar`; native kits draw no picture yet."
+        "Web shows pending only after a send has taken more than a second; Apple waits as web does, and Windows and Android show it as soon as it is set.",
+        "Web names the author through `name` and the picture through `avatar`; Apple draws its avatar, and Windows and Android draw no picture yet."
       ],
       "focusOrder": {
         "own-failed": [

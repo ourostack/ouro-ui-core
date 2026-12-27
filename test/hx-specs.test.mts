@@ -113,7 +113,7 @@ test("a platform whose Tab stops differ lists its own for that case and says why
     `message-list: web's focus order names case "no-messages", which the spec doesn't have. Fix: use two-messages, older-available.`,
   ]);
 
-  // Web's Retry isn't in the shared tree, because only web draws it; its name still has to be one a person can say.
+  // Web's Retry isn't in the shared tree, because Windows and Android don't draw it; its name still has to be one a person can say.
   const message = structuredClone(specs.find((s) => s.name === "message")!);
   const own = message.platforms!["web"]!.focusOrder!;
   assert.deepEqual(own, { "own-failed": [{ role: "button", name: "Retry" }] });
@@ -121,6 +121,16 @@ test("a platform whose Tab stops differ lists its own for that case and says why
   const problems = checkSpec(message, claims);
   assert.equal(problems.length, 1);
   assert.match(problems[0]!, /^message: web's focus order for case own-failed names the button "↻", whose name holds no letter or number/);
+
+  // Only a control may be missing from the shared tree: a row that is missing is a misspelled one.
+  const misspelled = structuredClone(specs.find((s) => s.name === "message-list")!);
+  misspelled.platforms!["web"]!.focusOrder!["two-messages"] = [{ role: "listitem", name: "You, 9:42, On my wya." }];
+  assert.match(checkSpec(misspelled, claims).join("\n"), /^message-list: web's focus order for case two-messages names the listitem "You, 9:42, On my wya\.", which its agent tree doesn't have\./);
+
+  // A platform can't leave out the control the case is.
+  const button = structuredClone(specs.find((s) => s.name === "button")!);
+  button.platforms!["windows"] = { type: "OuroButton", deviations: ["Tab passes it by."], focusOrder: { "action-write": [] } };
+  assert.deepEqual(checkSpec(button, claims), [`button: windows's focus order for case action-write leaves out the button "Add to list", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`]);
 
   // The schema holds a platform's stops to the same shape as a case's.
   own["own-failed"] = [{ role: "heading", name: "Not sent" }];

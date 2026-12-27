@@ -3,8 +3,8 @@
 // standard/hx/components/component.schema.json is the shape; this checks what a schema can't: that the claims are
 // exactly the ones whose appliesTo names the component, that every token exists, that every case uses the API, that
 // every name a case's agent reads is well formed (Ouro HX's accessible-name rule, standard/hx/accessible-names.md),
-// that every case's focus order is stops of its agent tree in the order the tree reads, or slots it fills, and a
-// platform's own order for a case says why it differs
+// that every case's focus order is stops of its agent tree in the order the tree reads, or slots it fills, that a
+// platform's own order for a case keeps the same rules
 // (docs/decisions/2026-12-13-keyboard-and-focus.md), and that every behaviour case starts from a case, presses and
 // lands on what that case renders, and says where focus is around every key (standard/hx/behaviour.md).
 import { nameFault } from "./accessible-name.mts";
@@ -92,7 +92,7 @@ export function checkSpec(spec: ComponentSpec, claims: HxClaimSet): string[] {
       const fault = nameFault(child.name);
       if (fault) problems.push(`${at}: case ${c.id}'s child ${i + 1}, ${/^[aeiou]/.test(child.role) ? "an" : "a"} ${child.role}, has a name that ${fault}`);
     });
-    problems.push(...focusOrderProblems(spec, c));
+    problems.push(...focusOrderProblems(spec, c, c.focusOrder, `${at}: case ${c.id}'s focus order`, false));
   }
   problems.push(...platformFocusOrderProblems(spec));
   problems.push(...behaviourProblems(spec));
@@ -100,9 +100,9 @@ export function checkSpec(spec: ComponentSpec, claims: HxClaimSet): string[] {
 }
 
 /**
- * focus.order where a platform's stops differ from the case's: the platform lists its own for that case, says why in
- * its deviations, and keeps the order the tree reads. A stop may be a control only that platform draws, such as web's
- * Retry on a failed message, so it need not be in the shared tree; that platform's own walk proves it is there.
+ * focus.order where a platform's stops differ from the case's: the platform lists its own for that case and
+ * has deviations, where a reader finds why, and the list keeps the case's rules. A button, a checkbox or a text box may
+ * be one the shared tree doesn't have, such as Retry on a failed message; that platform's own walk proves it is there.
  */
 function platformFocusOrderProblems(spec: ComponentSpec): string[] {
   const problems: string[] = [];
@@ -117,7 +117,7 @@ function platformFocusOrderProblems(spec: ComponentSpec): string[] {
       }
       const said = (order: FocusStop[]) => JSON.stringify(order.map((s) => ("slot" in s ? [s.slot] : [s.role, s.name])));
       if (said(stops) === said(c.focusOrder)) problems.push(`${spec.name}: ${platform}'s focus order for case ${id} is the case's own. Fix: remove it.`);
-      problems.push(...stopProblems(spec, c, stops, `${spec.name}: ${platform}'s focus order for case ${id}`, true));
+      problems.push(...focusOrderProblems(spec, c, stops, `${spec.name}: ${platform}'s focus order for case ${id}`, true));
     }
   }
   return problems;
@@ -126,17 +126,10 @@ function platformFocusOrderProblems(spec: ComponentSpec): string[] {
 /**
  * focus.order: a case's tab stops, in the order Tab reaches them. A named stop is a node of the agent tree, listed in
  * the order the tree reads, so focus never jumps against what a screen reader reads; a slot stop is one the case fills.
- * A button, a checkbox or a text box at the top of the tree is a stop unless the tree marks it focusable: false.
+ * A button, a checkbox or a text box at the top of the tree is a stop unless the tree marks it focusable: false. With
+ * ownControls, for a platform's own list, a control may be one the shared tree doesn't have.
  */
-function focusOrderProblems(spec: ComponentSpec, c: ComponentSpec["cases"][number]): string[] {
-  const at = `${spec.name}: case ${c.id}'s focus order`;
-  const problems = stopProblems(spec, c, c.focusOrder, at, false);
-  if (c.agent.focusable !== false && CONTROL_ROLES.includes(c.agent.role) && !c.focusOrder.some((s) => !("slot" in s) && s.role === c.agent.role && s.name === c.agent.name)) problems.push(`${at} leaves out the ${c.agent.role} "${c.agent.name}", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`);
-  return problems;
-}
-
-/** What is wrong with a list of stops: each once, a slot the case fills, and the tree's nodes in the order it reads. */
-function stopProblems(spec: ComponentSpec, c: ComponentSpec["cases"][number], stops: FocusStop[], at: string, ownControls: boolean): string[] {
+function focusOrderProblems(spec: ComponentSpec, c: ComponentSpec["cases"][number], stops: FocusStop[], at: string, ownControls: boolean): string[] {
   const problems: string[] = [];
   const nodes = [c.agent, ...(c.agent.children ?? [])];
   const seen = new Set<string>();
@@ -153,7 +146,7 @@ function stopProblems(spec: ComponentSpec, c: ComponentSpec["cases"][number], st
       continue;
     }
     const index = nodes.findIndex((n) => n.role === stop.role && n.name === stop.name);
-    if (index === -1 && ownControls) {
+    if (index === -1 && ownControls && CONTROL_ROLES.includes(stop.role)) {
       const fault = nameFault(stop.name);
       if (fault) problems.push(`${at} names ${said}, whose name ${fault}`);
     } else if (index === -1) problems.push(`${at} names ${said}, which its agent tree doesn't have. Fix: name a node of the tree by its role and name, or a slot.`);
@@ -161,6 +154,7 @@ function stopProblems(spec: ComponentSpec, c: ComponentSpec["cases"][number], st
     else if (index < read) problems.push(`${at} reaches ${said} after something the agent tree reads after it. Fix: follow the tree's order, which is the order a screen reader reads.`);
     else read = index;
   }
+  if (c.agent.focusable !== false && CONTROL_ROLES.includes(c.agent.role) && !stops.some((s) => !("slot" in s) && s.role === c.agent.role && s.name === c.agent.name)) problems.push(`${at} leaves out the ${c.agent.role} "${c.agent.name}", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`);
   return problems;
 }
 
