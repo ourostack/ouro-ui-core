@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { AUTHORS, COMMITTERS, GITHUB, MAINTAINER, main, problems, readCommits, RELEASE_BOT, REAUTHOR, REWORD, UNCREDIT } from "./attribution.mjs";
+import { AUTHORS, CLOUD_CREDIT, COMMITTERS, GITHUB, MAINTAINER, main, problems, readCommits, RELEASE_BOT, REAUTHOR, REWORD, UNCREDIT } from "./attribution.mjs";
 import { scratchDir } from "./scratch.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "attribution.mjs");
@@ -53,7 +53,12 @@ test("attribution fails an author or committer other than the maintainer, GitHub
 
 test("attribution fails a trailer that credits an AI tool or any bot, in any case, as the squash message writes it too", () => {
   const credits = [
-    "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+    "co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+    "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com> and more",
+    "* Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+    " Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+    "Assisted-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+    "Co-authored-by: copilot-swe-agent[bot] <1+Copilot@users.noreply.github.com>",
     "Co-authored-by: Copilot <198982749+Copilot@users.noreply.github.com>",
     "co-authored-by: Claude <noreply@anthropic.com>",
     "CO-AUTHORED-BY: Claude Opus <noreply@example.com>",
@@ -87,6 +92,14 @@ test("attribution fails a trailer that credits an AI tool or any bot, in any cas
   assert.match(UNCREDIT, /git rebase -i origin\/main/);
   assert.match(UNCREDIT, /--reset-author/);
   assert.doesNotMatch(UNCREDIT, /\n/);
+});
+
+test("attribution passes the exact credit line Copilot's cloud adds, and nothing beside it", () => {
+  assert.equal(CLOUD_CREDIT, "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>");
+  for (const message of [`Fix\n\n${CLOUD_CREDIT}`, `Fix\r\n\r\n${CLOUD_CREDIT}\r\n`, `Fix\n\n${CLOUD_CREDIT}\n${CLOUD_CREDIT}`]) assert.deepEqual(problems([commit({ message })]), [], message);
+  assert.deepEqual(fieldsOf([commit({ message: `Fix\n\n${CLOUD_CREDIT}\nCo-authored-by: Claude <noreply@anthropic.com>` })]), ["message line 4"]);
+  // The line excuses nobody's authorship.
+  assert.deepEqual(fieldsOf([commit({ authorEmail: "198982749+Copilot@users.noreply.github.com", message: `Fix\n\n${CLOUD_CREDIT}` })]), ["author"]);
 });
 
 test("attribution fails a line saying an AI tool generated the commit, and the robot emoji's footer", () => {
