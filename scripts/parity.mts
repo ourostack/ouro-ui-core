@@ -27,6 +27,8 @@ interface FileResult {
   sha256: string | null;
   webSha256: string | null;
   firstDifference: { byte: number; line: number } | null;
+  /** Web's file could not be downloaded, so nothing was compared. */
+  notFetched: boolean;
   error?: string;
 }
 
@@ -47,11 +49,19 @@ const generatedRoot = args.dist ? pathToFileURL(resolve(args.dist) + "/") : new 
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
+class NotFetched extends Error {}
+
 async function webBytes(path: string): Promise<Uint8Array> {
   const url = `https://raw.githubusercontent.com/${config.webRepo}/${tag}/${path}`;
-  const response = await fetchAgain(url);
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+  let why: string;
+  try {
+    const response = await fetchAgain(url);
+    if (response.ok) return new Uint8Array(await response.arrayBuffer());
+    why = `HTTP ${response.status}`;
+  } catch (error) {
+    why = error instanceof Error ? error.message : String(error);
+  }
+  throw new NotFetched(`${url}: ${why}`);
 }
 
 function firstDifference(a: Uint8Array, b: Uint8Array): { byte: number; line: number } | null {
@@ -66,7 +76,7 @@ function firstDifference(a: Uint8Array, b: Uint8Array): { byte: number; line: nu
 
 const results: FileResult[] = [];
 for (const [generated, web] of Object.entries(config.files)) {
-  const result: FileResult = { generated, web, ok: false, bytes: 0, sha256: null, webSha256: null, firstDifference: null };
+  const result: FileResult = { generated, web, ok: false, bytes: 0, sha256: null, webSha256: null, firstDifference: null, notFetched: false };
   try {
     const expected = await webBytes(web);
     result.webSha256 = sha256(expected);
@@ -76,6 +86,7 @@ for (const [generated, web] of Object.entries(config.files)) {
     result.firstDifference = firstDifference(actual, expected);
     result.ok = result.firstDifference === null;
   } catch (error) {
+    result.notFetched = error instanceof NotFetched;
     result.error = error instanceof Error ? error.message : String(error);
   }
   results.push(result);
@@ -85,21 +96,23 @@ const lines: string[] = [];
 for (const r of results) {
   const source = `${config.webRepo}@${tag}:${r.web}`;
   if (r.ok) lines.push(`ok    ${r.generated} == ${source} (${r.bytes} bytes, sha256 ${r.sha256})`);
+  else if (r.notFetched) lines.push(`FAIL  ${r.generated} was not compared: could not fetch ${r.error}`);
   else if (r.error) lines.push(`FAIL  ${r.generated} vs ${source}: ${r.error}`);
   else lines.push(`FAIL  ${r.generated} differs from ${source} at byte ${r.firstDifference!.byte} (line ${r.firstDifference!.line})`);
 }
 const passed = results.filter((r) => r.ok).length;
-lines.push(`${passed}/${results.length} files byte-identical to ${config.webRepo}@${tag}`);
+const notFetched = results.filter((r) => r.notFetched).length;
+lines.push(`${passed}/${results.length} files byte-identical to ${config.webRepo}@${tag}${notFetched ? `; ${notFetched} not compared, because web's file could not be fetched` : ""}`);
 
 let latestTag: string | null = null;
 if (args.latest) {
   const response = await fetch(`https://api.github.com/repos/${config.webRepo}/releases/latest`, {
     headers: { accept: "application/vnd.github+json", ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
-  });
-  if (response.ok) {
+  }).catch(() => null);
+  if (response?.ok) {
     latestTag = ((await response.json()) as { tag_name: string }).tag_name;
     lines.push(latestTag === tag ? `web's latest release is ${latestTag}, the tag compared` : `note: web's latest release is ${latestTag}; parity.json pins ${config.webTag}`);
-  } else lines.push(`note: could not read web's latest release (HTTP ${response.status})`);
+  } else lines.push(`note: could not read web's latest release (${response ? `HTTP ${response.status}` : "no answer"})`);
 }
 
 console.log(lines.join("\n"));

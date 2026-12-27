@@ -107,6 +107,8 @@ jobs:
         run: cargo +stable build --manifest-path rust/ouro-ax/Cargo.toml --features conformance-fixture --bin ax-core-fixture --bin ax-mcp-fixture --locked
       - name: Check the fixture with the pinned upstream TypeScript AX X-ray
         run: node rust/ouro-ax/scripts/upstream-xray.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   rust-advisories:
     # Runs on every event, so an advisory published against a crate in rust/ouro-ax/Cargo.lock fails the next pull request and main's scheduled run (#183). `--deny warnings` also fails on informational advisories (notice, unmaintained, unsound); `--no-yanked` leaves out crates.io's yank state, which is not an advisory.

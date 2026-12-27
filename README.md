@@ -129,7 +129,7 @@ The fixture's inventory and state are isolated. Its guard verifies the fixture e
 
 ### Why byte for byte
 
-Every web app that loads these stylesheets looks the way their bytes say. `tokens:parity` downloads web's files at the tag that `parity.json` pins and compares raw bytes, never parsed CSS, so a reordered declaration or a lost comment fails too. While web still owns its copies, a token change lands in web first; then core bumps `webTag` and matches it. Once web builds from core, the direction flips.
+Every web app that loads these stylesheets looks the way their bytes say. `tokens:parity` downloads web's files at the tag that `parity.json` pins and compares raw bytes, never parsed CSS, so a reordered declaration or a lost comment fails too. When the file host stays down it asks GitHub's API for the file, and a file it can't get from either fails as not compared. While web still owns its copies, a token change lands in web first; then core bumps `webTag` and matches it. Once web builds from core, the direction flips.
 
 ## Pinning a core release
 
