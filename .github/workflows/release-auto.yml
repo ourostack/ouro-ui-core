@@ -6,8 +6,9 @@ name: Release auto
 #   - main already holds a newer version, because a pull request chose it: tag the commit CI passed on.
 #   - otherwise: merge a "Release vX.Y.Z" pull request with the next patch, once CI passes on it, and tag the merge.
 # Then it runs Release on the tag and waits for it. A push made with this workflow's own token starts no other workflow, so it
-# starts CI and Release by dispatch. A run that fails opens one issue, and the next run tries again: Release again on the same
-# tag while main hasn't moved, and the next patch once it has, since a tag never picks up a fix.
+# approves the pull request's held CI run, and starts Release by dispatch. A run that fails opens one issue, and the next run
+# tries again: Release again on the same tag while main hasn't moved, and the next patch once it has, since a tag never picks
+# up a fix.
 on:
   workflow_run:
     workflows: [CI]
@@ -28,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
-      actions: write # start CI on the release branch, and Release on the tag
+      actions: write # approve CI on the release pull request, and start Release on the tag
       contents: write # push the release branch and the tag, and merge
       issues: write # say when a release didn't go out
       pull-requests: write # open and merge the release pull request
@@ -77,18 +78,26 @@ jobs:
           if [ "$(gh pr list --head "$branch" --json number --jq length)" = 0 ]; then
             gh pr create --base main --head "$branch" --title "Release v$VERSION" --body-file "$RUNNER_TEMP/body.md"
           fi
-          gh workflow run ci.yml --ref "$branch"
-          run=""
-          for _ in $(seq 30); do
-            run="$(gh run list --workflow ci.yml --event workflow_dispatch --commit "$head" --json databaseId --jq '.[0].databaseId // empty')"
-            [ -z "$run" ] || break
-            sleep 10
+          # GitHub holds the checks of a pull request this token opened until they're approved, and main's rules count only that
+          # run: CI started by dispatch on the same commit passes and still leaves the merge refused.
+          for _ in $(seq 90); do
+            read -r run state <<< "$(gh run list --workflow ci.yml --event pull_request --commit "$head" --limit 1 --json databaseId,status,conclusion --jq '.[0] // empty | "\(.databaseId) \(if .status == "completed" then .conclusion else .status end)"')" || true
+            case "$state" in
+              success) break ;;
+              action_required) gh api -X POST "repos/$GH_REPO/actions/runs/$run/approve" > /dev/null || echo "::warning::Could not approve run $run; trying again." ;;
+              failure | cancelled | timed_out | startup_failure) echo "::error::CI ended in $state on $branch: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"; exit 1 ;;
+            esac
+            sleep 20
           done
-          [ -n "$run" ] || { echo "::error::CI never started on $branch."; exit 1; }
-          gh run watch "$run" --exit-status --interval 30 > /dev/null || { echo "::error::CI failed on $branch: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"; exit 1; }
+          [ "$state" = success ] || { echo "::error::CI didn't finish on $branch in 30 minutes. It is ${state:-not started}."; exit 1; }
           # GitHub credits the bot in a squash message it writes itself, and main's rules refuse that line, so say the message.
           number="$(gh pr view "$branch" --json number --jq .number)"
-          gh pr merge "$number" --squash --match-head-commit "$head" --subject "Release v$VERSION (#$number)" --body-file "$RUNNER_TEMP/body.md"
+          # GitHub can take a moment to count checks that have just passed.
+          for try in 1 2 3 4 5; do
+            gh pr merge "$number" --squash --match-head-commit "$head" --subject "Release v$VERSION (#$number)" --body-file "$RUNNER_TEMP/body.md" && break
+            [ "$try" -lt 5 ] || exit 1
+            sleep 15
+          done
           merged="$(gh pr view "$number" --json mergeCommit --jq .mergeCommit.oid)"
           git fetch -q origin main
           git switch -q --detach "$merged"
