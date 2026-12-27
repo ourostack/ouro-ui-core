@@ -57,7 +57,7 @@ const get = (map: Map<string, Resolved>, id: string, where: string) => {
 };
 
 /**
- * The CSS spring (a visual duration and a bounce, as SwiftUI's `.spring(duration:bounce:)` takes them) as Compose's
+ * The native spring (a visual duration and a bounce, as SwiftUI's `.spring(duration:bounce:)` takes them) as Compose's
  * `spring(dampingRatio, stiffness)`: stiffness (2π / duration)², damping ratio 1 − bounce for a bounce of 0 or more.
  */
 export function composeSpring(visualDurationSeconds: number, bounce: number): { dampingRatio: number; stiffness: number } {

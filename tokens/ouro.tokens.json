@@ -944,7 +944,7 @@
           "value": 400,
           "unit": "ms"
         },
-        "$description": "The spring's perceived duration: Motion's spring(0.4, 0.15), which --ouro-ease-spring draws as CSS",
+        "$description": "The spring native apps move with: one undamped oscillation (2π/ω), as SwiftUI's spring(duration:bounce:) takes it. The web's retiring --ouro-ease-spring is slower, a 480 ms spring, because it came from Motion's spring(0.4, 0.15) and Motion multiplies that duration by 1.2",
         "$extensions": {
           "bot.ouro": {
             "web": false
@@ -954,7 +954,7 @@
       "bounce": {
         "$type": "number",
         "$value": 0.15,
-        "$description": "The spring's bounce: Motion's spring(0.4, 0.15), which --ouro-ease-spring draws as CSS",
+        "$description": "The spring's bounce, 1 − its damping ratio: the same in native apps and in the web's retiring --ouro-ease-spring",
         "$extensions": {
           "bot.ouro": {
             "web": false
