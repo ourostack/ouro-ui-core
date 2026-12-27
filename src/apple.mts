@@ -421,7 +421,7 @@ public struct OuroTokens: Sendable {
         public static let duration: Double = ${seconds(spring("ouro.spring.duration"), "spring.duration")}
 ${comment("ouro.spring.visual-duration", "        ")}        public static let visualDuration: Double = ${seconds(spring("ouro.spring.visual-duration"), "spring.visual-duration")}
 ${comment("ouro.spring.bounce", "        ")}        public static let bounce: Double = ${fixed(spring("ouro.spring.bounce") as number)}
-        /// The spring of `visualDuration` and `bounce`, in SwiftUI.
+        /// The spring of \`visualDuration\` and \`bounce\`, in SwiftUI.
         public static let animation: Animation = .spring(duration: visualDuration, bounce: bounce)
     }
 
