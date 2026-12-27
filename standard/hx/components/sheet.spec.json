@@ -191,7 +191,7 @@
       ]
     },
     "apple": {
-      "type": ".ouroSheet(isPresented:title:detents:content:footer:) (ouro-ui-apple)"
+      "type": ".ouroSheet(isPresented:title:description:hideTitle:detents:closeLabel:onDismiss:content:footer:) (ouro-ui-apple)"
     },
     "windows": {
       "type": "Ouro.UI.Windows.OuroSheet",

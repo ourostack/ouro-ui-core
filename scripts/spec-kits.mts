@@ -16,7 +16,7 @@ export const KITS: Record<string, { repository: string; path: string; declares: 
     repository: "ourostack/ouro-ui-apple",
     path: "Sources/OuroHX",
     // A view, or a modifier such as .ouroSheet(...).
-    declares: "^public (struct|final class|enum) Ouro[A-Za-z0-9]+|^ +public func ouro[A-Za-z0-9]+",
+    declares: "^(@[A-Za-z()]+ )*public (struct|final class|enum|typealias) Ouro[A-Za-z0-9]+|^ +public func ouro[A-Za-z0-9]+",
     type: (name) => name,
   },
   windows: {
@@ -39,6 +39,8 @@ export interface Spec {
 }
 
 const NOTE = " (not yet built)";
+/** The note, or the older "; not yet built", however often it was added. */
+const NOTES = /(?: \(not yet built\)|; not yet built)+$/;
 /** The component's name on native kits: swipe-actions is OuroSwipeActions. */
 const nativeName = (spec: string): string => `Ouro${spec.split("-").map((word) => word[0]!.toUpperCase() + word.slice(1)).join("")}`;
 /** The component a type names: "Ouro.UI.Windows.OuroCard, a templated ..." is OuroCard, ".ouroSheet(...)" is ouroSheet. */
@@ -53,8 +55,12 @@ export function platformsNow(spec: Spec, has: Record<string, ReadonlySet<string>
       if (names.has(nativeName(spec.name))) now[kit] = { type: KITS[kit]!.type(nativeName(spec.name)) };
       continue;
     }
-    const bare = entry.type.replace(NOTE, "");
-    entry.type = names.has(named(bare) ?? nativeName(spec.name)) ? bare : bare + NOTE;
+    const bare = entry.type.replace(NOTES, "");
+    // A kit may have it as a modifier instead: Apple's OuroSheet is .ouroSheet(...).
+    const modifier = nativeName(spec.name).replace("Ouro", "ouro");
+    if (names.has(named(bare) ?? nativeName(spec.name))) entry.type = bare;
+    else if (names.has(modifier)) entry.type = `.${modifier}(...) (${KITS[kit]!.repository.split("/")[1]})`;
+    else entry.type = bare + NOTE;
   }
   return now;
 }
