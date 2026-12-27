@@ -33,6 +33,7 @@
 //   dist/a2ui/ouro-a2ui.mts       the A2UI adapter, from src/a2ui.mts with its imports renamed to the vendored files
 //   dist/a2ui/ouro-a2ui-catalog.mts  the catalog generator, from src/a2ui-catalog.mts with its imports renamed to the vendored files
 //   dist/hx/a2ui/catalog.json     Ouro HX's A2UI catalog, byte for byte from standard/hx/a2ui/
+//   dist/standard/**.md           the standard's pages, byte for byte from standard/: the rules, some of which have no claims file
 //   dist/dist-manifest.json       { coreTag, files: { "dist/<path>": sha256 } }, for core-provenance.json
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
@@ -181,6 +182,11 @@ const a2uiCatalog = (await readFile(new URL("src/a2ui-catalog.mts", root), "utf8
 if (/from\s+["']\.\/(?!ouro-actions\.mts|ouro-a2ui\.mts)/.test(a2uiCatalog)) throw new Error("src/a2ui-catalog.mts imports a file the release doesn't ship. Fix: import only ./actions.mts and ./a2ui.mts.");
 files.set("a2ui/ouro-a2ui-catalog.mts", a2uiCatalog);
 files.set("hx/a2ui/catalog.json", await readFile(new URL("standard/hx/a2ui/catalog.json", root), "utf8"));
+
+// The standard's pages, so a release holds every rule, also one that is only words (standard/hx/opens-when-asked.md).
+for (const path of (await readdir(new URL("standard/", root), { recursive: true })).filter((p) => p.endsWith(".md")).sort()) {
+  files.set(`standard/${path}`, await readFile(new URL(`standard/${path}`, root), "utf8"));
+}
 
 const manifest = {
   coreTag: tag,

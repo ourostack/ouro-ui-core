@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { APPLE_CHECKED_BY, APPLE_SCOPES, APPLE_SURFACES, checkAppleClaimSet, claimSetHash, claimSetText, loadAppleClaimSet } from "../src/ax-claims.mts";
 
@@ -101,6 +101,10 @@ test("pnpm tokens publishes the claim set byte for byte, listed in the manifest"
   assert.equal(published, raw);
   const manifest = JSON.parse(await readFile(new URL("../dist/dist-manifest.json", import.meta.url), "utf8")) as { files: Record<string, string> };
   assert.equal(manifest.files["dist/ax/apple.claims.json"], createHash("sha256").update(raw).digest("hex"));
+  // Every page of the standard is in it too, so a release holds a rule that is only words (#248).
+  const pages = (await readdir(new URL("../standard/", import.meta.url), { recursive: true })).filter((path) => path.endsWith(".md"));
+  assert.ok(pages.includes("hx/opens-when-asked.md"));
+  for (const page of pages) assert.equal(manifest.files[`dist/standard/${page}`], createHash("sha256").update(await readFile(new URL(`../standard/${page}`, import.meta.url))).digest("hex"), page);
 });
 
 test("the standard's page lists every claim, and no other, with its rule, lane and source", async () => {
