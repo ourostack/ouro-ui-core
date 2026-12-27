@@ -3,7 +3,8 @@
 // standard/hx/components/component.schema.json is the shape; this checks what a schema can't: that the claims are
 // exactly the ones whose appliesTo names the component, that every token exists, that every case uses the API, that
 // every name a case's agent reads is well formed (Ouro HX's accessible-name rule, standard/hx/accessible-names.md),
-// that every case's focus order is stops of its agent tree in the order the tree reads, or slots it fills
+// that every case's focus order is stops of its agent tree in the order the tree reads, or slots it fills, that a
+// platform's own order for a case keeps the same rules
 // (docs/decisions/2026-12-13-keyboard-and-focus.md), and that every behaviour case starts from a case, presses and
 // lands on what that case renders, and says where focus is around every key (standard/hx/behaviour.md).
 import { nameFault } from "./accessible-name.mts";
@@ -29,6 +30,8 @@ export interface ComponentSpec {
   cases: { id: string; props: Record<string, unknown>; slots?: Record<string, string>; person: string; agent: { role: string; name: string; focusable?: boolean; children?: { role: string; name: string }[] }; focusOrder: FocusStop[] }[];
   /** Behaviour cases each kit replays (standard/hx/behaviour.md). */
   behaviour?: BehaviourCase[];
+  /** Each platform's own differences. `focusOrder` holds, by case id, the stops Tab reaches there instead of the case's. */
+  platforms?: Record<string, { type: string; deviations?: string[]; focusOrder?: Record<string, FocusStop[]> }>;
 }
 
 /** The roles an agent reads as something a person presses or fills in, or as a picture: each needs a name. */
@@ -89,24 +92,49 @@ export function checkSpec(spec: ComponentSpec, claims: HxClaimSet): string[] {
       const fault = nameFault(child.name);
       if (fault) problems.push(`${at}: case ${c.id}'s child ${i + 1}, ${/^[aeiou]/.test(child.role) ? "an" : "a"} ${child.role}, has a name that ${fault}`);
     });
-    problems.push(...focusOrderProblems(spec, c));
+    problems.push(...focusOrderProblems(spec, c, c.focusOrder, `${at}: case ${c.id}'s focus order`, false));
   }
+  problems.push(...platformFocusOrderProblems(spec));
   problems.push(...behaviourProblems(spec));
+  return problems;
+}
+
+/**
+ * focus.order where a platform's stops differ from the case's: the platform lists its own for that case and
+ * has deviations, where a reader finds why, and the list keeps the case's rules. A button, a checkbox or a text box may
+ * be one the shared tree doesn't have, such as Retry on a failed message; that platform's own walk proves it is there.
+ */
+function platformFocusOrderProblems(spec: ComponentSpec): string[] {
+  const problems: string[] = [];
+  for (const [platform, { deviations, focusOrder }] of Object.entries(spec.platforms ?? {})) {
+    if (!focusOrder) continue;
+    if (!deviations?.length) problems.push(`${spec.name}: ${platform} has its own focus order and no deviations. Fix: say in its deviations what differs and why.`);
+    for (const [id, stops] of Object.entries(focusOrder)) {
+      const c = spec.cases.find((x) => x.id === id);
+      if (!c) {
+        problems.push(`${spec.name}: ${platform}'s focus order names case "${id}", which the spec doesn't have. Fix: use ${spec.cases.map((x) => x.id).join(", ")}.`);
+        continue;
+      }
+      const said = (order: FocusStop[]) => JSON.stringify(order.map((s) => ("slot" in s ? [s.slot] : [s.role, s.name])));
+      if (said(stops) === said(c.focusOrder)) problems.push(`${spec.name}: ${platform}'s focus order for case ${id} is the case's own. Fix: remove it.`);
+      problems.push(...focusOrderProblems(spec, c, stops, `${spec.name}: ${platform}'s focus order for case ${id}`, true));
+    }
+  }
   return problems;
 }
 
 /**
  * focus.order: a case's tab stops, in the order Tab reaches them. A named stop is a node of the agent tree, listed in
  * the order the tree reads, so focus never jumps against what a screen reader reads; a slot stop is one the case fills.
- * A button, a checkbox or a text box at the top of the tree is a stop unless the tree marks it focusable: false.
+ * A button, a checkbox or a text box at the top of the tree is a stop unless the tree marks it focusable: false. With
+ * ownControls, for a platform's own list, a control may be one the shared tree doesn't have.
  */
-function focusOrderProblems(spec: ComponentSpec, c: ComponentSpec["cases"][number]): string[] {
-  const at = `${spec.name}: case ${c.id}'s focus order`;
+function focusOrderProblems(spec: ComponentSpec, c: ComponentSpec["cases"][number], stops: FocusStop[], at: string, ownControls: boolean): string[] {
   const problems: string[] = [];
   const nodes = [c.agent, ...(c.agent.children ?? [])];
   const seen = new Set<string>();
   let read = -1;
-  for (const stop of c.focusOrder) {
+  for (const stop of stops) {
     const said = "slot" in stop ? `slot "${stop.slot}"` : `the ${stop.role} "${stop.name}"`;
     if (seen.has(said)) problems.push(`${at} lists ${said} twice. Fix: list each stop once.`);
     seen.add(said);
@@ -118,12 +146,15 @@ function focusOrderProblems(spec: ComponentSpec, c: ComponentSpec["cases"][numbe
       continue;
     }
     const index = nodes.findIndex((n) => n.role === stop.role && n.name === stop.name);
-    if (index === -1) problems.push(`${at} names ${said}, which its agent tree doesn't have. Fix: name a node of the tree by its role and name, or a slot.`);
+    if (index === -1 && ownControls && CONTROL_ROLES.includes(stop.role)) {
+      const fault = nameFault(stop.name);
+      if (fault) problems.push(`${at} names ${said}, whose name ${fault}`);
+    } else if (index === -1) problems.push(`${at} names ${said}, which its agent tree doesn't have. Fix: name a node of the tree by its role and name, or a slot.`);
     else if (index === 0 && c.agent.focusable === false) problems.push(`${at} names ${said}, which its agent tree marks focusable: false. Fix: leave it out, or make it focusable.`);
     else if (index < read) problems.push(`${at} reaches ${said} after something the agent tree reads after it. Fix: follow the tree's order, which is the order a screen reader reads.`);
     else read = index;
   }
-  if (c.agent.focusable !== false && CONTROL_ROLES.includes(c.agent.role) && !c.focusOrder.some((s) => !("slot" in s) && s.role === c.agent.role && s.name === c.agent.name)) problems.push(`${at} leaves out the ${c.agent.role} "${c.agent.name}", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`);
+  if (c.agent.focusable !== false && CONTROL_ROLES.includes(c.agent.role) && !stops.some((s) => !("slot" in s) && s.role === c.agent.role && s.name === c.agent.name)) problems.push(`${at} leaves out the ${c.agent.role} "${c.agent.name}", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`);
   return problems;
 }
 

@@ -22,7 +22,7 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 
 - `standard/hx/components/<name>.spec.json` specifies a component once: its API (properties, slots, events), states, the tokens each part uses, the claims that apply, its accessibility contract on each platform, conformance cases (an input, what a person sees, what an agent reads in the accessibility tree, and `focusOrder`, the stops Tab reaches in order), and for some, behaviour cases (below). `component.schema.json` is the shape; `checkSpec` in `src/hx-specs.mts` checks the rest (claims equal `appliesTo`, tokens exist, cases use the API, each focus order follows its agent tree, a spec that reports an event says in `accessibility.keyboard` what the keyboard does, and each behaviour case uses what its case draws). Decisions: `docs/decisions/2026-11-14-native-kits.md`, and for the keyboard and focus, `docs/decisions/2026-12-13-keyboard-and-focus.md`.
 - Platforms vendor `dist/hx/components/<name>.spec.json` by hash and render the component by hand; core never generates rendering. A removed or renamed property, value or slot bumps the spec's major version; an added one its minor.
-- A platform that differs says so in the spec's `platforms.<platform>.deviations`, with the reason.
+- A platform that differs says so in the spec's `platforms.<platform>.deviations`, with the reason. Where its Tab stops differ from a case's `focusOrder`, `platforms.<platform>.focusOrder` lists that case's stops there, by case id, and that platform's walk reads those instead.
 
 ## Ouro HX's behaviour cases
 
