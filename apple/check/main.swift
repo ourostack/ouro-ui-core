@@ -44,5 +44,29 @@ expect("\(eyebrow.family) \(eyebrow.weight) \(eyebrow.size) \(eyebrow.textStyle)
 expect("\(cookbook.shadows[.sjShadowSoft]!.layer(.light).radius)", "18.0", "cookbook sjShadowSoft radius, half web's 36px blur")
 expect(String(OuroTokens.theme(.pearl).extras.light.count), "0", "pearl has no extras")
 
+// The bytes no field owns: copied over two backgrounds, only those still differ. SwiftUI can read them as a change, and
+// rebuild every view that reads the value (#272), so what apps keep in the environment has none.
+// Build this without -O: optimised, it no longer sees the gaps in a theme shaped like the one before #272.
+func unusedBytes<Value>(_ value: Value) -> Int {
+    let size = MemoryLayout<Value>.size
+    let copies = [UInt8(0x55), 0xAA].map { background in
+        let copy = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: MemoryLayout<Value>.alignment)
+        copy.initializeMemory(as: UInt8.self, repeating: background, count: size)
+        copy.initializeMemory(as: Value.self, repeating: value, count: 1)
+        return copy
+    }
+    return (0..<size).count { copies[0].load(fromByteOffset: $0, as: UInt8.self) != copies[1].load(fromByteOffset: $0, as: UInt8.self) }
+}
+struct Gap { var on = true; var words = ["a"] }
+expect(String(unusedBytes(Gap())), "7", "unused bytes this check sees after a Bool")
+expect(String(unusedBytes(OuroTokens.theme(.cookbook))), "0", "unused bytes in a theme with a control radius")
+expect(String(unusedBytes(OuroTokens.theme(.pearl))), "0", "unused bytes in a theme")
+expect(String(unusedBytes(OuroTokens.theme(.pearl).light)), "0", "unused bytes in a theme's colours")
+for name in OuroThemeName.allCases { expect(OuroTokens.theme(name).name.rawValue, name.rawValue, "theme name") }
+for corner in [nil, 0, 9999] as [Double?] {
+    let theme = OuroTheme(name: .pearl, light: pearl.light, dark: pearl.dark, radius: 18, controlRadius: corner)
+    expect(String(describing: theme.controlRadius), String(describing: corner), "a theme's control radius as it was given")
+}
+
 if failures > 0 { print("\(failures) failed"); exit(1) }
 print("all Swift token checks passed")
