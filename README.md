@@ -39,6 +39,7 @@ standard/hx/motion-craft.md       Ouro HX's motion and craft rules, tokens and c
 standard/hx/updates.md            Ouro HX's rules for showing an app's update: its own window, never a Sheet, bar or modal
 standard/hx/opens-when-asked.md    Ouro HX: nothing opens over somebody's screen unless they did something to open it, and it stays until they close it
 standard/hx/fewest-taps.md        Ouro HX: an app's main job takes as few taps as it can, with no screen people only tap through
+standard/hx/other-people.md       Ouro HX: who is there now and who did what, in words the other person would use too
 templates/skills/                 reusable Ouro builder skills for motion review and UI stress testing
 standard/hx/components.claims.json  the same claims as data, published as dist/hx/components.claims.json
 standard/hx/behaviour.md          Ouro HX: the behaviour cases each kit replays on its Button, Switch, Select and Dialog, with inputs from a pointer, the keyboard and assistive technology
