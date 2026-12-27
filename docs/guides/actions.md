@@ -160,7 +160,7 @@ An origin is a hint, not proof that a person acted. A program can move the point
   }
   ```
 
-- **Composed UI.** Pass the origin to `personPress(button, confirmed, data, origin)` when your renderer knows it. A2UI's `actionMessage({ ..., origin })` sends it as `metadata.bot_ouroboros_action.origin`.
+- **Composed UI.** Pass the origin to `personPress(button, confirmed, data, origin)` when your renderer knows it. A consequential action takes two presses, and its origin is the confirming one's: the press on the confirm sheet's button, not the press that opened the sheet. A2UI's `actionMessage({ ..., origin })` sends it as `metadata.bot_ouroboros_action.origin`.
 - **Rust.** Set `WorkEventContext::origin` for a person's press, and `work_event_of` puts it on the work event. `check_work_event` refuses an unknown origin, and an origin on an agent's event.
 - **Web, Windows and Android** fill in their own press paths: [ourostack/ouro-ui#6188](https://github.com/ourostack/ouro-ui/issues/6188), [ourostack/ouro-ui-windows#96](https://github.com/ourostack/ouro-ui-windows/issues/96) and [ourostack/ouro-ui-android#103](https://github.com/ourostack/ouro-ui-android/issues/103).
 
