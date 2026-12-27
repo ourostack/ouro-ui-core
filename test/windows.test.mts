@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderAndroid, kotlinName } from "../src/android.mts";
+import { composeSpring, renderAndroid, kotlinName } from "../src/android.mts";
 import { renderApple } from "../src/apple.mts";
 import { THEMES } from "../src/tokens.mts";
-import { csharpName, renderWindowsCs, renderWindowsXaml, SYSTEM_COLORS, WINDOWS_COLORS } from "../src/windows.mts";
+import { csharpName, renderWindowsCs, renderWindowsXaml, springPeriodMs, SYSTEM_COLORS, WINDOWS_COLORS } from "../src/windows.mts";
 
 /** Each theme's block of a generated file: from its start to the next theme or the end. */
 function themeBlocks(text: string, start: (t: string) => RegExp): Map<string, string> {
@@ -218,4 +218,14 @@ test("the C# file names its version, namespace and every theme", async () => {
   // Braces and parentheses balance outside comments and strings, so the file at least has the right shape.
   const code = cs.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/"[^"\n]*"/g, '""');
   for (const [o, c] of [["{", "}"], ["(", ")"]] as const) assert.equal(code.split(o).length, code.split(c).length, `${o}${c} balance`);
+});
+
+test("the spring's Period is 1/ω, so a spring takes its visual duration on Windows", async () => {
+  const cs = await renderWindowsCs("test");
+  const number = (name: string) => Number(new RegExp(`const (?:int|double) ${name} = ([\\d.]+);`).exec(cs)?.[1]);
+  const { stiffness, dampingRatio } = composeSpring(number("VisualDurationMilliseconds") / 1000, number("Bounce"));
+  assert.equal(number("PeriodMilliseconds"), springPeriodMs(stiffness));
+  assert.equal(number("DampingRatio"), dampingRatio);
+  const oscillation = 2 * Math.PI * number("PeriodMilliseconds");
+  assert.ok(Math.abs(oscillation - number("VisualDurationMilliseconds")) <= Math.PI, `one oscillation takes ${oscillation} ms`);
 });

@@ -22,6 +22,14 @@ export const csharpName = (token: string) => {
   return camel.charAt(0).toUpperCase() + camel.slice(1);
 };
 
+/**
+ * What WinUI's `SpringScalarNaturalMotionAnimation.Period` takes, in whole milliseconds: 1/ω, where ω = √stiffness.
+ * Microsoft's page calls it "the time for the Spring to complete a single oscillation", which would be 2π/ω
+ * (https://learn.microsoft.com/uwp/api/windows.ui.composition.springscalarnaturalmotionanimation.period);
+ * windows/spring-check films the spring and finds 1/ω (.github/workflows/windows-spring.yml, #257).
+ */
+export const springPeriodMs = (stiffness: number) => Math.round(1000 / Math.sqrt(stiffness));
+
 /** A C# double literal with at most four decimals. */
 export const cdouble = (x: number) => {
   const s = (Math.round(x * 10000) / 10000).toFixed(4).replace(/0+$/, "").replace(/\.$/, ".0");
@@ -184,8 +192,8 @@ ${doc("ouro.spring.visual-duration", "        ")}        public const int Visual
 ${doc("ouro.spring.bounce", "        ")}        public const double Bounce = ${cdouble(bounce)};
         /// <summary>1 − bounce, for <c>SpringScalarNaturalMotionAnimation.DampingRatio</c>.</summary>
         public const double DampingRatio = ${cdouble(spring.dampingRatio)};
-        /// <summary>The undamped period, 2π / √stiffness, which equals the visual duration; for <c>SpringScalarNaturalMotionAnimation.Period</c>.</summary>
-        public const int PeriodMilliseconds = ${visual};
+        /// <summary>For <c>SpringScalarNaturalMotionAnimation.Period</c>, which is 1 / ω in WinUI, not the time of one oscillation (2π / ω, the visual duration). Measured: ourostack/ouro-ui-core#257.</summary>
+        public const int PeriodMilliseconds = ${springPeriodMs(spring.stiffness)};
     }
 
     /// <summary>Press feedback.</summary>

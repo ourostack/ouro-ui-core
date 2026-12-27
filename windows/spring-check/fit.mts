@@ -1,13 +1,19 @@
 // Reads the samples SpringCheck.exe took and says what WinUI means by a spring's `Period`.
 // A spring of angular frequency ω that `Period` calls P oscillates in 2π/ω. So ω × P is 2π if P is one oscillation, and
-// 1 if P is 1/ω. This fits ω to where the block was drawn and prints ω × P.
+// 1 if P is 1/ω. This fits ω to where the block was drawn and prints ω × P. WinUI's is 1/ω, though Microsoft's
+// page says one oscillation, so this fails when a spring stops matching it, or when Ouro's own no longer takes its visual duration.
 //
-//   node windows/spring-check/fit.mts samples.json
+//   node windows/spring-check/fit.mts samples.json <the visual duration, in milliseconds>
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export type Reading = { name: string; periodMilliseconds: number; dampingRatio: number; from: number; to: number; samples: [number, number][] };
 export type Fit = { omega: number; startMs: number; rms: number };
+
+/** The two meanings are a factor of 6.28 apart; a tenth leaves room for a runner that draws few frames of a quick spring. */
+const TOLERANCE = 0.1;
+/** Of 350 px travelled. A spring that isn't this shape, such as a block that never moved, is much further off. */
+const MAX_RMS = 12;
 
 /** Where a spring released from rest is, `t` seconds on. Damping ratio below 1. */
 export function springAt(from: number, to: number, omega: number, zeta: number, t: number): number {
@@ -62,6 +68,32 @@ export function report(readings: Reading[]): string {
   return lines.join("\n");
 }
 
+/** What is wrong with the readings, one line each: a film that can't be trusted, a spring that isn't 1/ω, Ouro's off its pace. */
+export function problems(readings: Reading[], visualDurationMs: number): string[] {
+  const out: string[] = [];
+  if (!readings.some((r) => r.name === "OuroTokens.Spring")) out.push("Ouro's own spring wasn't filmed.");
+  for (const r of readings) {
+    const first = r.samples[0]?.[1];
+    if (first === undefined || Math.abs(first - r.from) > 2) {
+      out.push(`${r.name}: the film starts at ${first}, not ${r.from}, so it can't be judged.`);
+      continue;
+    }
+    const { omega, rms } = fitOmega(r);
+    const product = (omega * r.periodMilliseconds) / 1000;
+    if (rms > MAX_RMS) out.push(`${r.name}: no spring of damping ${r.dampingRatio} fits what was drawn (${rms.toFixed(1)} px off).`);
+    if (Math.abs(product - 1) > TOLERANCE) out.push(`${r.name}: ω × Period is ${product.toFixed(3)}, not 1.`);
+    const drawnMs = (2000 * Math.PI) / omega;
+    if (r.name === "OuroTokens.Spring" && Math.abs(drawnMs / visualDurationMs - 1) > TOLERANCE) out.push(`${r.name}: takes ${drawnMs.toFixed(0)} ms, not its visual duration of ${visualDurationMs} ms.`);
+  }
+  return out;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(report(JSON.parse(readFileSync(process.argv[2]!, "utf8")) as Reading[]));
+  const readings = JSON.parse(readFileSync(process.argv[2]!, "utf8")) as Reading[];
+  const visualDurationMs = Number(process.argv[3]);
+  if (!(visualDurationMs > 0)) throw new Error("Give the visual duration in milliseconds after the samples' path.");
+  console.log(report(readings));
+  const wrong = problems(readings, visualDurationMs);
+  for (const line of wrong) console.log(`\n${line}`);
+  if (wrong.length) process.exitCode = 1;
 }

@@ -61,12 +61,6 @@ partial class App : Application
             await Task.Delay(2000);
 
             var compositor = ElementCompositionPreview.GetElementVisual(root).Compositor;
-            var block = compositor.CreateSpriteVisual();
-            block.Size = new Vector2(Block, 80);
-            block.Offset = new Vector3(From, 100, 0);
-            block.Brush = compositor.CreateColorBrush(Microsoft.UI.Colors.Red);
-            ElementCompositionPreview.SetElementChildVisual(root, block);
-
             var origin = new Native.Point();
             Native.ClientToScreen(WinRT.Interop.WindowNative.GetWindowHandle(window), ref origin);
             var scale = (float)root.XamlRoot.RasterizationScale;
@@ -74,8 +68,12 @@ partial class App : Application
             var readings = new List<Reading>();
             foreach (var c in Cases)
             {
-                block.StopAnimation("Offset.X");
+                // A new block each time: a stopped one stays where its last spring left it, even with its old Offset set again.
+                var block = compositor.CreateSpriteVisual();
+                block.Size = new Vector2(Block, 80);
                 block.Offset = new Vector3(From, 100, 0);
+                block.Brush = compositor.CreateColorBrush(Microsoft.UI.Colors.Red);
+                ElementCompositionPreview.SetElementChildVisual(root, block);
                 await Task.Delay(700);
 
                 var spring = compositor.CreateSpringScalarAnimation();

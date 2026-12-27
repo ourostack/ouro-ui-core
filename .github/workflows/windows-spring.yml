@@ -49,9 +49,11 @@ jobs:
       - name: Fit ω to what was drawn
         run: |
           $os = Get-CimInstance Win32_OperatingSystem
-          $table = node windows/spring-check/fit.mts samples.json
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $visual = [regex]::Match((Get-Content dist/windows/OuroTokens.cs -Raw), 'VisualDurationMilliseconds = (\d+);').Groups[1].Value
+          $table = node windows/spring-check/fit.mts samples.json $visual
+          $code = $LASTEXITCODE
           @("$($os.Caption), build $($os.BuildNumber)", "") + $table | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with:
