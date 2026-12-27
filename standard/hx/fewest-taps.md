@@ -27,10 +27,10 @@ Fewer taps never means a page that closes or sends by itself: a page stays until
 
 A review shows what it found and the builder decides. It never fails a build.
 
-- **A script can count the steps.** It can't tell which one to question: a payment page and a pointless page both let you straight through. So the question goes to a reader who sees the whole job in order, one picture per step. A picture of each screen by itself doesn't show it either.
-- **Web:** Ouro Feel's [critic](https://github.com/ourostack/ouro-ui/blob/main/feel/README.md#the-critic) asks it of a recording, or a folder of pictures in order.
-- **Apple:** save each step as `Main job 1: …`, and the [review before a build goes out](https://github.com/ourostack/ouro-ui-apple/blob/main/docs/ouro-feel/taste-rubric.md) counts them and asks.
-- **Windows and Android:** take a picture of each step and give the folder to the critic.
+- **A script can count the steps.** It can't tell which one to question: a payment page and a pointless page both let you straight through. So the question goes to a reader who sees the whole job in order: the screen the app opens on, before any tap, then one picture after each tap. A picture of each screen by itself doesn't show it either.
+- **Web:** Ouro Feel's [critic](https://github.com/ourostack/ouro-ui/blob/main/feel/README.md#the-critic) asks it of a recording, or of a folder of pictures named by number (`1.png`, `2.png`).
+- **Apple:** save each step as `Main job 1: …`, `Main job 2: …`, and the [review before a build goes out](https://github.com/ourostack/ouro-ui-apple/blob/main/docs/ouro-feel/taste-rubric.md) counts them and asks about each step between the first and the last. Asked about the first one too, a reader faulted a basket for being a basket, so question the opening screen yourself.
+- **Windows and Android:** take the same numbered pictures of each step and give the folder to the same critic. From a checkout of [ouro-ui](https://github.com/ourostack/ouro-ui), run `node feel/critic/critic.mts <folder> --out <report folder> --note "<what the app is>"`. It asks a model through the Copilot CLI, so use made-up data.
 
 ## Prior art
 
