@@ -1,0 +1,133 @@
+name: Release auto
+
+# Releases core by itself. When CI passes on main (after a merge, or on its six-hourly schedule) and something core ships has
+# changed since the newest release, this releases it (scripts/next-release.mts says what counts). A merge used to wait for
+# somebody to bump the version and push the tag, and three of them waited unnoticed (#248).
+#   - main already holds a newer version, because a pull request chose it: tag the commit CI passed on.
+#   - otherwise: merge a "Release vX.Y.Z" pull request with the next patch, once CI passes on it, and tag the merge.
+# Then it runs Release on the tag and waits for it. A push made with this workflow's own token starts no other workflow, so it
+# starts CI and Release by dispatch. A run that fails opens one issue, and the next run tries again: Release again on the same
+# tag while main hasn't moved, and the next patch once it has, since a tag never picks up a fix.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer run waits for this one, and replaces any other that is waiting.
+concurrency:
+  group: release-auto
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' || github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: write # start CI on the release branch, and Release on the tag
+      contents: write # push the release branch and the tag, and merge
+      issues: write # say when a release didn't go out
+      pull-requests: write # open and merge the release pull request
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: next
+        name: Decide the next release
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            echo "main has moved past this commit, and the end of the newer one's CI starts this again." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          newest="$(git for-each-ref --sort=-version:refname --count=1 --format='%(refname:short)' 'refs/tags/v*.*.*')"
+          # A tag pushed by hand starts Release itself, so let that run end before judging whether the tag is released.
+          running="$(gh run list --workflow release.yml --branch "$newest" --json databaseId,status --jq '[.[] | select(.status != "completed")][0].databaseId // empty')"
+          [ -z "$running" ] || gh run watch "$running" --interval 30 > /dev/null
+          tags="$(gh api "repos/$GH_REPO/releases" --paginate --jq '.[] | select(.draft == false) | .tag_name')"
+          next="$(node scripts/next-release.mts decide "$(grep -xF "$newest" <<< "$tags" || true)")"
+          echo "$next" | tee -a "$GITHUB_STEP_SUMMARY"
+          for key in newest action version; do echo "$key=$(jq -r ".$key" <<< "$next")" >> "$GITHUB_OUTPUT"; done
+      - name: Merge the version, when main doesn't hold it yet
+        if: steps.next.outputs.action == 'bump'
+        env:
+          NEWEST: ${{ steps.next.outputs.newest }}
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          branch="release/v$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -q -C "$branch"
+          node scripts/next-release.mts bump "$VERSION"
+          { echo "Version strings only. This releases what merged since $NEWEST:"; echo; git log --first-parent --format='- %s' "$NEWEST..origin/main"; } > "$RUNNER_TEMP/body.md"
+          git commit -qam "Release v$VERSION"
+          git push -q --force origin "$branch"
+          head="$(git rev-parse HEAD)"
+          if [ "$(gh pr list --head "$branch" --json number --jq length)" = 0 ]; then
+            gh pr create --base main --head "$branch" --title "Release v$VERSION" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          gh workflow run ci.yml --ref "$branch"
+          run=""
+          for _ in $(seq 30); do
+            run="$(gh run list --workflow ci.yml --event workflow_dispatch --commit "$head" --json databaseId --jq '.[0].databaseId // empty')"
+            [ -z "$run" ] || break
+            sleep 10
+          done
+          [ -n "$run" ] || { echo "::error::CI never started on $branch."; exit 1; }
+          gh run watch "$run" --exit-status --interval 30 > /dev/null || { echo "::error::CI failed on $branch: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"; exit 1; }
+          # GitHub credits the bot in a squash message it writes itself, and main's rules refuse that line, so say the message.
+          number="$(gh pr view "$branch" --json number --jq .number)"
+          gh pr merge "$number" --squash --match-head-commit "$head" --subject "Release v$VERSION (#$number)" --body-file "$RUNNER_TEMP/body.md"
+          merged="$(gh pr view "$number" --json mergeCommit --jq .mergeCommit.oid)"
+          git fetch -q origin main
+          git switch -q --detach "$merged"
+      - name: Tag it
+        if: steps.next.outputs.action == 'tag' || steps.next.outputs.action == 'bump'
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          test "$(node -p 'require("./package.json").version')" = "$VERSION"
+          git tag "v$VERSION"
+          git push -q origin "refs/tags/v$VERSION"
+      - name: Run Release on the tag
+        if: steps.next.outputs.action != '' && steps.next.outputs.action != 'none'
+        env:
+          TAG: v${{ steps.next.outputs.version }}
+        run: |
+          before="$(gh run list --workflow release.yml --branch "$TAG" --json databaseId --jq '[.[].databaseId] | max // 0')"
+          gh workflow run release.yml --ref "$TAG"
+          run=""
+          for _ in $(seq 30); do
+            sleep 10
+            run="$(gh run list --workflow release.yml --branch "$TAG" --json databaseId --jq "[.[].databaseId | select(. > $before)][0] // empty")"
+            [ -z "$run" ] || break
+          done
+          [ -n "$run" ] || { echo "::error::Release never started on $TAG."; exit 1; }
+          gh run watch "$run" --exit-status --interval 30 > /dev/null || { echo "::error::Release failed on $TAG: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"; exit 1; }
+          echo "Released $TAG." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Open one issue when a release didn't go out, and close it when one does
+        if: always()
+        env:
+          OUTCOME: ${{ job.status }}
+          ACTION: ${{ steps.next.outputs.action }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: A core release didn't go out by itself
+        run: |
+          issue="$(gh issue list --state open --limit 200 --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          if [ "$OUTCOME" != success ]; then
+            body="The run says which step stopped: $RUN. The next run of Release auto tries again; fix the cause on main."
+            if [ -n "$issue" ]; then gh issue comment "$issue" --body "$body"; else gh issue create --title "$TITLE" --body "$body"; fi
+          elif [ -n "$issue" ] && [ -n "$ACTION" ]; then
+            gh issue close "$issue" --comment "The newest release is out: $RUN"
+          fi
