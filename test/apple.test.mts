@@ -94,7 +94,7 @@ test("every theme carries its heading's font families, aliases resolved", async 
 
 test("a theme's control radius is nil until it sets ouro.control-radius, and Cookbook's is a capsule", async () => {
   const swift = await renderApple("test");
-  assert.match(swift, /public let controlRadius: Double\?/);
+  assert.match(swift, /public var controlRadius: Double\?/);
   const radii: Record<string, string> = { pearl: "nil", cookbook: "9999.0", abyss: "nil", brass: "nil", chart: "nil", coral: "nil" };
   for (const [theme, radius] of Object.entries(radii)) {
     const block = swift.slice(swift.indexOf(`public static let ${theme} = OuroTheme(`));
