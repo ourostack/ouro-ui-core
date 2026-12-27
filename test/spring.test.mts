@@ -17,6 +17,7 @@ test("the web's --ouro-ease-spring is the spring its tokens' description says it
     samples: points.map((x, i) => [(i * total) / (points.length - 1), x]),
   });
   assert.ok(fit.rms < 0.002, `the curve isn't a spring of that bounce: ${fit.rms} off`);
+  assert.ok(Math.abs(fit.startMs) < 1, `the curve starts ${fit.startMs} ms late`);
   const drawn = (2000 * Math.PI) / fit.omega;
   const said = Number(/--ouro-ease-spring is slower, a (\d+) ms spring/.exec(raw.get("ouro.spring.visual-duration")!.$description!)?.[1]);
   assert.ok(Math.abs(drawn - said) < 5, `the curve is a ${drawn.toFixed(1)} ms spring, and the description says ${said}`);
