@@ -150,8 +150,22 @@ jobs:
       - name: Type-check OuroTokens.swift in Swift 6 mode and check named tokens
         run: pnpm apple:check
 
+  spec-kits:
+    # Another repository's merge can make a spec's note wrong, so this runs on main's schedule, never on a pull request or a push. While it fails, Release auto skips its scheduled retry; a push still releases.
+    name: spec notes on the kits
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Each component spec says which native kits have it
+        run: node scripts/spec-kits.mts --check
+
   red-main:
-    needs: [attribution, parity, test, rust-ax-core, rust-advisories, apple]
+    needs: [attribution, parity, test, rust-ax-core, rust-advisories, apple, spec-kits]
     if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
