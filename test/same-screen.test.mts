@@ -302,7 +302,7 @@ test("the list journey's screen is Ouro HX's components as their specs define th
   const rows = list.screen.content.find((c) => c.component === "item-group")?.slots?.items ?? [];
   assert.ok(rows.length >= 3 && rows.every((r) => r.events?.includes("press")), "every row is pressable, so Tab reaches it (item.spec.json: a row with a press handler is one button)");
   assert.deepEqual(list.steps.map((s) => s.key ?? null), [null, "Tab", "Enter", "Tab", "Tab", "Shift+Tab"]);
-  assert.deepEqual(Object.keys(list.platforms), ["apple"]);
+  assert.deepEqual(Object.keys(list.platforms), ["apple", "windows"]);
 });
 
 test("the CLI exits 0 when nothing fails, 1 when a difference does, and 2 when the files can't be compared", async () => {
