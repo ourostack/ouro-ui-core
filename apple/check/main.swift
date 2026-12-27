@@ -46,6 +46,7 @@ expect(String(OuroTokens.theme(.pearl).extras.light.count), "0", "pearl has no e
 
 // The bytes no field owns: copied over two backgrounds, only those still differ. SwiftUI can read them as a change, and
 // rebuild every view that reads the value (#272), so what apps keep in the environment has none.
+// Build this without -O: optimised, it no longer sees the gaps in a theme shaped like the one before #272.
 func unusedBytes<Value>(_ value: Value) -> Int {
     let size = MemoryLayout<Value>.size
     let copies = [UInt8(0x55), 0xAA].map { background in
