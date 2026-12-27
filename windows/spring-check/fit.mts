@@ -1,0 +1,67 @@
+// Reads the samples SpringCheck.exe took and says what WinUI means by a spring's `Period`.
+// A spring of angular frequency ω that `Period` calls P oscillates in 2π/ω. So ω × P is 2π if P is one oscillation, and
+// 1 if P is 1/ω. This fits ω to where the block was drawn and prints ω × P.
+//
+//   node windows/spring-check/fit.mts samples.json
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+export type Reading = { name: string; periodMilliseconds: number; dampingRatio: number; from: number; to: number; samples: [number, number][] };
+export type Fit = { omega: number; startMs: number; rms: number };
+
+/** Where a spring released from rest is, `t` seconds on. Damping ratio below 1. */
+export function springAt(from: number, to: number, omega: number, zeta: number, t: number): number {
+  if (t <= 0) return from;
+  const wd = omega * Math.sqrt(1 - zeta * zeta);
+  return to + (from - to) * Math.exp(-zeta * omega * t) * (Math.cos(wd * t) + ((zeta * omega) / wd) * Math.sin(wd * t));
+}
+
+const rmsOf = (r: Reading, omega: number, startMs: number) =>
+  Math.sqrt(r.samples.reduce((sum, [ms, x]) => sum + (x - springAt(r.from, r.to, omega, r.dampingRatio, (ms - startMs) / 1000)) ** 2, 0) / r.samples.length);
+
+/** The best start for one ω: the animation starts a few frames after the call, so each fit finds its own, up to 300 ms. */
+export function fitStart(r: Reading, omega: number): Fit {
+  let best: Fit = { omega, startMs: 0, rms: Infinity };
+  for (let step = 10, low = 0, high = 300; step >= 0.1; step /= 10) {
+    for (let start = low; start <= high; start += step) {
+      const rms = rmsOf(r, omega, start);
+      if (rms < best.rms) best = { omega, startMs: start, rms };
+    }
+    low = best.startMs - step;
+    high = best.startMs + step;
+  }
+  return best;
+}
+
+/** The ω that fits best, searched from ω × P = 0.3 to 20 so that neither meaning is favoured. */
+export function fitOmega(r: Reading): Fit {
+  const seconds = r.periodMilliseconds / 1000;
+  let best: Fit = { omega: 0, startMs: 0, rms: Infinity };
+  let low = 0.3;
+  let high = 20;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const ratio = (high / low) ** (1 / 80);
+    for (let i = 0; i <= 80; i += 1) {
+      const fit = fitStart(r, (low * ratio ** i) / seconds);
+      if (fit.rms < best.rms) best = fit;
+    }
+    low = (best.omega * seconds) / ratio;
+    high = best.omega * seconds * ratio;
+  }
+  return best;
+}
+
+export function report(readings: Reading[]): string {
+  const lines = ["| Spring | Period | Damping | Samples | ω × Period | Off by (rms) | Off if Period is 1/ω | Off if Period is 2π/ω |", "| --- | --- | --- | --- | --- | --- | --- | --- |"];
+  for (const r of readings) {
+    const seconds = r.periodMilliseconds / 1000;
+    const fit = fitOmega(r);
+    const px = (x: number) => `${x.toFixed(1)} px`;
+    lines.push(`| ${r.name} | ${r.periodMilliseconds} ms | ${r.dampingRatio} | ${r.samples.length} | ${(fit.omega * seconds).toFixed(3)} | ${px(fit.rms)} | ${px(fitStart(r, 1 / seconds).rms)} | ${px(fitStart(r, (2 * Math.PI) / seconds).rms)} |`);
+  }
+  return lines.join("\n");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  console.log(report(JSON.parse(readFileSync(process.argv[2]!, "utf8")) as Reading[]));
+}
