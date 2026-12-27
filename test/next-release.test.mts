@@ -52,6 +52,9 @@ test("Release can be started on a tag, and Release auto starts it, since a tag p
   const auto = await read(".github/workflows/release-auto.yml");
   assert.match(auto, /workflows: \[CI\]/);
   assert.match(auto, /gh workflow run release\.yml --ref "\$TAG"/);
+  // The rules count only the pull request's own CI run, which GitHub holds for approval (#251).
+  assert.match(auto, /--event pull_request --commit "\$head"/);
+  assert.match(auto, /actions\/runs\/\$run\/approve/);
   // Without a message of its own the squash credits the bot, which main's rules refuse.
   assert.match(auto, /gh pr merge .*--subject .*--body-file /);
 });
