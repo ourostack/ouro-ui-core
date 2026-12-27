@@ -21,6 +21,15 @@ These screens are worth their tap, so leave them alone:
 - one that shows what something costs before it's paid, or what will be lost before it's gone for good;
 - one people came to read.
 
+## Before you take a page away
+
+Ask what it was quietly doing. The page Poopalz took out did two jobs nobody had listed ([what that taught](https://github.com/ourostack/ouro-ui/issues/7235)):
+
+- **It caught stray taps.** With it gone, a second fast tap, or a tap that only stops something moving, must not send.
+- **It hid the wait.** With it gone, the button itself has to show that the job is under way.
+
+Then look at the screen that took its contents, at the largest text and with the keyboard up. What people are about to send mustn't change as they tap.
+
 Fewer taps never means a page that closes or sends by itself: a page stays until somebody closes it or finishes it (`OA-05` in [things open and close when asked](opens-when-asked.md)). Nor does it mean one crowded screen: if moving something makes the screen before harder to understand, ask first whether anybody needs it at all.
 
 ## How a review uses it
