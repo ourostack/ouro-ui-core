@@ -1,1 +1,2 @@
-test/fixtures/actions/generated/** text eol=lf
+# LF everywhere, on Windows too: generated files are compared byte for byte.
+* text=auto eol=lf
