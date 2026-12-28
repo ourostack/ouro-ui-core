@@ -4,7 +4,7 @@ import { line, readKits, releaseSet, render } from "../scripts/release-sets.mts"
 
 test("a release set exists only when every part of every kit meets one core line", () => {
   assert.equal(line("v0.19.3"), "v0.19");
-  assert.equal(line("v1.4.0"), "v1");
+  assert.equal(line("v1.4.0"), "v1.4");
   assert.throws(() => line("main"), /not a release tag/);
   const aligned = releaseSet({ web: { tag: "v1.3.0", core: { tokens: "v0.19.0", tree: "v0.19.2" } }, android: { tag: "v0.3.0", core: { core: "v0.19.1" } } });
   assert.deepEqual(aligned, { set: { core: "v0.19", kits: { web: "v1.3.0", android: "v0.3.0" } }, behind: [] });
@@ -12,7 +12,9 @@ test("a release set exists only when every part of every kit meets one core line
   assert.equal(apart.set, null);
   assert.deepEqual(apart.behind, ["web v1.3.0 actions meets core v0.17.6, not v0.19", "apple v1.2.0 tokens meets core v0.14.0, not v0.19"]);
   // A 1.x line is newer than any 0.x line.
-  assert.deepEqual(releaseSet({ a: { tag: "v1.0.0", core: { core: "v1.2.0" } }, b: { tag: "v2.0.0", core: { core: "v0.20.0" } } }).behind, ["b v2.0.0 core meets core v0.20.0, not v1"]);
+  assert.deepEqual(releaseSet({ a: { tag: "v1.0.0", core: { core: "v1.2.0" } }, b: { tag: "v2.0.0", core: { core: "v0.20.0" } } }).behind, ["b v2.0.0 core meets core v0.20.0, not v1.2"]);
+  // Core 1.15 began refusing a tree that 1.14 accepts, so two 1.x minors make no set, and 1.14 is newer than 1.9.
+  assert.deepEqual(releaseSet({ a: { tag: "v1.0.0", core: { core: "v1.14.0" } }, b: { tag: "v2.0.0", core: { core: "v1.9.0" } } }), { set: null, behind: ["b v2.0.0 core meets core v1.9.0, not v1.14"] });
 });
 
 test("the kits are read from each repository's newest release, and a file that names no core tag fails with its path", async () => {
