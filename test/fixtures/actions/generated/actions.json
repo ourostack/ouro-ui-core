@@ -94,7 +94,7 @@
           "label": "Quantity",
           "description": "How many or how much.",
           "optional": true,
-          "min": 0,
+          "exclusiveMinimum": 0,
           "kind": "number"
         },
         "unit": {

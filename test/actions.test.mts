@@ -129,7 +129,7 @@ test("the input schema: types, descriptions, minimum, required only what is requ
     type: "object",
     properties: {
       name: { type: "string", description: 'What to buy, as the person said it, such as "oat milk".' },
-      quantity: { type: "number", description: "How many or how much.", minimum: 0 },
+      quantity: { type: "number", description: "How many or how much.", exclusiveMinimum: 0 },
       unit: { type: "string", description: "The unit of the quantity, such as g, cups or cans." },
       idempotencyKey: { type: "string", description: "Send the same key again when retrying this exact call, and the item is added once." },
     },
@@ -146,7 +146,7 @@ test("the CLI projection is a defineCommand definition: args, optional flags, ef
     effect: "private",
     args: [{ name: "name", description: 'What to buy, as the person said it, such as "oat milk".', required: true }],
     flags: {
-      quantity: { type: "number", description: "How many or how much.", min: 0 },
+      quantity: { type: "number", description: "How many or how much.", exclusiveMinimum: 0 },
       unit: { type: "string", description: "The unit of the quantity, such as g, cups or cans." },
       "idempotency-key": { type: "string", description: "Send the same key again when retrying this exact call, and the item is added once." },
     },
@@ -1222,6 +1222,39 @@ test("a default must fit its field: its type, enum values, min and max, maxLengt
   assert.throws(at({ e: field.enum({ label: "E", description: "e", values: ["small", "large"], optional: true, default: "medium" as never }) }), /"e": default "medium" is not one of its values\. Fix: one of "small", "large", or drop default\./);
   assert.throws(at({ s: field.string({ label: "S", description: "s", maxLength: 3, optional: true, default: "oat milk" }) }), /"s": default is 8 characters, over maxLength 3\. Fix:/);
   assert.throws(at({ s: field.string({ label: "S", description: "s", pattern: "^[a-z]+$", optional: true, default: "Oat" }) }), /"s": default "Oat" doesn't match pattern \^\[a-z\]\+\$\. Fix:/);
+});
+
+test("exclusiveMinimum: a number must be more than it, in every schema, and a declaration that can't hold is refused with the fix", () => {
+  const at = (n: unknown) => () => defineAction({ ...base, input: { n } as never });
+  const words = { label: "N", description: "n", optional: true } as const;
+  assert.throws(at(field.number({ ...words, min: 0, exclusiveMinimum: 0 })), /"n": has both min and exclusiveMinimum, two lower limits\. Fix: min for "at least", or exclusiveMinimum for "more than"\./);
+  assert.throws(at(field.number({ ...words, exclusiveMinimum: "0" as never })), /"n": exclusiveMinimum is "0"\. Fix: a number the value must be more than/);
+  assert.throws(at(field.integer({ ...words, exclusiveMinimum: 0.5 })), /"n": exclusiveMinimum is 0\.5\. Fix: a whole number/);
+  assert.throws(at(field.number({ ...words, exclusiveMinimum: 5, max: 5 })), /"n": max 5 leaves no value more than exclusiveMinimum 5\./);
+  assert.throws(at(field.string({ ...words, exclusiveMinimum: 0 } as never)), /"n": exclusiveMinimum is only for a number or integer field\./);
+  assert.throws(at(field.number({ ...words, exclusiveMinimum: 0, default: 0 })), /"n": default 0 is not more than exclusiveMinimum 0\. Fix: a default above 0/);
+  assert.doesNotThrow(at(field.number({ ...words, exclusiveMinimum: 0, max: 10, default: 0.5 })));
+  // Inside a list too, where only the schemas carry it.
+  const nested = defineAction({ ...base, input: { ns: field.list({ ...words, protocolOnly: true, of: field.integer({ label: "N", description: "n", exclusiveMinimum: 0 }) }) } });
+  assert.deepEqual(inputSchema(nested).properties["ns"], { type: "array", description: "n", items: { type: "integer", description: "n", exclusiveMinimum: 0 } });
+});
+
+test("the Swift refuses a value that isn't more than exclusiveMinimum: before the handler, and before a consequential intent asks", () => {
+  const scale = (consent: "write" | "consequential") =>
+    defineAction({
+      ...base,
+      consent,
+      ...(consent === "consequential" ? { confirm: "Scale it?" } : {}),
+      input: { factor: field.number({ label: "Scale", description: "The factor.", exclusiveMinimum: 0 }), extra: field.integer({ label: "Extra", description: "More.", optional: true, exclusiveMinimum: -2 }) },
+    } as never);
+  const swift = (consent: "write" | "consequential") => renderActions(defineActions("scaling", [scale(consent)])).get("OuroActions.swift")!;
+  const write = swift("write");
+  assert.match(write, /try check\(input\)\n {8}return try await perform\(input\)/);
+  assert.match(write, /if !\(input\.factor > 0\) \{\n {12}throw OuroActionOutOfRange\(action: id, field: "factor", message: "Scale must be more than 0\."\)/);
+  assert.match(write, /if let value = input\.extra, !\(value > -2\) \{/);
+  const asks = swift("consequential");
+  const check = asks.indexOf("Action.check(self.input)");
+  assert.ok(check > 0 && check < asks.indexOf("requestConfirmation("), "the check comes before the question");
 });
 
 test("a default that fits is accepted for each kind, a nullable one too", () => {

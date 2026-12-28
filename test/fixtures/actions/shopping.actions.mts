@@ -33,7 +33,7 @@ export const addShoppingListItem = defineAction({
   errors: [{ code: "name-too-long", means: "The item's name is over 200 characters.", fix: "Send the item's name alone, and put any detail in quantity and unit." }],
   input: {
     name: field.string({ label: "Item", description: "What to buy, as the person said it, such as \"oat milk\".", arg: true, ask: "What should I add to your list?" }),
-    quantity: field.number({ label: "Quantity", description: "How many or how much.", optional: true, min: 0 }),
+    quantity: field.number({ label: "Quantity", description: "How many or how much.", optional: true, exclusiveMinimum: 0 }),
     unit: field.string({ label: "Unit", description: "The unit of the quantity, such as g, cups or cans.", optional: true }),
     idempotencyKey: field.string({ label: "Idempotency key", description: "Send the same key again when retrying this exact call, and the item is added once.", optional: true, protocolOnly: true }),
   },
