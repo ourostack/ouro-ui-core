@@ -125,6 +125,23 @@ func check() async throws {
     _ = await session.perform("addShoppingListItem", input: .object(["name": .string("eggs")]))
     expect(recorded.isEmpty && calls.last?.name == "eggs", "Reins runs the handler with no record")
 
+    // quantity is exclusiveMinimum: 0, so every door refuses 0 and less before the handler, and 0.5 or none passes.
+    let handled = calls.count
+    let refused = OuroActionOutOfRange(action: "add_shopping_list_item", field: "quantity", message: "Quantity must be more than 0.")
+    for quantity in [0, -1, Double.nan] {
+        let input = AddShoppingListItemInput(name: "flour", quantity: quantity)
+        do {
+            _ = try await AddShoppingListItemAction.press(input, origin: .pointer)
+            expect(false, "a press ran with quantity \(quantity)")
+        } catch let error as OuroActionOutOfRange {
+            expect(error == refused, "the refusal names the field and its limit")
+        }
+    }
+    let none = await session.perform("addShoppingListItem", input: .object(["name": .string("eggs"), "quantity": .number(0)]))
+    expect(!none.ok && calls.count == handled, "Reins refuses quantity 0, and no refused call reaches the handler")
+    _ = try await AddShoppingListItemAction.press(AddShoppingListItemInput(name: "flour", quantity: 0.5), origin: .pointer)
+    expect(calls.count == handled + 1 && calls.last?.quantity == 0.5, "a quantity just above the limit runs the handler")
+
     // A press that fails hands its error to failed, and the record hears it too.
     struct Broken: Error {}
     var failedWith: [String] = []

@@ -57,7 +57,7 @@
         "quantity": {
           "type": "number",
           "description": "How many or how much.",
-          "min": 0
+          "exclusiveMinimum": 0
         },
         "unit": {
           "type": "string",

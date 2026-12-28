@@ -76,6 +76,16 @@ public struct OuroActionNotBound: Error, Sendable, Equatable {
     public let action: String
 }
 
+/// An input value outside its field's declared limit, refused before the handler runs. Siri and Shortcuts show
+/// the person `message`.
+public struct OuroActionOutOfRange: Error, Sendable, Equatable, CustomLocalizedStringResourceConvertible {
+    public let action: String
+    public let field: String
+    public let message: String
+
+    public var localizedStringResource: LocalizedStringResource { "\(message)" }
+}
+
 /// The "shopping" action set.
 public enum OuroActions {
     public static let consent: [String: OuroActionConsent] = [
@@ -315,7 +325,15 @@ public enum AddShoppingListItemAction {
     /// The handler alone, with no door and no record: what Reins, the test door, calls.
     public static func run(_ input: AddShoppingListItemInput) async throws -> AddShoppingListItemOutput {
         guard let perform else { throw OuroActionNotBound(action: id) }
+        try check(input)
         return try await perform(input)
+    }
+
+    /// Throws OuroActionOutOfRange for a value outside its field's declared limit. A value left out passes.
+    public static func check(_ input: AddShoppingListItemInput) throws {
+        if let value = input.quantity, !(value > 0) {
+            throw OuroActionOutOfRange(action: id, field: "quantity", message: "Quantity must be more than 0.")
+        }
     }
 }
 
