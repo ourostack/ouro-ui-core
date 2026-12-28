@@ -33,11 +33,11 @@ export interface Kit {
   core: Record<string, string>;
 }
 
-/** A tag's minor line, `v0.19.3` → `v0.19`; from 1.0 the major line, `v1.4.0` → `v1`. */
+/** A tag's minor line, `v0.19.3` → `v0.19`. Core 1.x minors differ in the trees they accept, so a major is too wide. */
 export const line = (tag: string): string => {
   const m = /^v(\d+)\.(\d+)\.\d+/.exec(tag);
   if (!m) throw new Error(`${tag} is not a release tag such as v0.19.0`);
-  return m[1] === "0" ? `v0.${m[2]}` : `v${m[1]}`;
+  return `v${m[1]}.${m[2]}`;
 };
 
 /**
@@ -49,7 +49,7 @@ export function releaseSet(kits: Record<string, Kit>): { set: { core: string; ki
   const lines = [...new Set(parts.map((p) => p.line))];
   if (lines.length === 1) return { set: { core: lines[0]!, kits: Object.fromEntries(Object.entries(kits).map(([name, kit]) => [name, kit.tag])) }, behind: [] };
   const order = (l: string) => l.slice(1).split(".").map(Number);
-  const newest = lines.sort((a, b) => { const [x, y] = [order(a), order(b)]; return x[0]! - y[0]! || (x[1] ?? 0) - (y[1] ?? 0); }).at(-1)!;
+  const newest = lines.sort((a, b) => { const [x, y] = [order(a), order(b)]; return x[0]! - y[0]! || x[1]! - y[1]!; }).at(-1)!;
   return { set: null, behind: parts.filter((p) => p.line !== newest).map((p) => `${p.name} ${kits[p.name]!.tag} ${p.part} meets core ${p.tag}, not ${newest}`) };
 }
 

@@ -71,7 +71,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -q -C "$branch"
           node scripts/next-release.mts bump "$VERSION"
-          { echo "Version strings only. This releases what merged since $NEWEST:"; echo; git log --first-parent --format='- %s' "$NEWEST..origin/main"; } > "$RUNNER_TEMP/body.md"
+          # The release carries the newest release set. A kit that cannot be read keeps the last one; it must not stop core.
+          timeout 120 node scripts/release-sets.mts > /dev/null || echo "::warning::release-sets.json was not refreshed; it keeps the last release set."
+          { echo "Version strings and release-sets.json only. This releases what merged since $NEWEST:"; echo; git log --first-parent --format='- %s' "$NEWEST..origin/main"; } > "$RUNNER_TEMP/body.md"
           git commit -qam "Release v$VERSION"
           git push -q --force origin "$branch"
           head="$(git rev-parse HEAD)"

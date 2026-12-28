@@ -58,3 +58,8 @@ test("Release can be started on a tag, and Release auto starts it, since a tag p
   // Without a message of its own the squash credits the bot, which main's rules refuse.
   assert.match(auto, /gh pr merge .*--subject .*--body-file /);
 });
+
+test("a release refreshes the release set before it commits, and a kit that can't be read doesn't stop it", async () => {
+  const auto = await read(".github/workflows/release-auto.yml");
+  assert.match(auto, /next-release\.mts bump "\$VERSION"\n(?: +#.*\n)* +timeout \d+ node scripts\/release-sets\.mts > \/dev\/null \|\| echo "::warning::[^\n]*\n[\s\S]*?git commit -qam "Release v\$VERSION"/);
+});
