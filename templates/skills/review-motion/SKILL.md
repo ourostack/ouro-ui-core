@@ -33,7 +33,7 @@ On a pull request to Ouro HX for web, CI runs the checks the standard's Coverage
 
 ## What needs your judgement
 
-No check holds these yet, or their check only reports: `MC-01`, `MC-02`, `MC-04` and `MC-07`. Review them with the steps above and keep the evidence.
+No check holds these yet, or their check only reports: `MC-01`, `MC-02`, `MC-04` and `MC-07`. (On Apple, `feel.keepsMoving` checks `MC-07` for each movement an app names.) Review them with the steps above and keep the evidence.
 
 ## Verify
 
