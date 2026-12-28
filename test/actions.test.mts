@@ -1231,6 +1231,8 @@ test("exclusiveMinimum: a number must be more than it, in every schema, and a de
   assert.throws(at(field.number({ ...words, exclusiveMinimum: "0" as never })), /"n": exclusiveMinimum is "0"\. Fix: a number the value must be more than/);
   assert.throws(at(field.integer({ ...words, exclusiveMinimum: 0.5 })), /"n": exclusiveMinimum is 0\.5\. Fix: a whole number/);
   assert.throws(at(field.number({ ...words, exclusiveMinimum: 5, max: 5 })), /"n": max 5 leaves no value more than exclusiveMinimum 5\./);
+  assert.throws(at(field.integer({ ...words, exclusiveMinimum: 0, max: 0.5 })), /"n": max 0\.5 leaves no value more than exclusiveMinimum 0\./);
+  assert.throws(at(field.integer({ ...words, exclusiveMinimum: -1e21 })), /Fix: a whole number/, "Swift writes it as an Int");
   assert.throws(at(field.string({ ...words, exclusiveMinimum: 0 } as never)), /"n": exclusiveMinimum is only for a number or integer field\./);
   assert.throws(at(field.number({ ...words, exclusiveMinimum: 0, default: 0 })), /"n": default 0 is not more than exclusiveMinimum 0\. Fix: a default above 0/);
   assert.doesNotThrow(at(field.number({ ...words, exclusiveMinimum: 0, max: 10, default: 0.5 })));
@@ -1254,7 +1256,7 @@ test("the Swift refuses a value that isn't more than exclusiveMinimum: before th
   assert.match(write, /if let value = input\.extra, !\(value > -2\) \{/);
   const asks = swift("consequential");
   const check = asks.indexOf("Action.check(self.input)");
-  assert.ok(check > 0 && check < asks.indexOf("requestConfirmation("), "the check comes before the question");
+  assert.ok(check > 0 && check < asks.indexOf("Action.confirm {"), "the check comes before the app's own question and the system's");
 });
 
 test("a default that fits is accepted for each kind, a nullable one too", () => {

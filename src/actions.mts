@@ -556,9 +556,9 @@ function checkField(at: string, f: Field, input: boolean, top: boolean): void {
   if ("exclusiveMinimum" in f && f.exclusiveMinimum !== undefined) {
     const limit: unknown = f.exclusiveMinimum;
     if (f.kind !== "number" && f.kind !== "integer") throw new Error(`${at}: exclusiveMinimum is only for a number or integer field. Fix: drop exclusiveMinimum.`);
-    if (typeof limit !== "number" || !Number.isFinite(limit) || (f.kind === "integer" && !Number.isInteger(limit))) throw new Error(`${at}: exclusiveMinimum is ${JSON.stringify(limit)}. Fix: ${f.kind === "integer" ? "a whole number" : "a number"} the value must be more than, such as 0.`);
+    if (typeof limit !== "number" || !Number.isFinite(limit) || (f.kind === "integer" && !Number.isSafeInteger(limit))) throw new Error(`${at}: exclusiveMinimum is ${JSON.stringify(limit)}. Fix: ${f.kind === "integer" ? "a whole number" : "a number"} the value must be more than, such as 0.`);
     if (f.min !== undefined) throw new Error(`${at}: has both min and exclusiveMinimum, two lower limits. Fix: min for "at least", or exclusiveMinimum for "more than".`);
-    if (f.max !== undefined && f.max <= limit) throw new Error(`${at}: max ${f.max} leaves no value more than exclusiveMinimum ${limit}. Fix: a higher max, or a lower exclusiveMinimum.`);
+    if (f.max !== undefined && (f.kind === "integer" ? Math.floor(f.max) : f.max) <= limit) throw new Error(`${at}: max ${f.max} leaves no value more than exclusiveMinimum ${limit}. Fix: a higher max, or a lower exclusiveMinimum.`);
   }
   if (f.kind === "boolean" && f.const !== undefined && f.const !== true) throw new Error(`${at}: const is ${JSON.stringify(f.const)}. Fix: const: true, for a confirmation a program must send, or leave it out.`);
   if (f.kind === "boolean" && f.const !== undefined && f.nullable) throw new Error(`${at}: a const field can't be nullable, since const: true takes only true. Fix: drop nullable.`);
