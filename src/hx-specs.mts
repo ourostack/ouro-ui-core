@@ -27,6 +27,8 @@ export interface ComponentSpec {
   metrics: Record<string, number>;
   claims: string[];
   accessibility: { name: string; keyboard?: string; web: string; apple: string; windows: string; android?: string };
+  /** What an agent can read and do without the screen. `event` is the event a person's press reports; `states` are the state property's values it is allowed in. */
+  agent?: { reads: { name: string; fields: string[]; description: string }[]; actions: { name: string; event: string; effect: "private" | "others"; states?: string[]; description: string }[] };
   cases: { id: string; props: Record<string, unknown>; slots?: Record<string, string>; person: string; agent: { role: string; name: string; focusable?: boolean; children?: { role: string; name: string }[] }; focusOrder: FocusStop[] }[];
   /** Behaviour cases each kit replays (standard/hx/behaviour.md). */
   behaviour?: BehaviourCase[];
@@ -93,6 +95,11 @@ export function checkSpec(spec: ComponentSpec, claims: HxClaimSet): string[] {
       if (fault) problems.push(`${at}: case ${c.id}'s child ${i + 1}, ${/^[aeiou]/.test(child.role) ? "an" : "a"} ${child.role}, has a name that ${fault}`);
     });
     problems.push(...focusOrderProblems(spec, c, c.focusOrder, `${at}: case ${c.id}'s focus order`, false));
+  }
+  const stateValues = spec.properties.find((p) => p.name === "state")?.values ?? [];
+  for (const a of spec.agent?.actions ?? []) {
+    if (!spec.events.some((e) => e.name === a.event)) problems.push(`${at}: agent action ${a.name} names event "${a.event}", which the spec doesn't have. Fix: use ${spec.events.map((e) => e.name).join(", ") || "a component that reports events"}.`);
+    for (const s of a.states ?? []) if (!stateValues.includes(s)) problems.push(`${at}: agent action ${a.name} is allowed in "${s}", which is not a value of its state property. Fix: use ${stateValues.join(", ") || "no states"}.`);
   }
   problems.push(...platformFocusOrderProblems(spec));
   problems.push(...behaviourProblems(spec));
