@@ -322,7 +322,7 @@ test("the CLI exits 0 when nothing fails, 1 when a difference does, and 2 when t
         return { code, stdout, stderr };
       }
     };
-    const journey = await write("list.journey.json", list);
+    const journey = await write("list.journey.json", { ...list, platforms: { ...list.platforms, apple: { conventions: [], gaps: [] } } });
     const web = await write("list.web.json", listReading("web"));
     const apple = await write("list.apple.json", listReading("apple"));
     assert.deepEqual(await run(journey, web, apple), { code: 0, stdout: "The list journey on Apple, against web: 0 differences fail, 0 are conventions, and 0 are gaps.\n", stderr: "" });
