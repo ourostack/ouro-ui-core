@@ -55,6 +55,9 @@ for (const file of (await readdir(new URL("standard/hx/journeys/", root))).filte
   journeys.set(file, JSON.parse(await readFile(new URL(`standard/hx/journeys/${file}`, root), "utf8")) as Journey);
 }
 const list = journeys.get("list.journey.json")!;
+/** The list journey before any platform wrote a difference down, so these tests don't depend on what one allows. */
+const none = () => ({ conventions: [], gaps: [] });
+const plain: Journey = { ...list, platforms: { apple: none(), windows: none(), android: none() } };
 const page = await readFile(new URL("standard/hx/same-screen.md", root), "utf8");
 
 const at = (x: number, y: number, width: number, height: number): Box => ({ x, y, width, height });
@@ -216,7 +219,7 @@ test("journeyProblems accepts the journeys, and says what's wrong with a malform
     assert.equal(file, `${journey.name}.journey.json`);
   }
   const broken = (change: (j: Record<string, any>) => void) => {
-    const j = structuredClone(list) as unknown as Record<string, any>;
+    const j = structuredClone(plain) as unknown as Record<string, any>;
     change(j);
     return journeyProblems(j);
   };
@@ -322,7 +325,7 @@ test("the CLI exits 0 when nothing fails, 1 when a difference does, and 2 when t
         return { code, stdout, stderr };
       }
     };
-    const journey = await write("list.journey.json", { ...list, platforms: { ...list.platforms, apple: { conventions: [], gaps: [] } } });
+    const journey = await write("list.journey.json", plain);
     const web = await write("list.web.json", listReading("web"));
     const apple = await write("list.apple.json", listReading("apple"));
     assert.deepEqual(await run(journey, web, apple), { code: 0, stdout: "The list journey on Apple, against web: 0 differences fail, 0 are conventions, and 0 are gaps.\n", stderr: "" });
@@ -359,7 +362,7 @@ test("the CLI exits 0 when nothing fails, 1 when a difference does, and 2 when t
     const flat = listReading("apple") as unknown as { steps: Record<string, unknown[]> };
     flat.steps["open"]![0] = { ...heading, children: [] };
     assert.deepEqual(await run(journey, web, await write("nested.apple.json", flat)), { code: 2, stdout: "", stderr: `${join(dir, "nested.apple.json")}: Step "open", node 0 has children. Fix: a reading is flat; list each node after the one before it in reading order.\n` });
-    assert.deepEqual(await run(await write("bad.journey.json", { ...list, steps: [] }), web, apple), { code: 2, stdout: "", stderr: `${join(dir, "bad.journey.json")}: The journey has no steps. Fix: start with a step that opens the screen.\n` });
+    assert.deepEqual(await run(await write("bad.journey.json", { ...plain, steps: [] }), web, apple), { code: 2, stdout: "", stderr: `${join(dir, "bad.journey.json")}: The journey has no steps. Fix: start with a step that opens the screen.\n` });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
