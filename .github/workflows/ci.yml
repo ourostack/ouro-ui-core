@@ -153,17 +153,33 @@ jobs:
         run: pnpm apple:check
 
   spec-kits:
-    # Another repository's merge can make a spec's note wrong, so this runs on main's schedule, never on a pull request or a push. While it fails, Release auto skips its scheduled retry; a push still releases.
+    # Another repository's merge can make a note wrong; repair it on main's schedule, never on a pull request or a push.
     name: spec notes on the kits
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: spec-kits
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Each component spec says which native kits have it
+      - name: Repair and merge stale notes on main
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash scripts/spec-kits-repair.sh
+      - name: Check notes on other refs
+        if: github.ref != 'refs/heads/main'
         run: node scripts/spec-kits.mts --check
 
   red-main:
