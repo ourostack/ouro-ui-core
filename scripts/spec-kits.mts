@@ -3,7 +3,7 @@
 // each native kit's main declares, never by hand (#268). Web's own entry is not judged.
 //
 //   node scripts/spec-kits.mts           read the kits and correct the specs
-//   node scripts/spec-kits.mts --check   fail when a spec is wrong; main's scheduled CI runs it
+//   node scripts/spec-kits.mts --check   fail when a spec is wrong
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
