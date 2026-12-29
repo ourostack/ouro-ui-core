@@ -79,6 +79,13 @@ test("represents a brain's version refusal without accepting work in that reply"
   assert.notDeepEqual(replyProblems({ v: 2 }), []);
 });
 
+test("back capability is optional and boolean", () => {
+  for (const reply of [{ v: 1 }, { v: 1, canBack: true }, { v: 1, canBack: false }]) {
+    assert.deepEqual(replyProblems(reply), []);
+  }
+  for (const canBack of [null, 0, "true"]) assert.notDeepEqual(replyProblems({ v: 1, canBack }), []);
+});
+
 test("parses and serializes signed 64-bit timestamps without rounding", () => {
   const raw = '{"v":1,"now":9007199254740993,"type":"wake"}';
   const parsed = parseAppHostJson(raw) as Message;

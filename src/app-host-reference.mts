@@ -23,8 +23,9 @@ import { screenCatalog, screenEventProblems, type ScreenCatalog, type ScreenPart
 // Every input changes the state, and then `settle` alone decides what is sent next, when a new brain starts, and when
 // the lock goes. standard/hx/app-host.md has the rules in words.
 
-export const APP_HOST_REFERENCE_VERSION = "1.1.0";
+export const APP_HOST_REFERENCE_VERSION = "1.2.0";
 export const BRAIN_REPLY_TIMEOUT_MS = 10_000;
+export const TAKEOVER_TIMEOUT_MS = 2_000;
 /** A brain that has answered its start and lasts this long, or goes to the back or closes in good order, has started well. */
 export const GOOD_START_MS = 60_000;
 /** After this many bad starts in a row the host shows the app's own fallback. */
@@ -34,6 +35,8 @@ export const REFERENCE_RULES = [
   "queued-message-order",
   "store-lock-conflict",
   "take-over-when-asked",
+  "takeover-deadline",
+  "back-capability",
   "opening-link-once",
   "wait-and-resume-unchanged",
   "restart-after-store-change",
@@ -148,6 +151,12 @@ export interface ReferenceHost {
   counted: string[];
   /** Another tab has asked to carry on, and then this one has let go. */
   takeover: null | "asked" | "given";
+  /** When it asked. The lock goes TAKEOVER_TIMEOUT_MS later at the latest. */
+  takeoverAskedAt: Timestamp | null;
+  /** What the brain last said: whether back does something on its screen. */
+  canBack: boolean;
+  /** Who the platform was last told has back. It has it itself until it's told otherwise. */
+  backTold: "brain" | "platform";
   /** Somebody else has had the lock for a while, and the page for `store-in-use` is up. */
   lockBusy: boolean;
   inUsePage: boolean;
@@ -176,7 +185,9 @@ export type ReferenceInput =
   | { type: "lock-busy"; now: Timestamp }
   | { type: "lock-acquired"; now: Timestamp; store: ReferenceStore; start: Start }
   // `keepAs` comes with every link and push, and with an `open` that has a link: the inbox entry it becomes if no brain can take it.
-  | { type: "message"; message: Extract<Message, { type: "life" | "device" }>; keepAs?: string }
+  // Never a back: that is its own input, because the host decides who gets it.
+  | { type: "message"; message: Exclude<Extract<Message, { type: "life" | "device" }>, { change: "back" }>; keepAs?: string }
+  | { type: "back"; now: Timestamp }
   | { type: "event"; message: ReferenceEventMessage; drawn: ComposedNode }
   // `generation` says which brain it came from: a dropped one can still be talking.
   | { type: "reply"; reply: unknown; generation: number; now: Timestamp }
@@ -208,6 +219,9 @@ export type ReferenceEffect =
   | { type: "fallback"; reason: "store-in-use" | "version" | "brain-stopped" | "bad-starts" }
   | { type: "offer-takeover" }
   | { type: "ask-takeover" }
+  // Who has back from now on. Android needs it before a finger starts to drag.
+  | { type: "back-goes-to"; to: "brain" | "platform" }
+  | { type: "platform-back" }
   | { type: "drop-brain"; generation: number }
   | { type: "persist-starts"; count: number }
   | { type: "report"; reason: string };
@@ -262,7 +276,7 @@ export function createReferenceHost(catalog: ScreenCatalog = screenCatalog()): R
     platform: "web", catalog, phase: "new", inForeground: true, lock: "released", backWork: false,
     revision: 0, loadedRevision: null, generation: 0, nextStart: null, openedWith: null, capabilities: [],
     unprovedStarts: 0, startedAt: null, queue: [], active: null, activeCall: null, activeMilliseconds: 0, jobs: [], wakeAt: null,
-    inbox: [], given: [], counted: [], takeover: null, lockBusy: false, inUsePage: false, keptInFlight: null, leaving: [], tree: null, lastWords: {},
+    inbox: [], given: [], counted: [], takeover: null, takeoverAskedAt: null, canBack: false, backTold: "platform", lockBusy: false, inUsePage: false, keptInFlight: null, leaving: [], tree: null, lastWords: {},
   };
 }
 
@@ -286,7 +300,7 @@ export function referenceInputProblems(input: ReferenceInput): string[] {
     case "clock":
       return messageProblems(input.start);
     case "message":
-      return [...messageProblems(input.message), ...(isCall(input.message) && !input.keepAs ? ["keepAs: a link or a push needs an id for the inbox"] : [])];
+      return [...messageProblems(input.message), ...((input.message as Message).type === "device" && (input.message as { change: string }).change === "back" ? ["message: back is an input of its own"] : []), ...(isCall(input.message) && !input.keepAs ? ["keepAs: a link or a push needs an id for the inbox"] : [])];
     case "event":
       return messageProblems(input.message);
     default:
@@ -348,6 +362,9 @@ const startedWell = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   if (host.loadedRevision !== null && host.active?.type !== "start") clearStarts(host, effects);
 };
 
+/** A time before it was asked means the device's clock was set back, and then nobody knows how long it has been. */
+const takeoverIsDue = (now: Timestamp, askedAt: Timestamp): boolean => since(now, askedAt) >= BigInt(TAKEOVER_TIMEOUT_MS) || since(now, askedAt) < 0n;
+
 const lastedAMinute = (host: ReferenceHost, now: Timestamp): boolean => host.startedAt !== null && since(now, host.startedAt) >= BigInt(GOOD_START_MS);
 
 const askForLock = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
@@ -368,7 +385,13 @@ const count = (entry: ReferenceInboxEntry, more: 1 | -1, effects: ReferenceEffec
   effects.push({ type: "inbox", action: "count", entry: clone(entry) });
 };
 
+/** Like a press, a waiting back goes with its screen. Done later, it could take a person somewhere they never asked to go. One already sent is the brain's to answer. */
+const forgetBacks = (host: ReferenceHost): void => {
+  host.queue = host.queue.filter((item) => item.type !== "device" || item.change !== "back");
+};
+
 const showInUse = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  forgetBacks(host);
   host.inUsePage = true;
   effects.push({ type: "fallback", reason: "store-in-use" }, { type: "offer-takeover" });
 };
@@ -381,6 +404,8 @@ const takeBackTries = (host: ReferenceHost, effects: ReferenceEffect[]): void =>
 };
 
 const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  forgetBacks(host);
+  host.takeoverAskedAt = null;
   host.backWork = false;
   host.lockBusy = false;
   // It ended in good order, so what it was given did no harm, except perhaps what it's still busy with.
@@ -393,6 +418,8 @@ const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   if (host.takeover !== null && !ended(host)) {
     host.takeover = "given";
     showInUse(host, effects);
+    // A person who came back to this tab gets it when the other one closes. It asks nobody to let go.
+    if (host.inForeground) askForLock(host, effects);
   }
 };
 
@@ -468,6 +495,7 @@ const eventCounts = (host: ReferenceHost, { message, drawn }: ReferenceQueuedEve
 /** Forget everything that belonged to the old brain. Its saves run on; what a person or the system did waits for the new one. */
 const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = false): void => {
   if (host.loadedRevision === null) return;
+  forgetBacks(host);
   effects.push({ type: "drop-brain", generation: host.generation });
   if (host.active?.type === "event") effects.push(refuse(host.active));
   for (const item of host.jobs) {
@@ -493,6 +521,7 @@ const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = 
   host.activeCall = null;
   host.keptInFlight = null;
   host.loadedRevision = null;
+  host.canBack = false;
   host.startedAt = null;
   host.wakeAt = null;
   host.given = [];
@@ -549,9 +578,19 @@ const brainStopped = (host: ReferenceHost, now: Timestamp, effects: ReferenceEff
 /** An errand that two brains stopped with waits for an update of the app. */
 const mayGive = (entry: ReferenceInboxEntry): boolean => (entry.tries ?? 0) < 2;
 
+const backIsTheBrains = (host: ReferenceHost): boolean => host.canBack && !ended(host) && !host.inUsePage && !isClosing(host);
+/** The platform hears who has back as soon as that changes, before anybody goes back. */
+const settleBack = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  const to = backIsTheBrains(host) ? "brain" : "platform";
+  if (to !== host.backTold) effects.push({ type: "back-goes-to", to });
+  host.backTold = to;
+};
+
+const phaseOfLock = ({ lock }: ReferenceHost): ReferenceHost["phase"] => lock === "held" ? "running" : lock === "waiting" ? "waiting" : "background";
+
 /** Send the next message, start a new brain, let the lock go or stop, whichever is due. Nothing else decides those. */
 const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[]): void => {
-  if (!ended(host)) host.phase = host.lock === "held" ? "running" : host.lock === "waiting" ? "waiting" : "background";
+  if (!ended(host)) host.phase = phaseOfLock(host);
   const running = host.jobs.filter((item) => item.state === "running" || item.state === "finishing");
   if (host.phase === "fallback") {
     if (!running.length) letGo(host, effects);
@@ -609,8 +648,8 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
         startedWell(host, effects);
         // Errands that waited for this start to prove good can go now.
         if (nextErrand(host)) continue;
-        host.phase = "background";
         letGo(host, effects);
+        host.phase = phaseOfLock(host);
         return;
       }
     }
@@ -727,6 +766,7 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
     // The last good screen stays, and so do its focus and its words: these were about a screen nobody sees.
     effects.push({ type: "report", reason: treeProblems.map((p) => `${p.path}: ${p.message}`).join("; ") });
   } else {
+    if (reply.canBack !== undefined) host.canBack = reply.canBack;
     if (reply.tree) {
       // A field that comes back numbers its edits from the start again.
       const before = host.tree;
@@ -785,6 +825,19 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
     keepWaitingCalls(host, effects);
     host.queue = [];
   }
+};
+
+/** Stop what holds the lock and let go at once: iOS ends an app that sleeps with a lock. */
+const stopAndLetGo = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[]): void => {
+  for (const item of host.jobs) {
+    if ((item.state === "running" && (item.holdsLock || ended(host))) || item.state === "finishing") cancel(host, item, effects, now);
+  }
+  if (isClosing(host)) leave(host, effects);
+  if (ended(host)) return;
+  keepCallInFlight(host, effects);
+  keepWaitingCalls(host, effects);
+  startedWell(host, effects);
+  letGo(host, effects);
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -869,6 +922,10 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       if (host.inForeground && host.lockBusy && !host.inUsePage) showInUse(host, effects);
       break;
     }
+    case "back":
+      if (!backIsTheBrains(host)) effects.push({ type: "platform-back" });
+      else host.queue.push({ v: APP_HOST_VERSION, now, type: "device", change: "back" });
+      break;
     case "event":
       if (ended(host)) effects.push(refuse(input.message));
       else host.queue.push({ type: "queued-event", message: clone(input.message), drawn: clone(input.drawn) });
@@ -911,7 +968,12 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       brainStopped(host, now, effects);
       break;
     case "takeover-asked":
-      if (ended(host) || host.lock !== "held" || host.takeover === "asked") break;
+      // Locks are given in order, so one that was already waiting goes behind the tab where somebody tapped.
+      if (host.lock === "waiting") effects.push({ type: "lock", action: "release" }, { type: "lock", action: "acquire" });
+      if (host.lock !== "held" || host.takeoverAskedAt !== null) break;
+      host.takeoverAskedAt = now;
+      // One that is closing or shows its fallback lets go by itself, and has no brain to tell. The limit still counts.
+      if (ended(host)) break;
       host.takeover = "asked";
       host.inForeground = false;
       host.queue.push({ v: APP_HOST_VERSION, now, type: "life", state: "background" });
@@ -925,21 +987,17 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       effects.push({ type: "ask-takeover" });
       break;
     case "time-up":
-      // iOS ends an app that sleeps with a lock.
       if (host.inForeground || host.lock === "released") break;
-      for (const item of host.jobs) {
-        if ((item.state === "running" && (item.holdsLock || ended(host))) || item.state === "finishing") cancel(host, item, effects, now);
-      }
-      if (isClosing(host)) leave(host, effects);
-      if (ended(host)) break;
-      keepCallInFlight(host, effects);
-      keepWaitingCalls(host, effects);
-      startedWell(host, effects);
-      letGo(host, effects);
+      stopAndLetGo(host, now, effects);
       break;
     case "clock":
+      if (host.active !== null) host.activeMilliseconds += input.ran;
+      if (host.takeoverAskedAt !== null && takeoverIsDue(now, host.takeoverAskedAt)) {
+        // Somebody is waiting in the other tab, so this one lets go even if it has come to the front again.
+        stopAndLetGo(host, now, effects);
+        break;
+      }
       if (host.active !== null) {
-        host.activeMilliseconds += input.ran;
         if (host.activeMilliseconds >= BRAIN_REPLY_TIMEOUT_MS) {
           brainStopped(host, now, effects);
           break;
@@ -953,6 +1011,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       break;
   }
   settle(host, now, effects);
+  settleBack(host, effects);
   return { host, effects };
 }
 
