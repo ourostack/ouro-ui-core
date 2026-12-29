@@ -41,6 +41,11 @@ test("everything the build reads counts as shipped", async () => {
   assert.deepEqual(inputs.filter((path) => !SHIPPED.some((shipped) => path === shipped || path.startsWith(`${shipped}/`))), []);
 });
 
+test("a change to the standalone release assets counts as shipped", () => {
+  assert.ok(SHIPPED.includes("release-assets.json"));
+  assert.equal(nextRelease("v1.17.0", "1.17.0", ["release-assets.json"]).action, "bump");
+});
+
 test("a tag whose release failed is run again, or passed over once main has moved, since the tag never picks up a fix", () => {
   assert.equal(nextRelease("v1.17.1", "1.17.1", [], { moved: false }).action, "again");
   const past = nextRelease("v1.17.1", "1.17.1", [], { moved: true });
