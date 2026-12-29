@@ -33,6 +33,7 @@ export const REFERENCE_RULES = [
   "serialized-messages",
   "queued-message-order",
   "store-lock-conflict",
+  "take-over-when-asked",
   "opening-link-once",
   "wait-and-resume-unchanged",
   "restart-after-store-change",
@@ -127,7 +128,7 @@ export interface ReferenceHost {
   /** The link that opened the app, until a brain has answered a start that held it, and the inbox entry it becomes if none does. */
   openedWith: { link: string; keepAs: string } | null;
   capabilities: string[];
-  /** Starts in a row that haven't proved good, this one included. The host keeps it on disk, because a crash takes the app with it. */
+  /** Starts in a row that haven't proved good, this one included. On a phone the host keeps it on disk, because a crash takes the app with it. */
   unprovedStarts: number;
   startedAt: Timestamp | null;
   queue: (Message | ReferenceQueuedEvent | ReferenceQueuedCall)[];
@@ -140,12 +141,14 @@ export interface ReferenceHost {
   inbox: ReferenceInboxEntry[];
   /** Entries this brain has been given. */
   given: string[];
-  /** Entries that were with a brain when it stopped. This host doesn't give them again; the next launch does. */
-  setAside: string[];
+  /** How many brains stopped after they were given each entry. After two, it waits for the next launch. */
+  stoppedWith: Record<string, number>;
+  /** Another tab has asked to carry on, and, once this one has let go, its page says so. */
+  takeover: null | "asked" | "shown";
   /** The entry that the link or push in flight became when the app was put to sleep. It goes once the brain has answered. */
   keptInFlight: string | null;
-  /** Entries the brain is done with, and the saves each still waits for. */
-  leaving: { entry: string; saves: string[]; generation: number }[];
+  /** Entries the brain is done with, and the saves each still waits for. `answered`: it answered the link or push, and never named the entry. */
+  leaving: { entry: string; saves: string[]; generation: number; answered: boolean }[];
   /** The newest tree that passed its check: what is on the screen, and what events are checked against. */
   tree: ComposedNode | null;
   /** The newest typing sent for each field, so a repeat of it isn't sent once the field has gone. */
@@ -174,6 +177,9 @@ export type ReferenceInput =
   // Another process has put an entry in the inbox.
   | { type: "inbox-arrived"; entry: ReferenceInboxEntry; now: Timestamp }
   | { type: "brain-fault"; generation: number; now: Timestamp; start: Start }
+  // Another tab asks to carry on there; and, in a tab that shows `store-in-use`, a person chose to carry on here.
+  | { type: "takeover-asked"; now: Timestamp }
+  | { type: "carry-on"; now: Timestamp }
   // The platform is about to put the app to sleep.
   | { type: "time-up"; now: Timestamp }
   // `ran` is how many milliseconds the app has been running since the last clock input, or since the message in flight
@@ -193,6 +199,7 @@ export type ReferenceEffect =
   | { type: "cancel-job"; id: string; generation: number }
   | { type: "fallback"; reason: "store-in-use" | "version" | "brain-stopped" | "bad-starts" }
   | { type: "offer-takeover" }
+  | { type: "ask-takeover" }
   | { type: "drop-brain"; generation: number }
   | { type: "persist-starts"; count: number }
   | { type: "report"; reason: string };
@@ -247,7 +254,7 @@ export function createReferenceHost(catalog: ScreenCatalog = screenCatalog()): R
     platform: "web", catalog, phase: "new", inForeground: true, lock: "released", backWork: false,
     revision: 0, loadedRevision: null, generation: 0, nextStart: null, openedWith: null, capabilities: [],
     unprovedStarts: 0, startedAt: null, queue: [], active: null, activeCall: null, activeMilliseconds: 0, jobs: [], wakeAt: null,
-    inbox: [], given: [], setAside: [], keptInFlight: null, leaving: [], tree: null, lastWords: {},
+    inbox: [], given: [], stoppedWith: {}, takeover: null, keptInFlight: null, leaving: [], tree: null, lastWords: {},
   };
 }
 
@@ -325,7 +332,7 @@ const clearStarts = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   host.startedAt = null;
   if (host.unprovedStarts === 0) return;
   host.unprovedStarts = 0;
-  effects.push({ type: "persist-starts", count: 0 });
+  if (host.platform === "phone") effects.push({ type: "persist-starts", count: 0 });
 };
 
 /** Only a brain that is still there, and has answered its start, has started well. */
@@ -344,7 +351,7 @@ const askForLock = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
 /** An app that has let go in the back takes the lock again for this. */
 const wakeForWork = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   if (host.lock !== "released") return;
-  host.backWork = true;
+  if (!host.inForeground) host.backWork = true;
   askForLock(host, effects);
 };
 
@@ -353,13 +360,18 @@ const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   // Letting go also takes back a request that hasn't been met.
   if (host.lock !== "released") effects.push({ type: "lock", action: "release" });
   host.lock = "released";
+  if (host.takeover === "asked" && !ended(host)) {
+    host.takeover = "shown";
+    effects.push({ type: "fallback", reason: "store-in-use" }, { type: "offer-takeover" });
+  }
 };
 
 const gotLock = (host: ReferenceHost, store: ReferenceStore, effects: ReferenceEffect[]): void => {
   host.lock = "held";
   host.revision = store.revision;
   host.inbox = clone(store.inbox);
-  host.unprovedStarts = store.unprovedStarts;
+  // In a browser the host outlives its brain, so it counts for itself: a page reloaded in a hurry isn't a bad start.
+  if (host.platform === "phone") host.unprovedStarts = store.unprovedStarts;
   // Another process has changed what this brain read, so it's out of date.
   if (host.loadedRevision !== null && host.loadedRevision !== store.revision) {
     const closing = isClosing(host);
@@ -392,7 +404,7 @@ const keepCallInFlight = (host: ReferenceHost, effects: ReferenceEffect[]): void
   host.keptInFlight = id;
   host.given.push(id);
 };
-const keep = (message: { change: "link" | "push"; value: Json }, id: string): ReferenceEffect =>
+const keep = (message: { change: "link" | "push"; value: Json }, id: string): Extract<ReferenceEffect, { type: "inbox" }> =>
   ({ type: "inbox", action: "append", entry: { id, value: { [message.change]: message.value } } });
 
 const eventCounts = (host: ReferenceHost, { message, drawn }: ReferenceQueuedEvent): boolean => {
@@ -419,9 +431,14 @@ const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = 
   }
   host.queue = host.queue.filter((item) => item.type === "queued-event" || item.type === "queued-call" || item.type === "device" || item.type === "life");
   if (stopped) {
-    // What it was working on may be what stopped it.
-    const errand = host.active?.type === "errand" ? host.active.id : host.keptInFlight;
-    if (errand !== null) host.setAside.push(errand);
+    if (host.activeCall !== null) {
+      // It may be what stopped it, so it waits its turn among the errands.
+      const effect = keep(host.activeCall.message, host.activeCall.keepAs);
+      effects.push(effect);
+      host.inbox.push(clone(effect.entry));
+      host.given.push(effect.entry.id);
+    }
+    for (const id of host.given) host.stoppedWith[id] = (host.stoppedWith[id] ?? 0) + 1;
     host.backWork = false;
   } else if (host.activeCall !== null) host.queue.unshift(host.activeCall);
   host.active = null;
@@ -431,6 +448,8 @@ const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = 
   host.startedAt = null;
   host.wakeAt = null;
   host.given = [];
+  // It answered these, but what it learned from them went with it.
+  host.leaving = host.leaving.filter((l) => !l.answered);
   host.lastWords = {};
 };
 
@@ -468,8 +487,6 @@ const brainStopped = (host: ReferenceHost, now: Timestamp, effects: ReferenceEff
     refuseWaitingEvents(host, effects);
     return;
   }
-  // The start it never answered may be what stopped it, so nobody gets that link again.
-  host.openedWith = null;
   if (closing) leave(host, effects);
   else showFallback(host, host.unprovedStarts >= BAD_STARTS ? "bad-starts" : "brain-stopped", effects);
 };
@@ -477,6 +494,9 @@ const brainStopped = (host: ReferenceHost, now: Timestamp, effects: ReferenceEff
 // ---------------------------------------------------------------------------------------------------------------
 // What happens next
 // ---------------------------------------------------------------------------------------------------------------
+
+/** An errand that two brains stopped on waits for the next launch. */
+const mayGive = (host: ReferenceHost, entry: ReferenceInboxEntry): boolean => (host.stoppedWith[entry.id] ?? 0) < 2;
 
 /** Send the next message, start a new brain, let the lock go or stop, whichever is due. Nothing else decides those. */
 const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[]): void => {
@@ -495,9 +515,14 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
     letGo(host, effects);
     return;
   }
+  if (host.lock === "held" && host.takeover === "shown" && host.inForeground) {
+    // The app is back here, so its screen is too.
+    host.takeover = null;
+    if (host.tree !== null) effects.push({ type: "draw", tree: clone(host.tree) });
+  }
   if (host.lock !== "held" || host.active !== null) return;
 
-  if (host.loadedRevision === null && (host.inForeground || host.backWork || host.queue.length > 0 || host.inbox.some((entry) => !host.setAside.includes(entry.id)))) {
+  if (host.loadedRevision === null && (host.inForeground || host.backWork || host.queue.length > 0 || host.inbox.some((entry) => mayGive(host, entry)))) {
     // A new brain reads what was saved, so the old one's saves end first.
     if (host.nextStart === null || running.some((item) => item.state === "finishing")) return;
     const start: Start = { ...clone(host.nextStart), now, link: host.openedWith?.link ?? null };
@@ -507,7 +532,8 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
     host.nextStart = null;
     host.startedAt = now;
     host.unprovedStarts++;
-    effects.push({ type: "persist-starts", count: host.unprovedStarts });
+    if (host.platform === "phone") effects.push({ type: "persist-starts", count: host.unprovedStarts });
+    if (!host.inForeground) host.backWork = true;
     // A start doesn't say where the app is, so a brain born in the back hears it next.
     if (!host.inForeground && !host.queue.some((item) => item.type === "life")) {
       host.queue.unshift({ v: APP_HOST_VERSION, now, type: "life", state: "background" });
@@ -523,7 +549,7 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
         host.queue.push({ v: APP_HOST_VERSION, now, type: "errand", id: errand.id, value: errand.value });
       } else {
         // Nothing to say and nothing to wait for: an app in the back lets go.
-        if (host.inForeground || running.some((item) => item.holdsLock || item.state === "finishing")) return;
+        if ((host.inForeground && host.takeover !== "asked") || running.some((item) => item.holdsLock || item.state === "finishing")) return;
         startedWell(host, effects);
         // Errands that waited for this start to prove good can go now.
         if (nextErrand(host)) continue;
@@ -555,7 +581,7 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
 
 /** After a bad start errands wait until this one has proved good, so an errand that stops the brain can't keep the app shut. */
 const nextErrand = (host: ReferenceHost): ReferenceInboxEntry | undefined =>
-  host.loadedRevision === null || host.unprovedStarts > 1 ? undefined : host.inbox.find((entry) => !host.given.includes(entry.id) && !host.setAside.includes(entry.id));
+  host.loadedRevision === null || host.unprovedStarts > 1 ? undefined : host.inbox.find((entry) => !host.given.includes(entry.id) && mayGive(host, entry));
 
 // ---------------------------------------------------------------------------------------------------------------
 // A reply
@@ -677,7 +703,10 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
   const failed = reply.jobLeftOut || host.queue.some((m) => m.type === "answer" && !m.result.ok && host.jobs.some((item) => item.job.id === m.id && item.generation === host.generation && isSave(item.job)));
   for (const id of [...kept, ...(reply.errandsDone ?? [])]) {
     if (!kept.includes(id) && !host.inbox.some((e) => e.id === id) || !host.given.includes(id)) effects.push({ type: "report", reason: `no errand ${id} was given` });
-    else if (!failed) host.leaving.push({ entry: id, saves: [...running], generation: host.generation });
+    else if (!failed) {
+      host.leaving = host.leaving.filter((l) => l.entry !== id);
+      host.leaving.push({ entry: id, saves: [...running], generation: host.generation, answered: kept.includes(id) });
+    }
   }
   clearInbox(host, effects);
 
@@ -746,6 +775,10 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
         if (isCall(message)) effects.push(keep(message, input.keepAs!));
         break;
       }
+      if (isCall(message) && isClosing(host) && host.lock !== "held") {
+        effects.push(keep(message, input.keepAs!));
+        break;
+      }
       if (isCall(message)) {
         host.queue.push({ type: "queued-call", message: clone(message), keepAs: input.keepAs! });
         wakeForWork(host, effects);
@@ -799,6 +832,20 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
     case "brain-fault":
       if (input.generation !== host.generation) break;
       brainStopped(host, now, effects);
+      break;
+    case "takeover-asked":
+      if (ended(host) || host.lock !== "held" || host.takeover === "asked") break;
+      host.takeover = "asked";
+      host.inForeground = false;
+      host.queue.push({ v: APP_HOST_VERSION, now, type: "life", state: "background" });
+      break;
+    case "carry-on":
+      if (ended(host) || host.lock === "held") break;
+      if (!host.inForeground) host.queue.push({ v: APP_HOST_VERSION, now, type: "life", state: "foreground" });
+      host.inForeground = true;
+      host.backWork = false;
+      askForLock(host, effects);
+      effects.push({ type: "ask-takeover" });
       break;
     case "time-up":
       // iOS ends an app that sleeps with a lock.
