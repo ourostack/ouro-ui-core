@@ -25,7 +25,7 @@ import { screenCatalog, screenEventProblems, type ScreenCatalog, type ScreenPart
 
 export const APP_HOST_REFERENCE_VERSION = "1.0.0";
 export const BRAIN_REPLY_TIMEOUT_MS = 10_000;
-/** A brain that lasts this long after its start, or goes to the back or closes in good order, has started well. */
+/** A brain that has answered its start and lasts this long, or goes to the back or closes in good order, has started well. */
 export const GOOD_START_MS = 60_000;
 /** After this many bad starts in a row the host shows the app's own fallback. */
 export const BAD_STARTS = 2;
@@ -42,9 +42,12 @@ export const REFERENCE_RULES = [
   "time-up-lets-go",
   "errand-goes-after-its-saves",
   "errand-given-again-to-a-new-brain",
+  "errands-wait-after-a-bad-start",
+  "nothing-changes-without-the-lock",
   "job-answer-once",
   "cancel-waiting-answer",
-  "timeout-drops-late-result",
+  "timeout-stops-the-job",
+  "bad-result-refused",
   "unknown-job-unsupported",
   "job-ids-are-never-reused",
   "wake-replaced",
@@ -57,6 +60,7 @@ export const REFERENCE_RULES = [
   "web-brain-restarts",
   "saves-outlive-a-stopped-brain",
   "links-outlive-a-stopped-brain",
+  "links-kept-when-nobody-can-take-them",
   "phone-fault-fallback",
   "bad-starts-in-a-row",
   "silent-brain-stops-at-ten-seconds",
@@ -91,6 +95,13 @@ export interface ReferenceQueuedEvent {
   message: ReferenceEventMessage;
   drawn: ComposedNode;
 }
+/** A link or a push waiting its turn, and the id of the inbox entry it becomes if no brain can take it. */
+export interface ReferenceQueuedCall {
+  type: "queued-call";
+  message: ReferenceCall;
+  keepAs: string;
+}
+export type ReferenceCall = Extract<Message, { type: "device"; change: "link" | "push" }>;
 export interface ReferenceOpenJob {
   job: ReferenceJob;
   generation: number;
@@ -119,20 +130,22 @@ export interface ReferenceHost {
   /** Starts in a row that haven't proved good, this one included. The host keeps it on disk, because a crash takes the app with it. */
   unprovedStarts: number;
   startedAt: Timestamp | null;
-  queue: (Message | ReferenceQueuedEvent)[];
+  queue: (Message | ReferenceQueuedEvent | ReferenceQueuedCall)[];
   active: Message | null;
+  /** The message in flight, when it's a link or a push. */
+  activeCall: ReferenceQueuedCall | null;
   activeMilliseconds: number;
   jobs: ReferenceOpenJob[];
   wakeAt: Timestamp | null;
   inbox: ReferenceInboxEntry[];
   /** Entries this brain has been given. */
   given: string[];
-  /** Entries the brain is done with, and the saves each waits for. */
+  /** Entries the brain is done with, and the saves each still waits for. */
   leaving: { entry: string; saves: string[]; generation: number }[];
   /** The newest tree that passed its check: what is on the screen, and what events are checked against. */
   tree: ComposedNode | null;
-  /** The newest edit sent for each field that has gone from the screen. */
-  lastWords: Record<string, number>;
+  /** The newest typing sent for each field, so a repeat of it isn't sent once the field has gone. */
+  lastWords: Record<string, string>;
 }
 
 /** What a host reads beside the brain's files, each time it gets the lock: another process may have changed all of it. */
@@ -147,19 +160,21 @@ export type ReferenceInput =
   // Without the lock it reads nothing, and leaves what it was opened for in the inbox.
   | { type: "open"; platform: ReferencePlatform; now: Timestamp; lock: "busy"; start: Start; errand?: ReferenceInboxEntry }
   | { type: "lock-acquired"; now: Timestamp; store: ReferenceStore; start: Start }
-  | { type: "message"; message: Extract<Message, { type: "life" | "device" }> }
+  // `keepAs` comes with every link and push: the inbox entry it becomes if no brain can take it.
+  | { type: "message"; message: Extract<Message, { type: "life" | "device" }>; keepAs?: string }
   | { type: "event"; message: ReferenceEventMessage; drawn: ComposedNode }
-  | { type: "reply"; reply: unknown; now: Timestamp }
+  // `generation` says which brain it came from: a dropped one can still be talking.
+  | { type: "reply"; reply: unknown; generation: number; now: Timestamp }
   | { type: "job-result"; id: string; generation: number; answer: ReferenceAnswer; now: Timestamp }
   | { type: "job-timeout"; id: string; generation: number; now: Timestamp }
   // Another process has put an entry in the inbox.
   | { type: "inbox-arrived"; entry: ReferenceInboxEntry; now: Timestamp }
-  | { type: "brain-fault"; now: Timestamp; start: Start }
+  | { type: "brain-fault"; generation: number; now: Timestamp; start: Start }
   // The platform is about to put the app to sleep.
   | { type: "time-up"; now: Timestamp }
   // `ran` is how many milliseconds the app has been running since the last clock input, or since the message in flight
   // was sent if that's later. Time asleep isn't in it. `start` is for the brain that replaces one that never replied.
-  | { type: "clock"; now: Timestamp; ran: number; start?: Start };
+  | { type: "clock"; now: Timestamp; ran: number; start: Start };
 
 export type ReferenceEffect =
   | { type: "lock"; action: "acquire" | "release" | "wait" }
@@ -207,7 +222,7 @@ export interface ReferenceCases {
 export type ReferenceTransition = (host: ReferenceHost, input: ReferenceInput) => ReferenceStep;
 
 /** What a person or a server sent the app for, which is worth waking for. A changed text size isn't. */
-const isCall = (message: Message | ReferenceQueuedEvent): boolean => message.type === "device" && (message.change === "link" || message.change === "push");
+const isCall = (message: Message): message is ReferenceCall => message.type === "device" && (message.change === "link" || message.change === "push");
 const JOB_KINDS = ["request", "file-read", "file-write", "file-delete", "setting-read", "setting-write", "key-read", "key-write", "random", "action"];
 const clone = <T,>(value: T): T => structuredClone(value);
 const since = (now: Timestamp, then: Timestamp): bigint => BigInt(now) - BigInt(then);
@@ -227,7 +242,7 @@ export function createReferenceHost(catalog: ScreenCatalog = screenCatalog()): R
   return {
     platform: "web", catalog, phase: "new", inForeground: true, lock: "released", backWork: false,
     revision: 0, loadedRevision: null, generation: 0, nextStart: null, openedWith: null, capabilities: [],
-    unprovedStarts: 0, startedAt: null, queue: [], active: null, activeMilliseconds: 0, jobs: [], wakeAt: null,
+    unprovedStarts: 0, startedAt: null, queue: [], active: null, activeCall: null, activeMilliseconds: 0, jobs: [], wakeAt: null,
     inbox: [], given: [], leaving: [], tree: null, lastWords: {},
   };
 }
@@ -242,23 +257,19 @@ export function createStart(now: Timestamp, seed: string, link: string | null = 
 const findJob = (host: ReferenceHost, id: string, generation: number) =>
   host.jobs.find((item) => item.job.id === id && item.generation === generation);
 
-/** Problems in what the kit itself hands the host. A reply is the brain's, and `takeReply` checks it part by part. */
-export function referenceInputProblems(input: ReferenceInput, host: ReferenceHost = createReferenceHost()): string[] {
+/** Problems in what the kit itself hands the host. A reply is checked part by part in `takeReply`, and a job's result where it's used. */
+export function referenceInputProblems(input: ReferenceInput): string[] {
   switch (input.type) {
     case "open":
     case "lock-acquired":
       return messageProblems(input.start);
     case "brain-fault":
     case "clock":
-      return input.start ? messageProblems(input.start) : [];
+      return messageProblems(input.start);
     case "message":
+      return [...messageProblems(input.message), ...(isCall(input.message) && !input.keepAs ? ["keepAs: a link or a push needs an id for the inbox"] : [])];
     case "event":
       return messageProblems(input.message);
-    case "job-result":
-      return messageProblems(
-        { v: APP_HOST_VERSION, now: input.now, type: "answer", id: input.id, result: input.answer },
-        findJob(host, input.id, input.generation)?.job,
-      );
     default:
       return [];
   }
@@ -284,7 +295,7 @@ const cancel = (host: ReferenceHost, item: ReferenceOpenJob, effects: ReferenceE
   if (told) answer(host, item, { ok: false, error: "cancelled" }, answerAt);
 };
 
-/** An errand goes once the saves in the reply that finished it have landed. When one didn't, the entry stays. */
+/** An errand goes once every save it waits for has landed. When one didn't, the entry stays. */
 const saveEnded = (host: ReferenceHost, item: ReferenceOpenJob, landed: boolean, effects: ReferenceEffect[]): void => {
   const waits = (l: ReferenceHost["leaving"][number]): boolean => l.generation === item.generation && l.saves.includes(item.job.id);
   if (!landed) {
@@ -296,6 +307,7 @@ const saveEnded = (host: ReferenceHost, item: ReferenceOpenJob, landed: boolean,
 };
 
 const clearInbox = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  if (host.lock !== "held") return;
   for (const { entry: id } of host.leaving.filter((l) => l.saves.length === 0)) {
     const entry = host.inbox.find((e) => e.id === id);
     if (entry) effects.push({ type: "inbox", action: "delete", entry });
@@ -304,12 +316,20 @@ const clearInbox = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   host.leaving = host.leaving.filter((l) => l.saves.length > 0);
 };
 
-const startedWell = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+const clearStarts = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  if (host.lock !== "held") return;
   host.startedAt = null;
   if (host.unprovedStarts === 0) return;
   host.unprovedStarts = 0;
   effects.push({ type: "persist-starts", count: 0 });
 };
+
+/** Only a brain that is still there, and has answered its start, has started well. */
+const startedWell = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  if (host.loadedRevision !== null && host.active?.type !== "start") clearStarts(host, effects);
+};
+
+const lastedAMinute = (host: ReferenceHost, now: Timestamp): boolean => host.startedAt !== null && since(now, host.startedAt) >= BigInt(GOOD_START_MS);
 
 const askForLock = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   if (host.lock !== "released") return;
@@ -326,7 +346,8 @@ const wakeForWork = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
 
 const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   host.backWork = false;
-  if (host.lock === "held") effects.push({ type: "lock", action: "release" });
+  // Letting go also takes back a request that hasn't been met.
+  if (host.lock !== "released") effects.push({ type: "lock", action: "release" });
   host.lock = "released";
 };
 
@@ -336,8 +357,15 @@ const gotLock = (host: ReferenceHost, store: ReferenceStore, effects: ReferenceE
   host.inbox = clone(store.inbox);
   host.unprovedStarts = store.unprovedStarts;
   // Another process has changed what this brain read, so it's out of date.
-  if (host.loadedRevision !== null && host.loadedRevision !== store.revision) forgetBrain(host, effects);
-  if (host.loadedRevision === null && host.unprovedStarts >= BAD_STARTS) showFallback(host, "bad-starts", effects);
+  if (host.loadedRevision !== null && host.loadedRevision !== store.revision) {
+    const call = host.activeCall;
+    if (isClosing(host)) leave(host, effects);
+    else forgetBrain(host, effects);
+    // It never answered this one, and nothing says it was at fault.
+    if (call !== null) host.queue.unshift(call);
+  }
+  clearInbox(host, effects);
+  if (!ended(host) && host.loadedRevision === null && host.unprovedStarts >= BAD_STARTS) showFallback(host, "bad-starts", effects);
 };
 
 const refuse = (message: ReferenceEventMessage): ReferenceEffect => ({ type: "refuse-event", id: message.id, event: message.event });
@@ -346,15 +374,23 @@ const refuseWaitingEvents = (host: ReferenceHost, effects: ReferenceEffect[]): v
   host.queue = host.queue.filter((item) => item.type !== "queued-event");
 };
 
+/** No brain here can take these, so they go in the inbox for the next one. That needs no lock. */
+const keepWaitingCalls = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  for (const item of host.queue) if (item.type === "queued-call") effects.push(keep(item.message, item.keepAs));
+  host.queue = host.queue.filter((item) => item.type !== "queued-call");
+};
+const keep = (message: ReferenceCall, id: string): ReferenceEffect =>
+  ({ type: "inbox", action: "append", entry: { id, value: { [message.change]: message.value } } });
+
 const eventCounts = (host: ReferenceHost, { message, drawn }: ReferenceQueuedEvent): boolean => {
   if (host.tree === null) return false;
   const { v: _v, now: _now, type: _type, ...event } = message;
-  if (holds(host.tree, event.id)) return screenEventProblems(host.catalog, host.tree, event, drawn).length === 0;
-  // What a person typed in a field that has gone still counts, each numbered edit once, checked against the tree that held it.
-  const edit = event.event === "change" ? event.value?.edit : undefined;
-  if (typeof edit !== "number" || edit <= (host.lastWords[event.id] ?? -Infinity)) return false;
-  if (screenEventProblems(host.catalog, drawn, event, drawn).length > 0) return false;
-  host.lastWords[event.id] = edit;
+  const words = event.event === "change" && typeof event.value?.edit === "number" ? stringifyAppHostJson(event.value as Json) : null;
+  const here = holds(host.tree, event.id);
+  // What a person typed in a field that has gone still counts, but once, checked against the tree that held it.
+  if (!here && (words === null || words === host.lastWords[event.id])) return false;
+  if (screenEventProblems(host.catalog, here ? host.tree : drawn, event, drawn).length > 0) return false;
+  if (words !== null) host.lastWords[event.id] = words;
   return true;
 };
 
@@ -368,37 +404,46 @@ const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
     else if (item.state === "running") cancel(host, item, effects, null);
     else if (item.state !== "finishing") item.state = "ended";
   }
-  host.queue = host.queue.filter((item) => item.type === "queued-event" || item.type === "device" || item.type === "life");
+  host.queue = host.queue.filter((item) => item.type === "queued-event" || item.type === "queued-call" || item.type === "device" || item.type === "life");
   host.active = null;
+  host.activeCall = null;
   host.loadedRevision = null;
+  host.startedAt = null;
   host.wakeAt = null;
   host.given = [];
+  host.lastWords = {};
 };
 
 const showFallback = (host: ReferenceHost, reason: "version" | "brain-stopped" | "bad-starts", effects: ReferenceEffect[]): void => {
   forgetBrain(host, effects);
   refuseWaitingEvents(host, effects);
+  keepWaitingCalls(host, effects);
   host.queue = [];
   host.phase = "fallback";
   effects.push({ type: "fallback", reason });
   // The next launch tries again: an app that never got past its fallback could never be mended by an update to its data.
-  if (reason !== "brain-stopped") startedWell(host, effects);
+  if (reason !== "brain-stopped") clearStarts(host, effects);
 };
 
 /** Nothing starts or is sent again: the app is on its way out, or its fallback is showing. */
 const ended = (host: ReferenceHost): boolean => host.phase === "closing" || host.phase === "stopped" || host.phase === "fallback";
 
+const isClosing = (host: ReferenceHost): boolean => [host.active, ...host.queue].some((m) => m?.type === "life" && m.state === "closing");
+/** Close with no brain: none starts just to be told. */
+const leave = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  forgetBrain(host, effects);
+  refuseWaitingEvents(host, effects);
+  keepWaitingCalls(host, effects);
+  host.queue = [];
+  host.phase = "closing";
+};
+
 const brainStopped = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[]): void => {
   // Its last reply has come, or it never had one: either way it's no longer needed.
   if (ended(host) || host.loadedRevision === null) return;
-  if (host.startedAt !== null && since(now, host.startedAt) >= BigInt(GOOD_START_MS)) startedWell(host, effects);
-  const closing = [host.active, ...host.queue].some((m) => m?.type === "life" && m.state === "closing");
-  if (closing) {
-    forgetBrain(host, effects);
-    refuseWaitingEvents(host, effects);
-    host.queue = [];
-    host.phase = "closing";
-  } else if (host.unprovedStarts >= BAD_STARTS) showFallback(host, "bad-starts", effects);
+  if (lastedAMinute(host, now)) startedWell(host, effects);
+  if (isClosing(host)) leave(host, effects);
+  else if (host.unprovedStarts >= BAD_STARTS) showFallback(host, "bad-starts", effects);
   else if (host.platform === "phone") showFallback(host, "brain-stopped", effects);
   else {
     forgetBrain(host, effects);
@@ -413,7 +458,6 @@ const brainStopped = (host: ReferenceHost, now: Timestamp, effects: ReferenceEff
 /** Send the next message, start a new brain, let the lock go or stop, whichever is due. Nothing else decides those. */
 const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[]): void => {
   if (!ended(host)) host.phase = host.lock === "held" ? "running" : host.lock === "waiting" ? "waiting" : "background";
-  if (host.lock !== "held") return;
   const running = host.jobs.filter((item) => item.state === "running" || item.state === "finishing");
   if (host.phase === "fallback") {
     if (!running.length) letGo(host, effects);
@@ -422,16 +466,15 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
   if (host.phase === "closing") {
     if (running.length) return;
     if (host.loadedRevision !== null) effects.push({ type: "drop-brain", generation: host.generation });
+    startedWell(host, effects);
     host.loadedRevision = null;
     host.phase = "stopped";
-    startedWell(host, effects);
     letGo(host, effects);
     return;
   }
-  if (host.active !== null) return;
+  if (host.lock !== "held" || host.active !== null) return;
 
-  const errand = host.inbox.find((entry) => !host.given.includes(entry.id));
-  if (host.loadedRevision === null && (host.inForeground || host.backWork || errand || host.queue.length > 0)) {
+  if (host.loadedRevision === null && (host.inForeground || host.backWork || host.inbox.length > 0 || host.queue.length > 0)) {
     // A new brain reads what was saved, so the old one's saves end first.
     if (host.nextStart === null || running.some((item) => item.state === "finishing")) return;
     const start: Start = { ...clone(host.nextStart), now, link: host.openedWith };
@@ -449,11 +492,23 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
     host.queue.unshift(start);
   }
 
-  if (host.queue.length === 0 && errand) {
-    host.given.push(errand.id);
-    host.queue.push({ v: APP_HOST_VERSION, now, type: "errand", id: errand.id, value: errand.value });
-  }
-  while (host.queue.length > 0) {
+  while (true) {
+    if (host.queue.length === 0) {
+      const errand = nextErrand(host);
+      if (errand) {
+        host.given.push(errand.id);
+        host.queue.push({ v: APP_HOST_VERSION, now, type: "errand", id: errand.id, value: errand.value });
+      } else {
+        // Nothing to say and nothing to wait for: an app in the back lets go.
+        if (host.inForeground || running.some((item) => item.holdsLock || item.state === "finishing")) return;
+        startedWell(host, effects);
+        // Errands that waited for this start to prove good can go now.
+        if (nextErrand(host)) continue;
+        host.phase = "background";
+        letGo(host, effects);
+        return;
+      }
+    }
     const next = host.queue.shift()!;
     if (next.type === "queued-event") {
       // Its turn has come, and every reply before it has changed the screen by now.
@@ -461,30 +516,33 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
         effects.push(refuse(next.message));
         continue;
       }
-      host.active = next.message;
-    } else host.active = next;
-    if (next.type === "answer") findJob(host, next.id, host.generation)!.state = "answer-delivered";
-    if (!host.inForeground && (next.type === "wake" || next.type === "errand" || isCall(next))) host.backWork = true;
+    }
+    host.active = next.type === "queued-event" || next.type === "queued-call" ? next.message : next;
+    host.activeCall = next.type === "queued-call" ? next : null;
+    if (next.type === "answer") {
+      const item = findJob(host, next.id, host.generation);
+      if (item) item.state = "answer-delivered";
+    }
+    if (!host.inForeground && (next.type === "wake" || next.type === "errand" || next.type === "queued-call")) host.backWork = true;
     host.activeMilliseconds = 0;
     effects.push({ type: "send", message: host.active, generation: host.generation });
     return;
   }
-  // Nothing to say and nothing to wait for: an app in the back lets go.
-  if (!host.inForeground && !running.some((item) => item.holdsLock || item.state === "finishing")) {
-    host.phase = "background";
-    startedWell(host, effects);
-    letGo(host, effects);
-  }
 };
+
+/** After a bad start errands wait until this one has proved good, so an errand that stops the brain can't keep the app shut. */
+const nextErrand = (host: ReferenceHost): ReferenceInboxEntry | undefined =>
+  host.loadedRevision === null || host.unprovedStarts > 1 ? undefined : host.inbox.find((entry) => !host.given.includes(entry.id));
 
 // ---------------------------------------------------------------------------------------------------------------
 // A reply
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Each part stands on its own: one that fails its check is reported and left out, and the rest counts. */
-const soundParts = (host: ReferenceHost, reply: Record<string, unknown>, now: Timestamp, effects: ReferenceEffect[]): Omit<NormalReply, "jobs"> & { jobs: ReferenceJob[] } => {
+const soundParts = (host: ReferenceHost, reply: Record<string, unknown>, now: Timestamp, effects: ReferenceEffect[]): Omit<NormalReply, "jobs"> & { jobs: ReferenceJob[]; jobLeftOut: boolean } => {
   const sound: Record<string, unknown> = { v: APP_HOST_VERSION };
   const jobs: ReferenceJob[] = [];
+  let jobLeftOut = false;
   const check = (part: Record<string, unknown>): boolean => {
     const problems = replyProblems({ v: APP_HOST_VERSION, ...part });
     if (problems.length) effects.push({ type: "report", reason: problems.join("; ") });
@@ -494,14 +552,22 @@ const soundParts = (host: ReferenceHost, reply: Record<string, unknown>, now: Ti
     if (key === "v") continue;
     if (key !== "jobs" || !Array.isArray(value)) {
       if (check({ [key]: value })) sound[key] = value;
+      else if (key === "jobs") jobLeftOut = true;
       continue;
     }
     for (const job of value) {
       const id = isObject(job) && typeof job.id === "string" && job.id.trim() ? job.id : null;
       if (id !== null && (findJob(host, id, host.generation) || jobs.some((j) => j.id === id))) {
         effects.push({ type: "report", reason: `job ${id} has had its answer promised already` });
-      } else if (check({ jobs: [job] })) jobs.push(job as ReferenceJob);
-      else if (id !== null) {
+        jobLeftOut = true;
+        continue;
+      }
+      if (check({ jobs: [job] })) {
+        jobs.push(job as ReferenceJob);
+        continue;
+      }
+      jobLeftOut = true;
+      if (id !== null) {
         // The brain may be waiting for it, so it hears that it won't happen.
         const item: ReferenceOpenJob = { job: { id, kind: "", input: null }, generation: host.generation, state: "ended", holdsLock: false };
         host.jobs.push(item);
@@ -509,7 +575,7 @@ const soundParts = (host: ReferenceHost, reply: Record<string, unknown>, now: Ti
       }
     }
   }
-  return { ...(sound as Omit<NormalReply, "jobs">), jobs };
+  return { ...(sound as Omit<NormalReply, "jobs">), jobs, jobLeftOut };
 };
 
 const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: ReferenceEffect[]): void => {
@@ -525,8 +591,12 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
     return;
   }
   host.active = null;
+  host.activeCall = null;
   if (active.type === "start") host.openedWith = null;
-  if (active.type === "answer") findJob(host, active.id, host.generation)!.state = "ended";
+  if (active.type === "answer") {
+    const item = findJob(host, active.id, host.generation);
+    if (item) item.state = "ended";
+  }
   const closing = active.type === "life" && active.state === "closing";
   if (closing) host.phase = "closing";
   const reply = soundParts(host, raw, now, effects);
@@ -541,8 +611,10 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
     effects.push({ type: "report", reason: treeProblems.map((p) => `${p.path}: ${p.message}`).join("; ") });
   } else {
     if (reply.tree) {
+      // A field that comes back numbers its edits from the start again.
+      const before = host.tree;
+      host.lastWords = Object.fromEntries(Object.entries(host.lastWords).filter(([id]) => !holds(reply.tree!, id) || (before !== null && holds(before, id))));
       host.tree = clone(reply.tree);
-      host.lastWords = Object.fromEntries(Object.entries(host.lastWords).filter(([id]) => !holds(host.tree!, id)));
       effects.push({ type: "draw", tree: clone(reply.tree) });
     }
     if (reply.focus !== undefined) {
@@ -552,8 +624,6 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
     if (reply.say !== undefined) effects.push({ type: "say", words: reply.say });
   }
 
-  const saves: string[] = [];
-  let everySaveStarted = true;
   for (const job of reply.jobs) {
     const item: ReferenceOpenJob = {
       job: clone(job), generation: host.generation, state: "ended",
@@ -566,24 +636,22 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
       : closing && job.finish !== true && !isSave(job) ? "cancelled"
       : null;
     if (refusal !== null) {
-      if (isSave(job)) everySaveStarted = false;
       answer(host, item, { ok: false, error: refusal }, now);
       continue;
     }
     item.state = "running";
-    if (isSave(job)) saves.push(job.id);
     effects.push({ type: "start-job", job: clone(job), generation: host.generation });
   }
   for (const id of reply.cancel ?? []) {
     const item = findJob(host, id, host.generation);
     if (item) cancel(host, item, effects, now);
   }
+  // The brain may say it's done while a save still runs, or before it has heard that one failed.
+  const running = host.jobs.filter((item) => item.generation === host.generation && isSave(item.job) && item.state === "running").map((item) => item.job.id);
+  const failed = reply.jobLeftOut || host.queue.some((m) => m.type === "answer" && !m.result.ok && host.jobs.some((item) => item.job.id === m.id && item.generation === host.generation && isSave(item.job)));
   for (const id of reply.errandsDone ?? []) {
     if (!host.inbox.some((e) => e.id === id) || !host.given.includes(id)) effects.push({ type: "report", reason: `no errand ${id} was given` });
-    // A save cancelled in the same reply never lands, so it can't finish an errand.
-    else if (everySaveStarted && saves.every((save) => findJob(host, save, host.generation)!.state === "running")) {
-      host.leaving.push({ entry: id, saves: [...saves], generation: host.generation });
-    }
+    else if (!failed) host.leaving.push({ entry: id, saves: [...running], generation: host.generation });
   }
   clearInbox(host, effects);
 
@@ -593,6 +661,7 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
       if (item.state === "running" && item.job.finish !== true && !isSave(item.job)) cancel(host, item, effects, null);
     }
     refuseWaitingEvents(host, effects);
+    keepWaitingCalls(host, effects);
     host.queue = [];
   }
 };
@@ -605,7 +674,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
   const host = clone(previous);
   const effects: ReferenceEffect[] = [];
   const now = input.type === "message" || input.type === "event" ? input.message.now : input.now;
-  const problems = referenceInputProblems(input, host);
+  const problems = referenceInputProblems(input);
   if (problems.length) {
     effects.push({ type: "report", reason: problems.join("; ") });
     return { host, effects };
@@ -641,14 +710,22 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       gotLock(host, input.store, effects);
       break;
     case "message": {
-      if (ended(host)) break;
       const { message } = input;
+      if (message.type === "life") host.inForeground = message.state === "foreground";
+      if (ended(host)) {
+        if (isCall(message)) effects.push(keep(message, input.keepAs!));
+        break;
+      }
+      if (isCall(message)) {
+        host.queue.push({ type: "queued-call", message: clone(message), keepAs: input.keepAs! });
+        wakeForWork(host, effects);
+        break;
+      }
       host.queue.push(clone(message));
-      if (message.type === "life") {
-        host.inForeground = message.state === "foreground";
-        if (host.inForeground) host.backWork = false;
-        if (message.state !== "background") askForLock(host, effects);
-      } else if (isCall(message)) wakeForWork(host, effects);
+      if (message.type !== "life") break;
+      if (host.inForeground) host.backWork = false;
+      if (message.state === "closing" && host.loadedRevision === null) leave(host, effects);
+      else if (message.state !== "background") askForLock(host, effects);
       break;
     }
     case "event":
@@ -656,13 +733,21 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       else host.queue.push({ type: "queued-event", message: clone(input.message), drawn: clone(input.drawn) });
       break;
     case "reply":
+      if (input.generation !== host.generation || host.loadedRevision === null) break;
       takeReply(host, input.reply, now, effects);
       break;
     case "job-result":
     case "job-timeout": {
       const item = findJob(host, input.id, input.generation);
       if (!item || (item.state !== "running" && item.state !== "finishing")) break;
-      const result: ReferenceAnswer = input.type === "job-timeout" ? { ok: false, error: "timed-out" } : clone(input.answer);
+      let result: ReferenceAnswer = { ok: false, error: "timed-out" };
+      if (input.type === "job-timeout") effects.push({ type: "cancel-job", id: input.id, generation: input.generation });
+      else {
+        const wrong = messageProblems({ v: APP_HOST_VERSION, now, type: "answer", id: input.id, result: input.answer }, item.job);
+        // The brain is waiting and the save is over, whatever the kit made of it.
+        if (wrong.length) effects.push({ type: "report", reason: wrong.join("; ") });
+        result = wrong.length ? { ok: false, error: "refused" } : clone(input.answer);
+      }
       const told = item.state !== "finishing";
       item.state = "ended";
       if (isSave(item.job)) {
@@ -681,15 +766,18 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       wakeForWork(host, effects);
       break;
     case "brain-fault":
+      if (input.generation !== host.generation) break;
       brainStopped(host, now, effects);
       break;
     case "time-up":
       // iOS ends an app that sleeps with a lock.
-      if (host.inForeground || host.lock !== "held") break;
+      if (host.inForeground || host.lock === "released") break;
       for (const item of host.jobs) {
         if ((item.state === "running" && (item.holdsLock || ended(host))) || item.state === "finishing") cancel(host, item, effects, now);
       }
       if (ended(host)) break;
+      // The system may end a sleeping app without a word.
+      keepWaitingCalls(host, effects);
       startedWell(host, effects);
       letGo(host, effects);
       break;
@@ -701,7 +789,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
           break;
         }
       }
-      if (host.startedAt !== null && host.active?.type !== "start" && since(now, host.startedAt) >= BigInt(GOOD_START_MS)) startedWell(host, effects);
+      if (lastedAMinute(host, now)) startedWell(host, effects);
       if (host.wakeAt === null || since(now, host.wakeAt) < 0n) break;
       host.wakeAt = null;
       host.queue.push({ v: APP_HOST_VERSION, now, type: "wake" });
@@ -734,7 +822,7 @@ export function checkReferenceCases(cases: ReferenceCases, transition: Reference
     let host = createReferenceHost(catalog);
     for (const [index, { input, expect }] of c.steps.entries()) {
       const at = `${c.id}[${index}]`;
-      const malformed = referenceInputProblems(input, host);
+      const malformed = referenceInputProblems(input);
       if (malformed.length) problems.push(`${at}.input: ${malformed.join("; ")}`);
       const actual = transition(host, input);
       const visible = referenceVisibleEffects(actual.effects);

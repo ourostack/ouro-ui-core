@@ -2,22 +2,21 @@
 
 `app-host.cases.json` says what a kit's `OuroApp` does, step by step: each step is something that happens to the host and the effects that must follow, in order. Every kit replays all of them. The rules come from the [app-host decision](../../docs/decisions/2026-12-29-app-host.md); `§` below is a section of it.
 
-`src/app-host-reference.mts` is a small host that passes them all. It keeps no clock, store, lock or screen, so read it when a case surprises you, but don't ship it. `test/app-host-reference.test.mts` breaks each of its rules in turn and requires a case to fail.
+`src/app-host-reference.mts` is a small host that passes them all. It keeps no clock, store, lock or screen, so read it when a case surprises you, but don't ship it. `test/app-host-reference.test.mts` breaks its rules one line at a time and requires a case to fail each time.
 
 ## Reading a case
 
 - `parts`, at the top of the file, is the app's own screen parts. Give them to `screenCatalog` before the first case.
 - `input` is what happened. `expect.effects` is everything the host does about it, in order. An empty list means it does nothing yet.
-- `expect.state` lists only what changed in that step. `phase`, `revision` and `generation` are the reference's own names, so a kit may skip any it doesn't keep; the effects are what count.
-- `generation` in a `job-result` says which brain asked for the job: 1 for the first, 2 for the next.
-- `report` is for the app's error report. Its wording isn't part of the cases.
+- `expect.state` lists what else changed in that step. `phase`, `revision` and `generation` are the reference's own names, so a kit may skip it; the effects are what count.
 - Read and write the file with `parseAppHostJson` and `stringifyAppHostJson` from `src/app-host.mts`. Times are signed 64-bit whole numbers (§4), and `JSON.parse` rounds some of them.
 
 | Input | What happened |
 |---|---|
 | `open` | The app opened. With the lock, `store` is what the host read; `inBack` says the system opened it in the back. With `"lock": "busy"` it read nothing, and `errand` is what it was opened for. |
 | `lock-acquired` | The lock came. `store` is read afresh: another process may have changed all of it. |
-| `message`, `event` | Something the brain should hear. `drawn` is the tree that was on the screen when the person acted. It stays in the host. |
+| `message` | Something the system said: `life` or `device`. |
+| `event` | Something a person did. `drawn` is the tree that was on the screen when they did it. It stays in the host. |
 | `reply` | What the brain sent back, good or not. |
 | `job-result`, `job-timeout` | A job ended, or ran past its limit. |
 | `inbox-arrived` | Another process put an entry in the inbox. |
@@ -25,48 +24,86 @@
 | `time-up` | The platform is about to put the app to sleep. |
 | `clock` | Time passed. `ran` is how much of it the app was running, in milliseconds, since the last `clock`, or since the message in flight was sent if that's later. |
 
-`start`, where there is one, is what to send if a new brain is needed. The host fills in `now` and `link`.
+Three things come with some of them:
+
+- `start` is what to send if a new brain is needed, made fresh each time: two brains never share a seed. The host fills in `now` and `link`.
+- `generation` says which brain a reply, a fault or a job's result belongs to: 1 for the first, 2 for the next. A brain that has been dropped can still be talking, and the host does nothing about what it says.
+- `keepAs` comes with a link or a push. It's a new id, for the inbox entry that link or push becomes if no brain can take it.
+
+| Effect | What the host does |
+|---|---|
+| `lock` | `acquire`: ask for the lock, here or on opening. `wait`: the same, when the app opened and found it taken. `release`: let it go, or take back a request that hasn't been met. If the lock comes all the same, let it go. |
+| `persist-starts` | Save the count of starts that haven't proved good, beside the store. |
+| `send` | Give the brain this message. |
+| `draw`, `focus`, `say` | Show a screen, move focus, and give a screen reader words. |
+| `refuse-event` | Tell the part that no answer is coming: a switch follows the tree again, and sent words go back in their box. |
+| `start-job`, `cancel-job` | Begin a job, or stop one. |
+| `inbox` | `append` an entry, which needs no lock, or `delete` one. |
+| `drop-brain` | Let go of the brain, and end it where the platform can. |
+| `fallback` | Show the app's own page for `store-in-use`, `version`, `brain-stopped` or `bad-starts`. |
+| `offer-takeover` | On that page, offer to carry on here. |
+| `report` | Tell the app's error report. The cases don't hold its wording. |
+
+**Do them in order, and finish each before the next that depends on it.** Above all, a save that was cancelled must not be able to change the store once the `release` or the new `start` after it happens. So a save prepares everything first and changes the store in one short last step, such as moving a finished file into place, and a cancelled one never takes that step.
 
 ## The rules
 
 **What goes next**
-- One message is with the brain at a time. The rest wait in the order they came.
+- One message is with the brain at a time. The rest wait in the order they came. Each keeps the `now` of when it happened; `start`, `wake` and `errand` have the `now` of when they were made.
 - Nothing is sent without the lock. With it, everything waiting is sent, in the back as well.
 - An errand is given when nothing else is waiting, one at a time.
+- The first message to a brain that starts in the back is `start`, and the next is `life: background`, unless a `life` is waiting already.
 
 **The lock**
-- An app in the back lets go when nothing waits to be sent and no job holds the lock. A job holds it if it changes the store (`STORE_JOBS`), or if a wake, an errand, a link or a push in the back led to it. A request that began in front doesn't.
-- A wake, an entry in the inbox, a link or a push takes the lock again. Other `device` changes wait for the next time.
-- At `time-up` the host stops the jobs that hold the lock and lets go at once, because iOS ends an app that sleeps with one. The brain hears `cancelled` when the app is back. A job that would change the store and comes without the lock is answered `locked`.
-- When another tab asks to carry on, the host tells its brain that the app has gone to the back, so it lets go by the same rules.
+- An app in the back lets go when nothing waits to be sent and no job holds the lock. A job that changes the store (`STORE_JOBS`) always holds it. So does every job asked for while the app is working in the back: from when it opens there, or is sent a wake, an errand, a link or a push there, until it lets go or comes to the front. Other jobs, such as a request that began in front, don't.
+- Coming to the front, closing, a wake, an entry in the inbox, a link and a push each ask for the lock again. Anything else, a press on the last screen included, waits until something does.
+- At `time-up`, an app in the back stops the jobs that hold the lock, puts waiting links and pushes in the inbox, and lets go at once, because iOS ends an app that sleeps with a lock. This is so with a fallback showing too. The brain hears `cancelled` when the app is back. A job that would change the store and comes without the lock is answered `locked`.
+- When another tab asks to carry on, the host tells its brain that the app has gone to the back, so it lets go by the same rules. Then it shows what a tab without the lock shows. Choosing to carry on there is coming to the front.
 
 **The store and the inbox**
-- Each change that lands moves the store's revision on. A different revision when the lock comes back means the brain is out of date: it is dropped, with its jobs, waiting answers and wake. Events, links and what the system said wait for the new one.
-- The brain says when an errand is done, with `errandsDone`. Its entry goes once every save in that same reply has landed. If one doesn't, the entry stays; the brain can try again and name it again, or the next brain gets it. So an errand can come twice, and its `id` says so.
+- The host changes the store, the inbox entries it holds and the count of starts only while it has the lock. `append` is the exception.
+- Each save that lands moves the store's revision on, and one that fails doesn't. The revision is kept in the store, and changes with it. A different revision when the lock comes back means the brain is out of date: it is dropped, with its jobs, waiting answers and wake. Events, links and what the system said wait for the new one, and a link or a push it had been sent and not answered goes first.
+- The brain says when an errand is done, with `errandsDone`. Its entry goes once every save that is running by then has landed, those in the same reply included. The entry stays if one of them fails, if a save has failed and the brain hasn't heard yet, or if a job in that reply was left out. The brain can name it again, or the next brain gets it. So an errand can come twice, and its `id` says so.
+- An errand isn't a list of work left. A brain does well to save what the errand holds and say it's done, and carry on from what it saved.
 - The link that opened the app is in each `start` until a brain has answered one. A tab without the lock leaves its link in the inbox instead, and its `start` has none.
+- A link or push goes in the inbox when no brain here will take it: at a fallback, on closing and at `time-up`. Its entry's value is `{ "link": … }` or `{ "push": … }`. Once a brain has answered one, it is the brain's to keep.
 
 **Jobs**
 - Every job is answered once, while its brain lives. An id is used once in a brain's life: a second job with it is reported and not run.
-- Cancelling one replaces an answer that's still waiting. The new answer goes to the end of the queue.
+- One that runs out of time is stopped, and then answered `timed-out`. What it does later changes nothing. If it had landed just before, the store's revision has moved, so a brain that never heard is out of date the next time the lock comes.
+- Cancelling one replaces an answer that's still waiting. The new answer goes to the end of the queue. Cancelling one that has been answered does nothing.
 - An `App.…` job runs only if `start.capabilities` lists that exact kind.
+- A result that the job can't have is reported, and the job is over: it's answered `refused`.
 
 **A reply**
-- Each part stands on its own. One that fails its check is reported and left out, and the rest counts. A bad job that has an id is answered `refused`, because the brain may be waiting for it.
+- Each part stands on its own. One that fails its check is reported and left out, and the rest counts. A bad job that has an id is answered `refused`, because the brain may be waiting for it. Each bad job is one report, and so is each other bad part.
 - A tree is checked with `replyTreeProblems`. If it fails, the last good screen stays, and that reply's `focus` and `say` go with the tree, because they are about a screen nobody sees.
-- Effects come in this order: reports about its parts, then `draw`, `focus`, `say`, new jobs, cancelled ones, the inbox. `focus` counts only for an id that's on the screen by then.
-- `wakeAt` replaces the last one, and a wake that was already waiting to be sent goes too.
-- Something that isn't a reply doesn't count as one, so the ten seconds run on.
+- Effects come in this order: reports about its parts, then `draw`, `focus`, `say`, new jobs, cancelled ones, the inbox, and last whatever is sent next.
+- `focus` counts only for an id that's on the screen by then. One that isn't is reported, and so is an errand in `errandsDone` that this brain was never given.
+- `wakeAt` replaces the last one, and a wake that was already waiting to be sent goes too. The host looks at the time on each `clock`.
+- Something that isn't a reply is reported and doesn't count as one, so the ten seconds run on. So is a reply when no message is with the brain.
 
 **Events**
-- An event is checked when its turn comes, with `screenEventProblems`, against the screen as it is then and as it was `drawn`.
-- `refuse-event` tells the part that no answer is coming: a switch follows the tree again, and sent words go back in their box. A brain that stops, a closing and a fallback refuse every event still waiting.
-- What a person typed in a field that has gone still counts, each numbered edit once, checked against its own `drawn` tree.
+- An event is checked when its turn comes, with `screenEventProblems`, against the screen as it is then and as it was `drawn`. One that comes before any screen is refused.
+- A brain that stops, a closing and a fallback refuse every event still waiting, and the one the brain had.
+- What a person typed in a field that has gone still counts, checked against its own `drawn` tree. The same words with the same `edit` aren't sent twice in a row for it.
+- The last screen stays up until a new brain draws one.
 
 **When the brain stops**
+- It has stopped when the platform says so, or when a message has been with it for 10,000 ms or more of running time.
 - Saves that are running go on, and the host keeps the lock for them. Other jobs are stopped.
-- In a browser a new brain starts once those saves have ended. Waiting links and pushes reach it. The message the old one was working on doesn't, in case that's what stopped it, unless it was an errand.
+- In a browser a new brain starts once those saves have ended, if the app is in front or something waits. Waiting links and pushes reach it. The message the old one was working on doesn't, in case that's what stopped it, unless it was an errand.
 - On a phone the app's own fallback shows, and nothing is sent again until the next launch.
-- The host counts starts that haven't proved good, and saves the count before each one, because a crash takes the app with it. A start is good after a minute, or once the app has gone to the back or closed in good order. After two that weren't, the fallback shows and the count is cleared, so the next launch tries again.
+- Effects come in this order: `drop-brain`, the event it had, its jobs, the events that waited, links and pushes to the inbox, `fallback`, `persist-starts`, `release`.
+
+**Good starts and bad ones**
+- The host counts starts that haven't proved good, and saves the count before each one, because a crash takes the app with it.
+- A start is good, and the count goes back to nothing, once its brain has answered it and then lasts a minute, or lets go in the back or closes in good order. A brain that has stopped never started well by doing so.
+- With two bad ones the fallback shows instead of a third, and the count is cleared, so the next launch tries again.
+- After one bad start, errands wait until the new one has proved good. So an errand that stops the brain can't keep the app shut. In the back, the host gives them just before it would let go.
 
 **Closing**
+- An app that has let go takes the lock again, so its brain can save. With no brain, or one that's out of date, none starts just to be told.
+- What comes after `closing` waits for its reply, and is then refused, put in the inbox or dropped.
 - The brain's last reply can still save, and jobs marked `finish` run. A save already running does too. Everything else is stopped, and nothing more is sent.
+- When the last of those has ended: `drop-brain`, `persist-starts` if it was a good start, `release`.

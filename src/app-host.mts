@@ -146,7 +146,7 @@ export interface NormalReply {
   jobs?: Job[];
   cancel?: string[];
   wakeAt?: Timestamp;
-  /** Errands it has finished with. Name one in the reply that holds its last save, or later: its inbox entry goes once that reply's saves have landed. */
+  /** Errands it has finished with. Name one in the reply that holds its last save, or later: its inbox entry goes once every save running by then has landed. */
   errandsDone?: string[];
   focus?: string;
   say?: string;
