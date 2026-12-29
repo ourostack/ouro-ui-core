@@ -61,7 +61,7 @@ test("accepts each concrete job and unknown kinds for unsupported answers", () =
 
 test("rejects malformed envelopes, seeds, answers, and screen shapes", () => {
   for (const input of [
-    { ...start, v: 2 }, { ...start, now: 0.5 }, { ...start, now: Number.MAX_SAFE_INTEGER + 1 },
+    { ...start, v: 1 }, { ...start, now: 0.5 }, { ...start, now: Number.MAX_SAFE_INTEGER + 1 },
     { ...start, seed: new Uint8Array(31) }, { ...start, seed: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" },
     { ...start, device: { ...start.device, textSize: 0 } },
     { ...envelope, type: "answer", id: "j", result: { ok: true } },
@@ -95,7 +95,7 @@ test("represents a brain's version refusal without accepting work in that reply"
   assert.deepEqual(replyProblems(refusal), []);
   assert.notDeepEqual(replyProblems({ v: APP_HOST_VERSION, unsupportedVersion: 0 }), []);
   assert.notDeepEqual(replyProblems({ ...refusal, jobs: [] }), []);
-  assert.notDeepEqual(replyProblems({ v: 2 }), []);
+  assert.notDeepEqual(replyProblems({ v: 1 }), []);
 });
 
 test("back capability is optional and boolean", () => {
