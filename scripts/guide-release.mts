@@ -198,7 +198,7 @@ function followFluid(): void {
     const data = ${JSON.stringify(data)}, newBlock = { text: "Now: {/recipe/steps/@step/text}", id: "instruction" };
     const press = (on, from) => ({ on, from, anchor: "instruction", value: undefined });`,
     `${guide.example("compileFluid(catalog, program)")}\n${run}`, `
-    const seen = () => JSON.stringify(renderFluid(fluid, data, run, Date.now()));
+    const seen = () => JSON.stringify(renderFluid(fluid, data, run, Date.now()).tree);
     assert.match(JSON.stringify(shown.tree), /Boil the water/);
     { const { on, from, anchor, value } = press("next", "next"); ${later("A ViewButton press")} }
     assert.match(seen(), /Add the orzo/);
@@ -209,7 +209,7 @@ function followFluid(): void {
     ${later("The platform's own back")}
     ${guide.example("patchFluid(program")}
     assert.ok("fluid" in next, JSON.stringify(next));
-    assert.match(JSON.stringify(renderFluid(next.fluid, data, run, Date.now())), /Now: Add the orzo/);`);
+    assert.match(JSON.stringify(renderFluid(next.fluid, data, run, Date.now()).tree), /Now: Add the orzo/);`);
   guide.finish();
 }
 
