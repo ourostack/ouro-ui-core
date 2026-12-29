@@ -195,7 +195,7 @@ export type ReferenceInput =
   | { type: "takeover-asked"; now: Timestamp }
   | { type: "carry-on"; now: Timestamp }
   // The platform is about to put the app to sleep.
-  | { type: "time-up"; now: Timestamp }
+  | { type: "time-up"; now: Timestamp; takeover?: true }
   // `ran` is how many milliseconds the app has been running since the last clock input, or since the message in flight
   // was sent if that's later. Time asleep isn't in it. `start` is for the brain that replaces one that never replied.
   | { type: "clock"; now: Timestamp; ran: number; start: Start };
@@ -942,7 +942,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       break;
     case "time-up":
       // iOS ends an app that sleeps with a lock.
-      if (host.inForeground || host.lock === "released") break;
+      if ((!input.takeover && host.inForeground) || host.lock === "released") break;
       for (const item of host.jobs) {
         if ((item.state === "running" && (item.holdsLock || ended(host))) || item.state === "finishing") cancel(host, item, effects, now);
       }
@@ -955,9 +955,8 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       break;
     case "clock":
       if (host.takeoverAskedAt !== null && since(now, host.takeoverAskedAt) >= BigInt(TAKEOVER_TIMEOUT_MS)) {
-        host.inForeground = false;
         effects.push({ type: "time-up" });
-        const expired = stepReferenceHost(host, { type: "time-up", now });
+        const expired = stepReferenceHost(host, { type: "time-up", now, takeover: true });
         return { host: expired.host, effects: [...effects, ...expired.effects] };
       }
       if (host.active !== null) {
