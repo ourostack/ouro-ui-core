@@ -44,7 +44,7 @@ export type ReplayTarget = NodeTarget | SlotTarget;
 export type ReplayInput =
   | { origin: "keyboard"; key: string }
   | { origin: "pointer"; press: ReplayTarget | "outside" }
-  | { origin: "pointer"; drag: { target: SlotTarget; direction: "down"; distance: 0.8; durationMs: 200; scroll: "top" } }
+  | { origin: "pointer"; drag: { target: { slot: string }; direction: "down"; distance: 0.8; durationMs: 200; scroll: "top" } }
   | { origin: "assistive-technology"; press: ReplayTarget }
   | { origin: "assistive-technology"; dismiss: true };
 
