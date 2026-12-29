@@ -15,7 +15,7 @@ import {
   type ReferenceRule,
   type ReferenceTransition,
 } from "../src/app-host-reference.mts";
-import { parseAppHostCases, stringifyAppHostCase } from "../src/app-host.mts";
+import { parseAppHostCases, stringifyAppHostCase, type Json } from "../src/app-host.mts";
 
 const cases = parseAppHostCases(
   readFileSync(new URL("../standard/hx/app-host.cases.json", import.meta.url), "utf8"),
