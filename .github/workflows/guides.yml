@@ -1,0 +1,55 @@
+name: Guides on the newest release
+
+# Follows the newest release's own guides once a day: their download commands, every command and TypeScript example, and web's
+# view build. Not part of CI or Release: Release auto needs both to pass, and a fault here, or in ouro-ui's build, must not
+# hold a release back.
+on:
+  schedule:
+    - cron: "11 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: guides
+
+jobs:
+  guides:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: newest
+        run: |
+          tag="$(gh release view --json tagName --jq .tagName)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.newest.outputs.tag }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm guides:check --released --web
+      - name: Open one issue when a guide doesn't work, and close it when they all do
+        if: always() && !cancelled()
+        env:
+          OUTCOME: ${{ job.status }}
+          TAG: ${{ steps.newest.outputs.tag }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: A guide doesn't work on the newest release
+        run: |
+          issue="$(gh issue list --state open --limit 200 --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          if [ "$OUTCOME" != success ]; then
+            [ -n "$issue" ] || gh issue create --title "$TITLE" --body "On ${TAG:-the newest release}, the run says which command or example stopped: $RUN. Tomorrow's run closes this once it passes."
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "The guides work on $TAG: $RUN"
+          fi
