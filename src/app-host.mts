@@ -1,5 +1,9 @@
 // The app-host message shapes in docs/decisions/2026-12-29-app-host.md.
-// Screen events and trees are not part of this protocol until the screen model exists.
+// A preview: it can change without notice until an app has shipped with it on iPhone, Android and the web.
+// It imports only composed.mts and screen.mts, whose checks say what an event and a tree may hold.
+
+import { PRESS_ORIGINS, type ComposedNode, type TreeProblem } from "./composed.mts";
+import { screenTreeProblems, type ScreenCatalog, type ScreenEventMessage } from "./screen.mts";
 
 export const APP_HOST_VERSION = 1 as const;
 export const INT64_MIN = -(1n << 63n);
@@ -76,6 +80,8 @@ export type DeviceChange =
 type Envelope = { v: typeof APP_HOST_VERSION; now: Timestamp };
 export type Message =
   | (Envelope & { type: "start"; capabilities: string[]; link: string | null; seed: string; device: DeviceState })
+  // What a person did, once `screenEventProblems` has found nothing wrong with it. The host checks it when its turn comes.
+  | (Envelope & { type: "event" } & ScreenEventMessage)
   | (Envelope & { type: "answer"; id: string; result: { ok: true; value: Json } | { ok: false; error: JobError } })
   | (Envelope & { type: "wake" })
   | (Envelope & { type: "errand"; value: Json })
@@ -133,6 +139,8 @@ export type Job = KnownJob | AppJob;
 export type UnknownJob = JobFields & { kind: string; input: Json };
 export interface NormalReply {
   v: typeof APP_HOST_VERSION;
+  /** The whole screen. Left out, the screen stays as it is. `replyTreeProblems` checks it. */
+  tree?: ComposedNode;
   jobs?: Job[];
   cancel?: string[];
   wakeAt?: Timestamp;
@@ -224,6 +232,8 @@ const json: Check = (root, path, problems) => {
   }
 };
 
+const anObject: Check = (v, p, e) => { if (!object(v)) problem(e, p, "expected an object"); };
+
 const device = shape({ timeZone: text, language: text, network: oneOf("online", "offline"), textSize: positive, reducedMotion: bool });
 const envelope = { v: oneOf(APP_HOST_VERSION), now: time };
 const changes: Record<string, Check> = {
@@ -311,6 +321,9 @@ export function messageProblems(value: unknown, originatingJob?: Job | UnknownJo
       }
       break;
     }
+    case "event":
+      shape({ ...envelope, type: oneOf("event"), id: text, event: text }, { value: anObject, origin: oneOf(...PRESS_ORIGINS) })(value, "$", problems);
+      break;
     case "wake": shape({ ...envelope, type: oneOf("wake") })(value, "$", problems); break;
     case "errand": shape({ ...envelope, type: oneOf("errand"), value: json })(value, "$", problems); break;
     case "life": shape({ ...envelope, type: oneOf("life"), state: oneOf("foreground", "background", "closing") })(value, "$", problems); break;
@@ -326,9 +339,16 @@ export function messageProblems(value: unknown, originatingJob?: Job | UnknownJo
   return problems;
 }
 
-/** Problems in an untrusted reply, empty when it has a supported shape. */
+/**
+ * Problems in an untrusted reply, empty when it has a supported shape. It says nothing about `tree`: a screen that fails
+ * its check isn't drawn, but the rest of its reply still counts. Give the reply to `replyTreeProblems` for that.
+ */
 export function replyProblems(value: unknown): string[] {
   const problems: string[] = [];
+  if (object(value) && Object.hasOwn(value, "tree") && !Object.hasOwn(value, "unsupportedVersion")) {
+    const { tree: _tree, ...rest } = value;
+    value = rest;
+  }
   json(value, "$", problems);
   if (problems.length) return problems;
   if (object(value) && Object.hasOwn(value, "unsupportedVersion")) {
@@ -341,4 +361,9 @@ export function replyProblems(value: unknown): string[] {
     if (new Set(ids).size !== ids.length) problem(problems, "$.jobs", "duplicate job id");
   }
   return problems;
+}
+
+/** Why a reply's screen can't be drawn, empty when it can or the reply has none. The last good screen stays when it can't. */
+export function replyTreeProblems(catalog: ScreenCatalog, reply: NormalReply): TreeProblem[] {
+  return Object.hasOwn(reply, "tree") ? screenTreeProblems(catalog, reply.tree) : [];
 }

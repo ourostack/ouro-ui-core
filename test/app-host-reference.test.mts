@@ -61,6 +61,11 @@ test("every reference rule has a case killed by a rule-specific regression", () 
         testInput.now--;
       }
 
+      if (rule === "event-checked-against-what-was-drawn" && testInput.type === "reply" && !("unsupportedVersion" in testInput.reply)) {
+        for (const item of previous.queue) if (item.type === "queued-event" && testInput.reply.tree) item.drawn = testInput.reply.tree;
+      }
+      if (rule === "last-words-of-a-gone-field-once") previous.lastWords = [];
+
       const result = structuredClone(stepReferenceHost(previous, testInput));
       const send = result.effects.find((effect) => effect.type === "send");
       switch (rule) {
@@ -138,6 +143,36 @@ test("every reference rule has a case killed by a rule-specific regression", () 
         case "phone-fault-fallback":
           if (testInput.type === "brain-fault" && host.platform === "phone") result.effects = result.effects.filter((effect) => effect.type !== "fallback");
           break;
+        case "event-checked-in-turn":
+          // Checked when it arrived instead: a press that was fine then goes to the brain now.
+          if (testInput.type === "reply") {
+            const waiting = previous.queue.find((item) => item.type === "queued-event");
+            const refused = result.effects.findIndex((effect) => effect.type === "refuse-event");
+            if (refused >= 0 && waiting?.type === "queued-event") {
+              result.effects.splice(refused, 1, { type: "send", message: waiting.message, generation: host.generation });
+            }
+          }
+          break;
+        case "event-held-while-waiting":
+          if (testInput.type === "event" && host.phase === "waiting") result.host.queue = result.host.queue.filter((item) => item.type !== "queued-event");
+          break;
+        case "event-handed-back-when-brain-stops":
+          if (testInput.type === "brain-fault") result.effects = result.effects.filter((effect) => effect.type !== "refuse-event");
+          break;
+        case "bad-tree-not-drawn-jobs-run":
+          // The whole reply is thrown away with its tree.
+          if (result.effects.some((effect) => effect.type === "report" && effect.reason.startsWith("/children"))) {
+            result.effects = result.effects.filter((effect) => effect.type !== "start-job");
+          }
+          break;
+        case "focus-and-say-need-their-screen":
+          if (testInput.type === "reply" && !("unsupportedVersion" in testInput.reply) && testInput.reply.focus !== undefined &&
+              result.effects.some((effect) => effect.type === "report")) {
+            result.effects.push({ type: "focus", id: testInput.reply.focus });
+          }
+          break;
+        case "event-checked-against-what-was-drawn":
+        case "last-words-of-a-gone-field-once":
         case "foreground-only-watchdog":
         case "persistent-failure-count":
         case "wake-after-sleep":
@@ -212,4 +247,19 @@ test("background hosts reacquire for errands and closing", () => {
   assert.equal(host.active?.type === "life" && host.active.state, "closing");
   const stopped = stepReferenceHost(host, { type: "reply", now: 10, reply: { v: 1 } });
   assert.equal(stopped.host.phase, "stopped");
+});
+
+test("an event is refused, not lost, when nothing can answer it", () => {
+  const button = { id: "add", component: "Screen.Button", props: { label: "Add" }, children: [] };
+  const press = { type: "event" as const, message: { v: 1 as const, now: 9, type: "event" as const, id: "add", event: "press" }, drawn: button };
+  // No screen has been drawn yet, so nobody can have pressed anything on it.
+  let host = stepReferenceHost(createReferenceHost("phone"), {
+    type: "open", platform: "phone", now: 1, lock: "acquired", revision: 1, start: createStart(1, Buffer.alloc(32, 1).toString("base64")),
+  }).host;
+  host = stepReferenceHost(host, { type: "reply", now: 2, reply: { v: 1 } }).host;
+  assert.deepEqual(stepReferenceHost(host, press).effects, [{ type: "refuse-event", id: "add", event: "press" }]);
+  // The app's own fallback is showing.
+  host = stepReferenceHost(host, { type: "brain-fault", now: 3 }).host;
+  assert.equal(host.phase, "fallback");
+  assert.deepEqual(stepReferenceHost(host, press).effects, [{ type: "refuse-event", id: "add", event: "press" }]);
 });

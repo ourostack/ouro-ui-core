@@ -38,7 +38,7 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 
 ## App host
 
-- `src/app-host.mts` holds the preview messages between an app's shared behaviour and its host; `standard/hx/app-host/` holds the host cases. JavaScript hosts use `parseAppHostJson` and `stringifyAppHostJson` to preserve signed 64-bit timestamps; ordinary `JSON.parse` loses precision for some valid values. The reference host is for the cases, not for kits to ship. The decision is `docs/decisions/2026-12-29-app-host.md`. Screen events and trees await `src/screen.mts` (issue #316).
+- `src/app-host.mts` holds the preview messages between an app's shared behaviour and its host; `standard/hx/app-host/` holds the host cases. JavaScript hosts use `parseAppHostJson` and `stringifyAppHostJson` to preserve signed 64-bit timestamps; ordinary `JSON.parse` loses precision for some valid values. The reference host is for the cases, not for kits to ship. The decision is `docs/decisions/2026-12-29-app-host.md`. A person's events and the screens they act on come from `src/screen.mts`.
 
 ## No machine ids in anything a person sees
 

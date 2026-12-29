@@ -158,8 +158,9 @@ for (const c of turnVector.cases) {
 }
 files.set("hx/turn.cases.json", turnCases);
 const appHost = (await readFile(new URL("src/app-host.mts", root), "utf8"))
-  .replaceAll('from "./composed.mts"', 'from "../composed/ouro-composed.mts"');
-if (/^(?:import|export)\b[^;]*?\bfrom\s+["'](?!\.\.\/composed\/ouro-composed\.mts["'])/m.test(appHost)) throw new Error("src/app-host.mts imports a file the release doesn't ship beside it. Fix: import only ./composed.mts until screen checks are available.");
+  .replaceAll('from "./composed.mts"', 'from "../composed/ouro-composed.mts"')
+  .replaceAll('from "./screen.mts"', 'from "../composed/ouro-screen.mts"');
+if (/^(?:import|export)\b[^;]*?\bfrom\s+["'](?!\.\.\/composed\/ouro-(?:composed|screen)\.mts["'])/m.test(appHost)) throw new Error("src/app-host.mts imports a file the release doesn't ship beside it. Fix: import only ./composed.mts and ./screen.mts.");
 files.set("hx/ouro-app-host.mts", appHost);
 for (const name of (await readdir(new URL("standard/hx/app-host/", root))).filter((n) => n.endsWith(".json")).sort()) {
   const text = await readFile(new URL(`standard/hx/app-host/${name}`, root), "utf8");

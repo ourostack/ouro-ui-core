@@ -5,9 +5,10 @@ import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import {
   APP_HOST_VERSION, INT64_MAX, INT64_MIN, JOB_ERRORS, JOB_ERRORS_BY_KIND,
-  messageProblems, parseAppHostJson, replyProblems, stringifyAppHostJson,
+  messageProblems, parseAppHostJson, replyProblems, replyTreeProblems, stringifyAppHostJson,
   type Json, type Message, type Reply,
 } from "../src/app-host.mts";
+import { screenCatalog } from "../src/screen.mts";
 
 const envelope = { v: APP_HOST_VERSION, now: 0 };
 const start: Message = {
@@ -68,7 +69,6 @@ test("rejects malformed envelopes, seeds, answers, and screen shapes", () => {
     { ...envelope, type: "device", change: "back", value: null },
     { ...envelope, type: "event" },
   ]) assert.notDeepEqual(messageProblems(input), [], JSON.stringify(input));
-  assert.notDeepEqual(replyProblems({ v: APP_HOST_VERSION, tree: {} }), []);
 });
 
 test("represents a brain's version refusal without accepting work in that reply", () => {
@@ -147,10 +147,11 @@ test("checks each job's allowed failures when its kind is known", () => {
 test("the distribution publishes the protocol and cases with their manifest hashes", async () => {
   execFileSync(process.execPath, ["scripts/build.mts"], { cwd: new URL("../", import.meta.url), stdio: "pipe" });
   const manifest = JSON.parse(await readFile(new URL("../dist/dist-manifest.json", import.meta.url), "utf8")) as { files: Record<string, string> };
-  const source = await readFile(new URL("../src/app-host.mts", import.meta.url));
   const published = await readFile(new URL("../dist/hx/ouro-app-host.mts", import.meta.url));
-  assert.deepEqual(published, source);
-  assert.equal(manifest.files["dist/hx/ouro-app-host.mts"], createHash("sha256").update(source).digest("hex"));
+  assert.equal(manifest.files["dist/hx/ouro-app-host.mts"], createHash("sha256").update(published).digest("hex"));
+  // Its imports are renamed on the way out, so load it from where a kit gets it.
+  const shipped = await import(new URL("../dist/hx/ouro-app-host.mts", import.meta.url).href) as { replyTreeProblems: typeof replyTreeProblems };
+  assert.equal(shipped.replyTreeProblems(screenCatalog(), { v: APP_HOST_VERSION, tree: null } as unknown as Reply & { tree: never }).length > 0, true);
   const cases = (await readdir(new URL("../standard/hx/app-host/", import.meta.url))).filter((name) => name.endsWith(".json"));
   assert.ok(cases.length > 0);
   for (const name of cases) {
@@ -158,4 +159,32 @@ test("the distribution publishes the protocol and cases with their manifest hash
     assert.deepEqual(await readFile(new URL(`../dist/hx/app-host/${name}`, import.meta.url)), raw);
     assert.equal(manifest.files[`dist/hx/app-host/${name}`], createHash("sha256").update(raw).digest("hex"), name);
   }
+});
+
+test("an event message has the screen event's shape", () => {
+  const event = { ...envelope, type: "event", id: "add", event: "press" };
+  assert.deepEqual(messageProblems(event), []);
+  assert.deepEqual(messageProblems({ ...event, event: "change", value: { text: "milk", edit: 2 }, origin: "keyboard" }), []);
+  assert.deepEqual(messageProblems({ ...event, id: "" }), ["$.id: expected a non-empty string"]);
+  assert.deepEqual(messageProblems({ ...event, value: "milk" }), ["$.value: expected an object"]);
+  assert.deepEqual(messageProblems({ ...event, origin: "agent" }), ["$.origin: expected pointer or keyboard or assistive-technology"]);
+  assert.deepEqual(messageProblems({ ...event, drawn: {} }), ["$.drawn: unexpected field"]);
+});
+
+test("a tree that can't be drawn leaves the rest of its reply good", () => {
+  const catalog = screenCatalog();
+  const add = { id: "add", component: "Screen.Button", props: { label: "Add" }, children: [] };
+  const good: Reply = { v: APP_HOST_VERSION, tree: add };
+  assert.deepEqual(replyProblems(good), []);
+  assert.deepEqual(replyTreeProblems(catalog, good), []);
+  assert.deepEqual(replyTreeProblems(catalog, { v: APP_HOST_VERSION }), []);
+
+  const loop: Record<string, unknown> = { ...add, component: "Stack", props: {} };
+  loop.children = [loop];
+  for (const tree of [null, "add", { ...add, component: "Nothing" }, { ...add, component: "Screen.button" }, loop]) {
+    const reply = { v: APP_HOST_VERSION, tree, jobs: [{ id: "1", kind: "file-read", input: { path: "log" } }] };
+    assert.deepEqual(replyProblems(reply), []);
+    assert.ok(replyTreeProblems(catalog, reply as unknown as Parameters<typeof replyTreeProblems>[1]).length > 0);
+  }
+  assert.ok(replyProblems({ v: APP_HOST_VERSION, unsupportedVersion: 2, tree: add }).length > 0);
 });

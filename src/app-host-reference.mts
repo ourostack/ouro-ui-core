@@ -2,6 +2,7 @@ import {
   APP_HOST_VERSION,
   messageProblems,
   replyProblems,
+  replyTreeProblems,
   type Job,
   type JobError,
   type JobResults,
@@ -14,9 +15,11 @@ import {
   type UnsupportedVersionReply,
   stringifyAppHostJson,
 } from "./app-host.mts";
+import { type ComposedNode } from "./composed.mts";
+import { screenCatalog, screenEventProblems, type ScreenCatalog, type ScreenEventMessage, type ScreenPart } from "./screen.mts";
 
 // The executable, deliberately small account of the app-host decision. This is a test oracle, not a kit runtime:
-// it owns no clock, storage, lock, process, tree or screen and performs none of the work it describes.
+// it owns no clock, storage, lock, process or screen and performs none of the work it describes.
 
 export const APP_HOST_REFERENCE_VERSION = "1.0.0";
 export const REFERENCE_PROTOCOL_VERSION = APP_HOST_VERSION;
@@ -44,6 +47,13 @@ export const REFERENCE_RULES = [
   "persistent-failure-count",
   "foreground-only-watchdog",
   "lossless-timestamps",
+  "event-checked-in-turn",
+  "event-checked-against-what-was-drawn",
+  "event-held-while-waiting",
+  "event-handed-back-when-brain-stops",
+  "last-words-of-a-gone-field-once",
+  "bad-tree-not-drawn-jobs-run",
+  "focus-and-say-need-their-screen",
 ] as const;
 export type ReferenceRule = (typeof REFERENCE_RULES)[number];
 export type ReferencePlatform = "web" | "phone";
@@ -66,7 +76,19 @@ export interface ReferenceOpenJob {
   answer?: ReferenceAnswer;
   errandId?: string;
 }
+export type ReferenceEventMessage = Extract<Message, { type: "event" }>;
+/** An event waiting its turn, with the tree that was on the screen when the person acted, just as the app sent it. */
+export interface ReferenceQueuedEvent {
+  type: "queued-event";
+  message: ReferenceEventMessage;
+  drawn: ComposedNode;
+}
 export interface ReferenceHost {
+  catalog: ScreenCatalog;
+  /** The newest tree that passed its check: what is on the screen, and what events are checked against. */
+  tree: ComposedNode | null;
+  /** Fields that have gone and have sent their last words. */
+  lastWords: string[];
   platform: ReferencePlatform;
   phase: "new" | "running" | "background" | "waiting" | "closing" | "stopped" | "fallback";
   lock: "held" | "released" | "waiting";
@@ -77,7 +99,7 @@ export interface ReferenceHost {
   revision: number;
   loadedRevision: number | null;
   pendingStart: Extract<Message, { type: "start" }> | null;
-  queue: Message[];
+  queue: (Message | ReferenceQueuedEvent)[];
   active: Message | null;
   activeMilliseconds: number;
   jobs: ReferenceOpenJob[];
@@ -87,7 +109,6 @@ export interface ReferenceHost {
   errandWrites: string[];
   errandCommitted: boolean;
   errandFailedPaths: string[];
-  heldPersonInputs: string[];
   closingJobs: string[];
   backgroundJobs: string[];
   generation: number;
@@ -98,8 +119,8 @@ export interface ReferenceHost {
 export type ReferenceInput =
   | { type: "open"; platform: ReferencePlatform; now: Timestamp; lock: "acquired" | "busy"; revision: number; start: Extract<Message, { type: "start" }>; errand?: ReferenceInboxEntry; failureHistory?: Timestamp[] }
   | { type: "lock-acquired"; now: Timestamp; revision: number; start: Extract<Message, { type: "start" }> }
-  | { type: "message"; message: Exclude<Message, { type: "start" | "answer" }> }
-  | { type: "person-input"; token: string; now: Timestamp }
+  | { type: "message"; message: Exclude<Message, { type: "start" | "answer" | "event" }> }
+  | { type: "event"; message: ReferenceEventMessage; drawn: ComposedNode }
   | { type: "reply"; reply: ReferenceReply; now: Timestamp }
   | { type: "version-mismatch"; now: Timestamp; otherVersion: number }
   | { type: "job-result"; id: string; generation: number; answer: ReferenceAnswer; now: Timestamp }
@@ -112,7 +133,11 @@ export type ReferenceEffect =
   | { type: "lock"; action: "acquire" | "release" | "wait" }
   | { type: "inbox"; action: "append" | "delete"; entry: ReferenceInboxEntry }
   | { type: "send"; message: Message; generation: number }
-  | { type: "hold-person-input" | "release-person-input"; token: string }
+  | { type: "draw"; tree: ComposedNode }
+  | { type: "focus"; id: string }
+  | { type: "say"; words: string }
+  // The event won't reach the brain, so its part stops waiting: a switch follows the tree, and sent words go back in their box.
+  | { type: "refuse-event"; id: string; event: string }
   | { type: "start-job"; job: ReferenceJob; generation: number }
   | { type: "cancel-job"; id: string; generation: number }
   | { type: "fallback"; reason: "store-in-use" | "version" | "brain-stopped" | "repeated-failure" }
@@ -132,7 +157,7 @@ export interface ReferenceExpected {
   effects: ReferenceVisibleEffect[];
   state?: Partial<Pick<ReferenceHost,
     "phase" | "lock" | "lockPurpose" | "inForeground" | "backgroundWork" | "revision" | "loadedRevision" |
-    "active" | "jobs" | "wakeAt" | "inbox" | "deliveredErrand" | "errandWrites" | "errandCommitted" | "errandFailedPaths" | "heldPersonInputs" |
+    "active" | "jobs" | "wakeAt" | "inbox" | "deliveredErrand" | "errandWrites" | "errandCommitted" | "errandFailedPaths" | "tree" | "lastWords" |
     "closingJobs" | "backgroundJobs" | "generation" | "failures" | "activeMilliseconds">>;
 }
 export interface ReferenceCaseStep {
@@ -148,6 +173,8 @@ export interface ReferenceCase {
 }
 export interface ReferenceCases {
   version: string;
+  /** The app's own screen parts, for `screenCatalog`, that the cases' trees use beside Ouro's. */
+  parts?: Record<string, ScreenPart>;
   cases: ReferenceCase[];
 }
 export interface ReferenceReplayStep {
@@ -161,7 +188,8 @@ const clone = <T,>(value: T): T => structuredClone(value);
 const isFileWrite = (job: ReferenceJob): boolean => job.kind === "file-write";
 const nowOf = (input: ReferenceInput): Timestamp => {
   switch (input.type) {
-    case "message": return input.message.now;
+    case "message":
+    case "event": return input.message.now;
     default: return input.now;
   }
 };
@@ -187,13 +215,13 @@ const asAnswerMessage = (id: string, result: ReferenceAnswer, now: Timestamp): M
   result,
 });
 
-export function createReferenceHost(platform: ReferencePlatform, failureHistory: Timestamp[] = []): ReferenceHost {
+export function createReferenceHost(platform: ReferencePlatform, failureHistory: Timestamp[] = [], catalog: ScreenCatalog = screenCatalog()): ReferenceHost {
   return {
+    catalog, tree: null, lastWords: [],
     platform, phase: "new", lock: "released", lockPurpose: null,
     inForeground: true, backgroundWork: false, revision: 0, loadedRevision: null, pendingStart: null,
     capabilities: [], queue: [], active: null, activeMilliseconds: 0, jobs: [], wakeAt: null, inbox: [],
     deliveredErrand: null, errandWrites: [], errandCommitted: false, errandFailedPaths: [], closingJobs: [], backgroundJobs: [],
-    heldPersonInputs: [],
     generation: 0, failures: [...failureHistory], lastNow: 0,
   };
 }
@@ -207,9 +235,8 @@ export function referenceInputProblems(input: ReferenceInput, host?: ReferenceHo
     case "brain-fault":
       return input.start ? messageProblems(input.start) : [];
     case "message":
+    case "event":
       return messageProblems(input.message);
-    case "person-input":
-      return input.token.trim() ? [] : ["token: expected a non-empty opaque fixture token"];
     case "reply":
       return replyProblems(input.reply);
     case "job-result":
@@ -294,6 +321,27 @@ const canSendInBackground = (host: ReferenceHost, message: Message): boolean =>
     return job?.job.kind === "file-write" || job?.errandId === host.deliveredErrand;
   })());
 
+const refusal = (message: ReferenceEventMessage): ReferenceEffect => ({ type: "refuse-event", id: message.id, event: message.event });
+
+const holds = (node: ComposedNode, id: string): boolean => node.id === id || node.children.some((child) => holds(child, id));
+
+const eventCounts = (host: ReferenceHost, { message, drawn }: ReferenceQueuedEvent): boolean => {
+  if (host.tree === null) return false;
+  const { v: _v, now: _now, type: _type, ...event } = message;
+  if (holds(host.tree, event.id)) return screenEventProblems(host.catalog, host.tree, event, drawn).length === 0;
+  // The last words from a field that has gone count once, checked against the tree that held it. The numbered edit marks typing.
+  const typed = event.event === "change" && event.value !== undefined && Object.hasOwn(event.value, "edit");
+  if (!typed || host.lastWords.includes(event.id) || screenEventProblems(host.catalog, drawn, event, drawn).length > 0) return false;
+  host.lastWords.push(event.id);
+  return true;
+};
+
+/** The brain has stopped, so nobody will answer what the person did. */
+const handBackEvents = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  if (host.active?.type === "event") effects.push(refusal(host.active));
+  for (const item of host.queue) if (item.type === "queued-event") effects.push(refusal(item.message));
+};
+
 const pump = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   if (host.lock !== "held" || host.active !== null) return;
   if (host.phase !== "running" && host.phase !== "closing" && !(host.phase === "background" && (host.backgroundWork || host.inForeground))) return;
@@ -307,14 +355,17 @@ const pump = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
     host.queue.push({ v: REFERENCE_PROTOCOL_VERSION, now: host.lastNow, type: "errand", value: entry.value });
   }
 
-  if (host.phase === "running" && host.heldPersonInputs.length > 0 &&
-      !(host.queue[0]?.type === "start")) {
-    for (const token of host.heldPersonInputs) effects.push({ type: "release-person-input", token });
-    host.heldPersonInputs = [];
+  let next: Message | undefined;
+  while (host.queue.length > 0) {
+    const first = host.queue[0]!;
+    if (host.phase === "background" && !host.inForeground && host.backgroundWork &&
+        (first.type === "queued-event" || !canSendInBackground(host, first))) return;
+    host.queue.shift();
+    if (first.type !== "queued-event") { next = first; break; }
+    // Its turn has come, and every reply before it has changed the screen by now.
+    if (eventCounts(host, first)) { next = first.message; break; }
+    effects.push(refusal(first.message));
   }
-  const next = host.queue[0];
-  if (host.phase === "background" && !host.inForeground && host.backgroundWork && next && !canSendInBackground(host, next)) return;
-  if (next) host.queue.shift();
   if (!next) {
     finishLifecycle(host, effects);
     return;
@@ -347,6 +398,7 @@ const lockReleaseEffect = (host: ReferenceHost, effects: ReferenceEffect[]): voi
 };
 
 const failVersion = (host: ReferenceHost, effects: ReferenceEffect[]): ReferenceStep => {
+  handBackEvents(host, effects);
   host.phase = "fallback";
   host.queue = [];
   host.active = null;
@@ -376,6 +428,7 @@ const fault = (
   }
   for (const item of host.jobs) if (item.state === "running") effects.push({ type: "cancel-job", id: item.job.id, generation: item.generation });
   host.jobs = host.jobs.map((item) => item.state === "complete" ? item : { ...item, state: "discarded" });
+  handBackEvents(host, effects);
   host.active = null;
   host.activeMilliseconds = 0;
   host.queue = [];
@@ -549,9 +602,13 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       pump(host, effects);
       return { host, effects };
     }
-    case "person-input": {
-      host.heldPersonInputs.push(input.token);
-      effects.push({ type: "hold-person-input", token: input.token });
+    case "event": {
+      if (host.phase === "stopped" || host.phase === "fallback") {
+        effects.push(refusal(input.message));
+        return { host, effects };
+      }
+      host.queue.push({ type: "queued-event", message: clone(input.message), drawn: clone(input.drawn) });
+      pump(host, effects);
       return { host, effects };
     }
     case "reply": {
@@ -585,6 +642,23 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
         host.phase = "running";
       }
       host.wakeAt = input.reply.wakeAt ?? null;
+
+      const treeProblems = replyTreeProblems(host.catalog, input.reply as NormalReply);
+      if (treeProblems.length) {
+        // The last good screen stays, and so do its focus and its words: these were about a screen nobody sees.
+        effects.push({ type: "report", reason: treeProblems.map((p) => `${p.path}: ${p.message}`).join("; ") });
+      } else {
+        if (input.reply.tree) {
+          host.tree = clone(input.reply.tree);
+          host.lastWords = host.lastWords.filter((id) => !holds(host.tree!, id));
+          effects.push({ type: "draw", tree: clone(input.reply.tree) });
+        }
+        if (input.reply.focus !== undefined) {
+          if (host.tree !== null && holds(host.tree, input.reply.focus)) effects.push({ type: "focus", id: input.reply.focus });
+          else effects.push({ type: "report", reason: `focus ${input.reply.focus} is not on the screen` });
+        }
+        if (input.reply.say !== undefined) effects.push({ type: "say", words: input.reply.say });
+      }
 
       const closing = host.phase === "closing";
       const previouslyOpen = new Set(host.jobs.filter((item) => item.state === "running" || item.state === "answer-waiting").map((item) => item.job.id));
@@ -732,9 +806,10 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
 }
 
 export function replayReferenceCases(cases: ReferenceCases): ReferenceReplayStep[] {
+  const catalog = screenCatalog(cases.parts);
   const replayed: ReferenceReplayStep[] = [];
   for (const c of cases.cases) {
-    let host = createReferenceHost(c.initial.platform, c.initial.failureHistory);
+    let host = createReferenceHost(c.initial.platform, c.initial.failureHistory, catalog);
     c.steps.forEach(({ input }, index) => {
       const actual = stepReferenceHost(host, input);
       replayed.push({ caseId: c.id, index, actual });
@@ -750,6 +825,7 @@ export function checkReferenceCases(cases: ReferenceCases, transition: Reference
   if (cases.version !== APP_HOST_REFERENCE_VERSION) problems.push(`cases.version: expected ${APP_HOST_REFERENCE_VERSION}, got ${cases.version}`);
   const ids = new Set<string>();
   const covered = new Set<ReferenceRule>();
+  const catalog = screenCatalog(cases.parts);
   for (const c of cases.cases) {
     if (!c.id || ids.has(c.id)) problems.push(`${c.id || "(unnamed)"}: case id is empty or repeated`);
     ids.add(c.id);
@@ -758,7 +834,7 @@ export function checkReferenceCases(cases: ReferenceCases, transition: Reference
       covered.add(rule);
     }
     if (c.steps.length === 0) problems.push(`${c.id}: case has no steps`);
-    let host = createReferenceHost(c.initial.platform, c.initial.failureHistory);
+    let host = createReferenceHost(c.initial.platform, c.initial.failureHistory, catalog);
     c.steps.forEach(({ input, expect }, index) => {
       const at = `${c.id}[${index}]`;
       const malformed = referenceInputProblems(input, host);
