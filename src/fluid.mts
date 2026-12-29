@@ -24,7 +24,7 @@ export const FLUID_VERSION = 1;
 // replays standard/hx/fluid/cases/ alike. It imports only composed.mts. Apps vendor it from a release as
 // `ouro-fluid.mts`, beside `ouro-composed.mts`.
 
-import { actionButtonProps, asText, COMPONENTS, getPointer, isDataPointer, isObj, isSafePointer, MAX_NESTING, own, tooNestedAt, validateTree, VIEW_BUTTON, type Catalog, type CatalogAction, type ComposedNode, type Json, type Obj, type PropKind, type TreeProblem, type TreeUpdate } from "./composed.mts";
+import { actionButtonProps, agentCatalogProblems, asText, COMPONENTS, getPointer, isDataPointer, isObj, isSafePointer, MAX_NESTING, own, tooNestedAt, validateTree, VIEW_BUTTON, type Catalog, type CatalogAction, type ComposedNode, type Json, type Obj, type PropKind, type TreeProblem, type TreeUpdate } from "./composed.mts";
 
 // ---------------------------------------------------------------------------------------------------------------
 // The program
@@ -693,6 +693,8 @@ export interface CompiledFluid {
  * or every problem with its path in the program, and nothing that can run. ViewButton joins the catalog (`fluidCatalog`).
  */
 export function compileFluid(cat: Catalog, program: unknown): { fluid: CompiledFluid } | { problems: FluidProblem[] } {
+  const catalogProblems = agentCatalogProblems(cat);
+  if (catalogProblems.length) return { problems: catalogProblems };
   const shape = 'A program is { "fluid": 1, "start": view, "views": { view: [blocks] }, "state"?: { name: { type: start } }, "on"?: { event: [steps] } }.';
   if (!isObj(program)) return { problems: [{ path: "", message: shape }] };
   const deep = tooDeep(program);
