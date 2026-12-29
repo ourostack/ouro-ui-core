@@ -61,6 +61,8 @@ standard/ax/actions.claims.json   the same claims as data, published as dist/ax/
 src/composed.mts                  Ouro's composed UI: the components, the consent rules, the tree every renderer draws and its validator
 src/a2ui.mts                      the A2UI adapter: the A2UI catalog, validator and resolver into the composed tree
 src/mcp-app.mts                   the MCP Apps adapter: the ui:// resource, the tool link and a result carrying the tree
+src/screen.mts                    the parts of an app's own screens, and which of their events count (a preview)
+standard/hx/composed/screens/     the screen cases every kit that draws an app's own screens must pass
 standard/hx/a2ui/                 Ouro HX's A2UI catalog and the conformance cases every renderer must pass
 src/fluid.mts                     Ouro Fluid: a surface's behaviour as data, lowered to the composed tree ahead of time or live
 standard/hx/fluid/                Ouro Fluid's program schema and the conformance cases every kit that runs it must pass
@@ -90,6 +92,7 @@ docs/decisions/                   decision records, with their history from ouro
 - `dist/composed/ouro-chat-approval.mts`: the chat adapter for approval cards. A consequential action's card, from its catalog entry and the prepared input, drawn for Telegram, Teams or plain text, with the reply read back into the person's press ([the adopter guide](docs/guides/a2ui.md#approval-cards-in-a-chat)).
 - `dist/composed/ouro-chat-choice.mts`: the chat adapter for choice cards. A card of 1 to 5 options from fields a harness checked, such as an Ouroboros letter, drawn for Telegram, Teams or plain text, with a reader that takes back only the answer of the person it went to ([the adopter guide](docs/guides/a2ui.md#choice-cards-in-a-chat)).
 - `dist/composed/ouro-fluid.mts`: Ouro Fluid. A surface's state, views and events as data, which core checks against the app's catalog and lowers to the composed tree when the app builds or live, keeping the person's place across a peek, a patch and a relaunch; `dist/hx/fluid/` holds its program schema and conformance cases ([the adopter guide](docs/guides/fluid.md)).
+- `dist/composed/ouro-screen.mts` and `dist/hx/screens.cases.json`: the parts of an app's own screens, the check on a screen's tree and on each event from it, and the cases every kit's copy passes. A preview: it can change without notice ([the adopter guide](docs/guides/a2ui.md#your-apps-own-screens), [the decision](docs/decisions/2026-12-29-screen-components.md)).
 - `dist/composed/ouro-composed.mts`, `dist/composed/ouro-mcp-app.mts`, `dist/a2ui/ouro-a2ui.mts` and `dist/a2ui/ouro-a2ui-catalog.mts`: Ouro's composed UI, its MCP Apps and A2UI adapters, and the catalog generator, which apps vendor beside `ouro-actions.mts`; `dist/hx/a2ui/catalog.json` is HX's A2UI catalog. [The adopter guide](docs/guides/a2ui.md) says how.
 - `dist/feel/feel.spec.json`: Ouro Feel's spec, byte for byte, which every Feel driver (web now, Apple and Windows later) reports under.
 - `dist/swatches.html`: every theme's colours in light and dark, to look at.

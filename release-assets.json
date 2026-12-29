@@ -29,6 +29,8 @@
   "dist/composed/ouro-chat-choice.mts": "ouro-chat-choice.mts",
   "dist/composed/ouro-fluid.mts": "ouro-fluid.mts",
   "dist/composed/ouro-fluid.js": "ouro-fluid.js",
+  "dist/composed/ouro-screen.mts": "ouro-screen.mts",
+  "dist/hx/screens.cases.json": "screens.cases.json",
   "dist/hx/fluid/program.schema.json": "ouro-fluid.schema.json",
   "dist/a2ui/ouro-a2ui.mts": "ouro-a2ui.mts",
   "dist/a2ui/ouro-a2ui-catalog.mts": "ouro-a2ui-catalog.mts",
