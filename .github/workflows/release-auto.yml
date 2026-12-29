@@ -31,8 +31,9 @@ jobs:
     permissions:
       actions: write # approve CI on the release pull request, and start Release on the tag
       contents: write # push the release branch and the tag, and merge
-      issues: write # say when a release didn't go out
       pull-requests: write # open and merge the release pull request
+    outputs:
+      action: ${{ steps.next.outputs.action }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -48,6 +49,11 @@ jobs:
       - id: next
         name: Decide the next release
         run: |
+          # A second try starts from the commit the first one did. If main has moved only by the version this workflow merged, it goes on
+          # from there; that merge starts no CI, so nothing else would until the six-hourly one (ourostack/.github#1009).
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main^)" ] && git log -1 --format='%an: %s' origin/main | grep -qE '^github-actions\[bot\]: Release v[0-9]+\.[0-9]+\.[0-9]+ \(#[0-9]+\)$'; then
+            git switch -q --detach origin/main
+          fi
           if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
             echo "main has moved past this commit, and the end of the newer one's CI starts this again." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -127,11 +133,24 @@ jobs:
           [ -n "$run" ] || { echo "::error::Release never started on $TAG."; exit 1; }
           gh run watch "$run" --exit-status --interval 30 > /dev/null || { echo "::error::Release failed on $TAG: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"; exit 1; }
           echo "Released $TAG." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Its own job, so a release whose runner was lost is told too.
+  report:
+    name: Say when a release didn't go out
+    needs: release
+    if: always() && needs.release.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
       - name: Open one issue when a release didn't go out, and close it when one does
-        if: always()
         env:
-          OUTCOME: ${{ job.status }}
-          ACTION: ${{ steps.next.outputs.action }}
+          OUTCOME: ${{ needs.release.result }}
+          ACTION: ${{ needs.release.outputs.action }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TITLE: A core release didn't go out by itself
         run: |
