@@ -62,6 +62,7 @@ export const REFERENCE_RULES = [
   "saves-outlive-a-stopped-brain",
   "links-outlive-a-stopped-brain",
   "links-kept-when-nobody-can-take-them",
+  "phone-calls-survive-a-crash",
   "phone-fault-fallback",
   "bad-starts-in-a-row",
   "silent-brain-stops-at-ten-seconds",
@@ -377,10 +378,10 @@ const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   host.lockBusy = false;
   // It ended in good order, so what it was given did no harm, except perhaps what it's still busy with.
   if (host.lock === "held") for (const entry of host.inbox) {
-    if (host.counted.includes(entry.id) && !(host.active?.type === "errand" && host.active.id === entry.id)) count(entry, -1, effects);
+    if (host.counted.includes(entry.id) && !(host.active?.type === "errand" && host.active.id === entry.id) && host.keptInFlight !== entry.id) count(entry, -1, effects);
   }
   // The errand it's still busy with keeps its count until the brain answers, so one brain never counts twice.
-  host.counted = host.counted.filter((id) => host.active?.type === "errand" && host.active.id === id);
+  host.counted = host.counted.filter((id) => host.active?.type === "errand" && host.active.id === id || host.keptInFlight === id);
   // Letting go also takes back a request that hasn't been met.
   if (host.lock !== "released") effects.push({ type: "lock", action: "release" });
   host.lock = "released";
@@ -415,13 +416,17 @@ const refuseWaitingEvents = (host: ReferenceHost, effects: ReferenceEffect[]): v
 
 /** No brain here can take these, so they go in the inbox for the next one. That needs no lock. */
 const keepWaitingCalls = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
-  if (host.openedWith !== null) effects.push(keep({ change: "link", value: host.openedWith.link }, host.openedWith.keepAs, host.openedWith.tries));
+  if (host.openedWith !== null && !host.inbox.some((entry) => entry.id === host.openedWith!.keepAs)) effects.push(keep({ change: "link", value: host.openedWith.link }, host.openedWith.keepAs, host.openedWith.tries));
   host.openedWith = null;
-  for (const item of host.queue) if (item.type === "queued-call") effects.push(keep(item.message, item.keepAs));
+  for (const item of host.queue) if (item.type === "queued-call" && !host.inbox.some((entry) => entry.id === item.keepAs)) effects.push(keep(item.message, item.keepAs));
   host.queue = host.queue.filter((item) => item.type !== "queued-call");
 };
 /** The app may be ended in its sleep, so what the brain hasn't answered yet goes in the inbox too, and out again if it does answer. */
 const keepCallInFlight = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  if (host.keptInFlight !== null) {
+    host.activeCall = null;
+    return;
+  }
   const id = host.activeCall?.keepAs ?? host.openedWith?.keepAs;
   if (host.active === null || id === undefined) return;
   if (host.activeCall !== null) effects.push(keep(host.activeCall.message, id));
@@ -431,6 +436,13 @@ const keepCallInFlight = (host: ReferenceHost, effects: ReferenceEffect[]): void
 };
 const keep = (message: { change: "link" | "push"; value: Json }, id: string, tries = 0): Extract<ReferenceEffect, { type: "inbox" }> =>
   ({ type: "inbox", action: "append", entry: { id, value: { [message.change]: message.value }, ...(tries > 0 ? { tries } : {}) } });
+
+const keepOnPhone = (host: ReferenceHost, message: { change: "link" | "push"; value: Json }, id: string, effects: ReferenceEffect[]): void => {
+  if (host.platform !== "phone" || host.lock !== "held" || host.inbox.some((entry) => entry.id === id)) return;
+  const effect = keep(message, id);
+  effects.push(effect);
+  host.inbox.push(clone(effect.entry));
+};
 
 const eventCounts = (host: ReferenceHost, { message, drawn }: ReferenceQueuedEvent): boolean => {
   if (host.tree === null) return false;
@@ -456,16 +468,19 @@ const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = 
   }
   host.queue = host.queue.filter((item) => item.type === "queued-event" || item.type === "queued-call" || item.type === "device" || item.type === "life");
   if (stopped) {
-    if (host.activeCall !== null) {
+    if (host.activeCall !== null && host.keptInFlight === null) {
       // It may be what stopped it, so it waits its turn among the errands.
       const effect = keep(host.activeCall.message, host.activeCall.keepAs, 1);
       effects.push(effect);
       host.inbox.push(clone(effect.entry));
     }
-    if (host.openedWith !== null && host.active?.type === "start") host.openedWith.tries++;
+    if (host.openedWith !== null && host.active?.type === "start" && host.keptInFlight === null) host.openedWith.tries++;
     if (host.lock === "held") for (const entry of host.inbox) if (host.given.includes(entry.id) && !host.counted.includes(entry.id)) count(entry, 1, effects);
     host.backWork = false;
-  } else if (host.activeCall !== null) host.queue.unshift(host.activeCall);
+  } else {
+    if (host.lock === "held") for (const entry of host.inbox) if (host.counted.includes(entry.id)) count(entry, -1, effects);
+    if (host.activeCall !== null) host.queue.unshift(host.activeCall);
+  }
   host.active = null;
   host.activeCall = null;
   host.keptInFlight = null;
@@ -599,6 +614,17 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
     }
     host.active = next.type === "queued-event" || next.type === "queued-call" ? next.message : next;
     host.activeCall = next.type === "queued-call" ? next : null;
+    const call = next.type === "queued-call" ? { message: next.message, id: next.keepAs }
+      : next.type === "start" && host.openedWith !== null ? { message: { change: "link" as const, value: host.openedWith.link }, id: host.openedWith.keepAs }
+      : null;
+    if (host.platform === "phone" && call !== null) {
+      keepOnPhone(host, call.message, call.id, effects);
+      const entry = host.inbox.find((item) => item.id === call.id)!;
+      host.keptInFlight = call.id;
+      host.given.push(call.id);
+      host.counted.push(call.id);
+      count(entry, 1, effects);
+    }
     if (next.type === "answer") {
       const item = findJob(host, next.id, host.generation);
       if (item) item.state = "answer-delivered";
@@ -818,6 +844,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
         break;
       }
       if (isCall(message)) {
+        keepOnPhone(host, message, input.keepAs!, effects);
         host.queue.push({ type: "queued-call", message: clone(message), keepAs: input.keepAs! });
         wakeForWork(host, effects);
         break;

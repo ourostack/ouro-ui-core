@@ -106,6 +106,9 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["saves-outlive-a-stopped-brain", `item.state === "running" && isSave(item.job)) item.state = "finishing";`, "false) ;"],
   ["saves-outlive-a-stopped-brain", ` || running.some((item) => item.state === "finishing")) return;`, ") return;"],
   ["links-outlive-a-stopped-brain", `item.type === "queued-event" || item.type === "queued-call" ||`, `item.type === "queued-event" ||`],
+  ["phone-calls-survive-a-crash", "        keepOnPhone(host, message, input.keepAs!, effects);", ""],
+  ["phone-calls-survive-a-crash", "      count(entry, 1, effects);\n    }\n    if (next.type", "    }\n    if (next.type"],
+  ["phone-calls-survive-a-crash", "  const kept = host.keptInFlight === null ? [] : [host.keptInFlight];", "  const kept: string[] = [];"],
   ["links-kept-when-nobody-can-take-them", "  keepWaitingCalls(host, effects);\n  host.queue = [];\n  host.phase = \"fallback\";", "  host.queue = [];\n  host.phase = \"fallback\";"],
   ["links-kept-when-nobody-can-take-them", "if (isCall(message)) effects.push(keep(message, input.keepAs!));", ""],
   ["links-kept-when-nobody-can-take-them", "      keepWaitingCalls(host, effects);\n      startedWell", "      startedWell"],
@@ -231,6 +234,45 @@ const press: ReferenceInput = {
 };
 
 const reply = (now: number, more = {}): ReferenceInput => ({ type: "reply", generation: 1, now, reply: { v: 1, ...more } });
+
+test("a phone keeps a push before giving it to the brain", () => {
+  const push: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
+  const step = run(open, reply(2), push);
+  assert.deepEqual(step.effects.map((effect) => effect.type), ["inbox", "inbox", "send"]);
+  assert.deepEqual(step.host.inbox, [{ id: "news", value: { push: "news" }, tries: 1 }]);
+});
+
+test("a crash leaves the push for an errand, and two crashes stop its retries", () => {
+  const push: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
+  const first = run(open, reply(2), push).host;
+  const restart: ReferenceInput = { type: "open", platform: "phone", now: 4, lock: "acquired", store: { revision: 1, unprovedStarts: 1, inbox: first.inbox }, start: start(4) };
+  const waiting = run(restart, reply(5));
+  assert.equal(waiting.host.active, null);
+  const retry = stepReferenceHost(waiting.host, { type: "clock", now: 60_004, ran: 0, start: start(6) });
+  assert.deepEqual(retry.effects.map((effect) => effect.type), ["persist-starts", "inbox", "send"]);
+  assert.deepEqual(retry.host.inbox, [{ id: "news", value: { push: "news" }, tries: 2 }]);
+  assert.equal(retry.host.active?.type, "errand");
+  const again: ReferenceInput = { type: "open", platform: "phone", now: 60_005, lock: "acquired", store: { revision: 1, unprovedStarts: 0, inbox: retry.host.inbox }, start: start(7) };
+  assert.equal(run(again, reply(60_006)).host.active, null);
+});
+
+test("a queued phone link is kept once, and an answered push is removed", () => {
+  const link: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "link", value: "app:news" }, keepAs: "link" };
+  const waiting = run(open, link);
+  assert.deepEqual(waiting.effects.map((effect) => effect.type), ["inbox"]);
+  const fallback = stepReferenceHost(waiting.host, { type: "brain-fault", generation: 1, now: 4, start: start(4) });
+  assert.equal(fallback.effects.filter((effect) => effect.type === "inbox" && effect.action === "append").length, 0);
+  const push: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
+  const answered = run(open, reply(2), push, reply(4));
+  assert.equal(answered.effects.filter((effect) => effect.type === "inbox" && effect.action === "delete").length, 1);
+  assert.deepEqual(answered.host.inbox, []);
+});
+
+test("a browser still sends a push without writing it first", () => {
+  const browser = { ...open, platform: "web" } as ReferenceInput;
+  const push: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
+  assert.deepEqual(run(browser, reply(2), push).effects.map((effect) => effect.type), ["send"]);
+});
 
 test("a press before any screen was drawn is refused", () => {
   assert.deepEqual(run(open, reply(2), press).effects, [{ type: "refuse-event", id: "add", event: "press" }]);

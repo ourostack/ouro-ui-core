@@ -31,7 +31,7 @@ Three things come with some of them:
 
 - `start` is what to send if a new brain is needed, made fresh each time: two brains never share a seed. The host fills in `now` and `link`.
 - `generation` says which brain a reply, a fault or a job's result belongs to: 1 for the first, 2 for the next. A brain that has been dropped can still be talking, and the host does nothing about what it says.
-- `keepAs` comes with a link or a push, and with an `open` that has a link. It's a new id, for the inbox entry that link or push becomes if no brain can take it.
+- `keepAs` comes with a link or a push, and with an `open` that has a link. It's a new id for that link or push's inbox entry.
 
 | Effect | What the host does |
 |---|---|
@@ -74,7 +74,9 @@ Three things come with some of them:
 - A brain that is out of date is replaced if there is anything to do: the app is in front, a wake came, or something waits.
 - The brain says when an errand is done, with `errandsDone`. Its entry goes once every save that is running by then has landed, those in the same reply included. The entry stays if one of them fails, if a save has failed and the brain hasn't heard yet, or if a job in that reply was left out. The brain can name it again, and then it waits for the saves of both replies. Or the next brain gets it. So an errand can come twice, and its `id` says so.
 - An errand isn't a list of work left. A brain does well to save what the errand holds and say it's done, and carry on from what it saved.
-- The link that opened the app is in each `start` until a brain has answered one, or until it goes in the inbox. A tab without the lock leaves its link there from the beginning, and its `start` has none.
+- The link that opened the app is in each `start` until a brain has answered one, or until it is left for an errand. On a phone its entry is already in the inbox while `start` is in flight. A tab without the lock leaves its link there from the beginning, and its `start` has none.
+- On a phone with the lock, a link or push is appended as soon as it arrives, even if another message is in flight. One that arrived without the lock is appended before it is sent. The opening link is appended before `start` is sent. Before sending any of these, the host counts a try on its entry. It does not append an entry again at `time-up`, closing or a fallback. A crash before the answer leaves it in the inbox for the next start, as an errand.
+- Answering a link or push kept this way counts as naming its entry in `errandsDone`: it goes after the saves described above, and stays if a save fails or a job was left out. A crash after the answer but before the delete can deliver it again; its `id` says so. Once deleted it does not come again.
 - A link or push that waits goes in the inbox when no brain here will take it: at a fallback, on closing and at `time-up`. If the app is closing and doesn't have the lock, that's at once, for one that comes later too. Its entry's value is `{ "link": … }` or `{ "push": … }`. Once a brain has answered one, it is the brain's to keep.
 - At `time-up` the one the brain has goes in the inbox too, first, because the system may end a sleeping app. If the brain answers it after all, that counts as naming it in `errandsDone`, unless the brain is dropped before the entry has gone.
 
@@ -107,6 +109,7 @@ Three things come with some of them:
 - A link or a push the old one had goes in the inbox, and comes again as an errand. The opening link is in the next `start`, or goes in the inbox if there is none. Anything else the old one was working on goes with it. Words typed in a field that has gone are lost if they were waiting or being worked on: no part is left to hand them back to.
 - An entry's `tries` says how many brains have stopped after they were given it, whatever they were doing then. With two, it isn't given again until the app has been updated: the kit reads `tries` as none after that. So one errand or link can't stop brain after brain, or launch after launch.
 - In a browser the host counts a try when the brain stops, if it has the lock. On a phone it counts it just before it gives the errand, because a crash leaves no time. It takes that try back when it lets go or closes in good order, unless the brain is still busy with that errand. A link or a push that goes in the inbox because its brain stopped has one try already, and an opening link has one for each start whose brain stopped with it. One brain never counts twice for the same entry: a try counted before `time-up` can still be taken back later, and isn't counted again if that brain stops.
+- On a phone, a crash while a link or push is in flight leaves its entry with one try for that brain. A second crash after the next brain is given the errand leaves two, so it waits for an app update instead of crashing every launch. A queued entry not yet given has no try. In a browser the host still counts only when the brain stops.
 - On a phone the app's own fallback shows, and nothing is sent again until the next launch. It's `bad-starts` if this was the second bad one, and `brain-stopped` if not. In a browser the second bad one shows `bad-starts` too.
 - Effects come in this order: `persist-starts` if it had lasted a minute, `drop-brain`, the event it had, its jobs, the link or push it had to the inbox, tries counted, the events that waited, waiting links and pushes to the inbox, `fallback`, `persist-starts` if the count is cleared now, `release`.
 

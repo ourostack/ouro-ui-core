@@ -3,6 +3,48 @@
   "parts": {"App.Note":{"description":"Words a person writes.","namedBy":"label","props":{"label":{"description":"What to write.","required":true,"type":{"kind":"string"}},"text":{"description":"What it says.","type":{"kind":"string"}},"edit":{"description":"The edit that text answers.","type":{"kind":"string"}},"disabled":{"description":"Can't be written in.","type":{"kind":"boolean","default":false}}},"events":{"submit":{"description":"A person sent it.","value":{"text":{"description":"Its words.","type":"string"},"edit":{"description":"The edit's number.","type":"number"}}},"change":{"description":"What it says now.","value":{"text":{"description":"Its words.","type":"string"},"edit":{"description":"The edit's number.","type":"number"}}}}}},
   "cases": [
     {
+      "id": "phone-keeps-a-queued-push",
+      "description": "A phone keeps a push while its start is in flight, counts its try before delivery, and deletes it after the answer.",
+      "covers": ["phone-calls-survive-a-crash"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":2,"type":"device","change":"push","value":"news"},"keepAs":"news"},
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"news","value":{"push":"news"}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":3,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"inbox","action":"count","entry":{"id":"news","value":{"push":"news"},"tries":1}},{"type":"send","message":{"v":1,"now":2,"type":"device","change":"push","value":"news"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"inbox","action":"delete","entry":{"id":"news","value":{"push":"news"},"tries":1}}]}
+        }
+      ]
+    },
+    {
+      "id": "phone-push-after-a-crash",
+      "description": "A push in flight at a crash has one try. After the new start proves good, its errand gets the second try.",
+      "covers": ["phone-calls-survive-a-crash"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":1,"inbox":[{"id":"news","value":{"push":"news"},"tries":1}]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":2},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"clock","now":60001,"ran":0,"start":{"v":1,"now":60001,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"inbox","action":"count","entry":{"id":"news","value":{"push":"news"},"tries":2}},{"type":"send","message":{"v":1,"now":60001,"type":"errand","id":"news","value":{"push":"news"}}}]}
+        }
+      ]
+    },
+    {
       "id": "messages-one-at-a-time",
       "description": "The host sends one message, holds later ones until its reply, then sends them in the order they came. A job's answer waits its turn like the rest.",
       "covers": ["serialized-messages","queued-message-order"],
@@ -432,7 +474,7 @@
         },
         {
           "input": {"type":"reply","generation":1,"now":8,"reply":{"v":1}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":6,"type":"device","change":"push","value":{"from":"Sam"}}}]}
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"kept-6","value":{"push":{"from":"Sam"}}}},{"type":"inbox","action":"count","entry":{"id":"kept-6","value":{"push":{"from":"Sam"}},"tries":1}},{"type":"send","message":{"v":1,"now":6,"type":"device","change":"push","value":{"from":"Sam"}}}]}
         },
         {
           "input": {"type":"reply","generation":1,"now":9,"reply":{"v":1,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},
@@ -440,7 +482,7 @@
         },
         {
           "input": {"type":"job-result","id":"save","generation":1,"answer":{"ok":true,"value":null},"now":10},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":10,"type":"answer","id":"save","result":{"ok":true,"value":null}}}],"state":{"revision":2}}
+          "expect": {"effects":[{"type":"inbox","action":"delete","entry":{"id":"kept-6","value":{"push":{"from":"Sam"}},"tries":1}},{"type":"send","message":{"v":1,"now":10,"type":"answer","id":"save","result":{"ok":true,"value":null}}}],"state":{"revision":2}}
         },
         {
           "input": {"type":"reply","generation":1,"now":11,"reply":{"v":1}},
@@ -1044,7 +1086,7 @@
         },
         {
           "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"push","value":{}},"keepAs":"kept-5"},
-          "expect": {"effects":[]}
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"kept-5","value":{"push":{}}}}]}
         },
         {
           "input": {"type":"job-result","id":"sync","generation":1,"answer":{"ok":true,"value":{"status":200,"headers":{},"body":""}},"now":6},
@@ -1052,7 +1094,7 @@
         },
         {
           "input": {"type":"reply","generation":1,"now":7,"reply":{"v":1,"jobs":[{"id":"last","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},
-          "expect": {"effects":[{"type":"start-job","job":{"id":"last","kind":"file-write","input":{"path":"/log","bytes":"e30="}}},{"type":"refuse-event","id":"add","event":"press"},{"type":"inbox","action":"append","entry":{"id":"kept-5","value":{"push":{}}}}],"state":{"phase":"closing"}}
+          "expect": {"effects":[{"type":"start-job","job":{"id":"last","kind":"file-write","input":{"path":"/log","bytes":"e30="}}},{"type":"refuse-event","id":"add","event":"press"}],"state":{"phase":"closing"}}
         },
         {
           "input": {"type":"event","message":{"v":1,"now":8,"type":"event","id":"clear","event":"press"},"drawn":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Add"},"children":[]},{"id":"clear","component":"Screen.Button","props":{"label":"Clear"},"children":[]}]}},
@@ -2346,11 +2388,11 @@
       "steps": [
         {
           "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"keepAs":"opened"},
-          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:recipe"}}},{"type":"inbox","action":"count","entry":{"id":"opened","value":{"link":"app:recipe"},"tries":1}},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
         },
         {
           "input": {"type":"brain-fault","generation":1,"now":2,"start":{"v":1,"now":2,"type":"start","capabilities":[],"link":null,"seed":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
-          "expect": {"effects":[{"type":"drop-brain"},{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:recipe"},"tries":1}},{"type":"fallback","reason":"brain-stopped"},{"type":"lock","action":"release"}],"state":{"phase":"fallback","lock":"released"}}
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"fallback","reason":"brain-stopped"},{"type":"lock","action":"release"}],"state":{"phase":"fallback","lock":"released"}}
         }
       ]
     },
@@ -2432,15 +2474,15 @@
         },
         {
           "input": {"type":"message","message":{"v":1,"now":4,"type":"device","change":"push","value":{"from":"Sam"}},"keepAs":"kept-4"},
-          "expect": {"effects":[]}
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"kept-4","value":{"push":{"from":"Sam"}}}}]}
         },
         {
           "input": {"type":"reply","generation":1,"now":5,"reply":{"v":1}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":4,"type":"device","change":"push","value":{"from":"Sam"}}}]}
+          "expect": {"effects":[{"type":"inbox","action":"count","entry":{"id":"kept-4","value":{"push":{"from":"Sam"}},"tries":1}},{"type":"send","message":{"v":1,"now":4,"type":"device","change":"push","value":{"from":"Sam"}}}]}
         },
         {
           "input": {"type":"reply","generation":1,"now":6,"reply":{"v":1,"jobs":[{"id":"sync","kind":"request","input":{"url":"https://example.com/sync","method":"GET","headers":{},"retryable":false}}]}},
-          "expect": {"effects":[{"type":"start-job","job":{"id":"sync","kind":"request","input":{"url":"https://example.com/sync","method":"GET","headers":{},"retryable":false}}}]}
+          "expect": {"effects":[{"type":"start-job","job":{"id":"sync","kind":"request","input":{"url":"https://example.com/sync","method":"GET","headers":{},"retryable":false}}},{"type":"inbox","action":"delete","entry":{"id":"kept-4","value":{"push":{"from":"Sam"}},"tries":1}}]}
         },
         {
           "input": {"type":"job-result","id":"sync","generation":1,"answer":{"ok":true,"value":{"status":200,"headers":{},"body":""}},"now":7},
@@ -3284,7 +3326,7 @@
       "steps": [
         {
           "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"keepAs":"opened"},
-          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:recipe"}}},{"type":"inbox","action":"count","entry":{"id":"opened","value":{"link":"app:recipe"},"tries":1}},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
         },
         {
           "input": {"type":"message","message":{"v":1,"now":2,"type":"life","state":"background"}},
@@ -3424,7 +3466,7 @@
       "steps": [
         {
           "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"keepAs":"opened"},
-          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:recipe"}}},{"type":"inbox","action":"count","entry":{"id":"opened","value":{"link":"app:recipe"},"tries":1}},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
         },
         {
           "input": {"type":"reply","generation":1,"now":2,"reply":{"v":2}},
