@@ -45,13 +45,16 @@ A cook mode with a step, a timer and a peek at the ingredients (the full program
 Vendor `ouro-fluid.mts` beside `ouro-composed.mts` from a core release, or, for an engine that reads no modules (JavaScriptCore in an Apple app), `ouro-fluid.js`, one plain script that sets `globalThis.OuroFluid`. Pin the release asset's SHA-256: its first line names the release, so a build from a branch has other bytes. Pass values in as JSON the engine parsed. Where the engine has no `structuredClone`, the script copies values through JSON, which reads `-0` as `0`; a program's values are JSON, so give no `-0` where a platform's result must match another's. Lower every program you ship in your tests:
 
 ```ts
+import { readFileSync } from "node:fs";
+import { loadCatalog } from "./ouro-a2ui.mts";
 import { compileFluid } from "./ouro-fluid.mts";
 
+const catalog = loadCatalog(JSON.parse(readFileSync("a2ui/catalog.json", "utf8")));
 const lowered = compileFluid(catalog, program);
 if ("problems" in lowered) throw new Error(lowered.problems.map((p) => `${p.path} ${p.message}`).join("\n"));
 ```
 
-`compileFluid` refuses anything it can't run, with its path: a block, modifier or component the catalog lacks, an action you didn't declare, a field an action doesn't take, a view, state or event the program lacks. Nothing is skipped quietly.
+`loadCatalog` reads the A2UI guide's catalog JSON into the catalog `compileFluid` takes; vendor `ouro-a2ui.mts` beside `ouro-fluid.mts` and `ouro-composed.mts`. `compileFluid` refuses an unloaded catalog and anything it can't run, with its path: a block, modifier or component the catalog lacks, an action you didn't declare, a field an action doesn't take, a view, state or event the program lacks. Nothing is skipped quietly (checked by `test/fluid.test.mts`).
 
 ## Run it
 

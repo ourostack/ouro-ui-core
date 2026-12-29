@@ -58,6 +58,7 @@ test("a declaration's input type is inferred, optional fields optional", () => {
 test("defineAction refuses a declaration that isn't one, with the fix", () => {
   assert.throws(() => defineAction({ ...base, id: "Pin-Recipe" }), /id .*snake_case.*Fix:/);
   assert.throws(() => defineAction({ ...base, consent: "person-only" }), /person-only.*personOnly.*Fix:/);
+  assert.throws(() => defineAction({ ...base, consent: "person-only", personOnly: { reason: "Only they can.", how: "" } }), /who does it.*with Pay/);
   assert.throws(() => defineAction({ ...base, personOnly: { reason: "No.", how: "by hand" } }), /personOnly.*only.*person-only/);
   assert.throws(() => defineAction({ ...base, agent: "Two\nlines" }), /agent.*one line/);
   assert.throws(() => defineAction({ ...base, label: " " }), /label/);

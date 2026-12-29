@@ -10,3 +10,11 @@ test("the actions and A2UI guides download the latest release and CI checks it",
   const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.match(workflow, /run: pnpm guides:check/);
 });
+
+test("the guides explain person-only fragments, loaded catalogs and structured fields", async () => {
+  const actions = await readFile(new URL("../docs/guides/actions.md", import.meta.url), "utf8");
+  const fluid = await readFile(new URL("../docs/guides/fluid.md", import.meta.url), "utf8");
+  assert.match(actions, /who does it.*with Pay/);
+  assert.doesNotMatch(actions, /Fields today are flat/);
+  assert.match(fluid, /loadCatalog\(.*\)/);
+});

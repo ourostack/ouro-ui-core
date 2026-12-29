@@ -716,7 +716,7 @@ export function defineAction<const I extends Fields, const O extends Fields>(def
   }
   if (def.consent === "person-only") {
     if (!def.personOnly || !oneLine(def.personOnly.reason) || !oneLine(def.personOnly.how)) {
-      throw new Error(`${at}: a person-only action needs personOnly, its reason and how, one line each. Fix: personOnly: { reason: "You can't <do it> for the person; only they can.", how: "<where the person does it>" }.`);
+      throw new Error(`${at}: a person-only action needs personOnly, its reason and how, one line each. Fix: how completes "who does it", such as "with Pay in Account".`);
     }
   } else {
     if (def.personOnly !== undefined) throw new Error(`${at}: personOnly is only for consent "person-only". Fix: drop personOnly, or make the consent "person-only".`);
