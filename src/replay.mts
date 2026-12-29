@@ -16,7 +16,7 @@ export type InputOrigin = (typeof INPUT_ORIGINS)[number];
 export const REPLAY_KEYS = ["Tab", "Shift+Tab", "Enter", "Space", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] as const;
 
 /** Why a panel closed, as its close event says. Assistive technology's dismiss closes it with `escape`. */
-export const CLOSE_REASONS = ["escape", "close-button", "outside-press"] as const;
+export const CLOSE_REASONS = ["escape", "close-button", "outside-press", "drag"] as const;
 
 /** What an agent reads about a component that an input can change, in the order they are compared. */
 export const STATE_KEYS = ["checked", "expanded", "open", "value"] as const;
@@ -44,6 +44,7 @@ export type ReplayTarget = NodeTarget | SlotTarget;
 export type ReplayInput =
   | { origin: "keyboard"; key: string }
   | { origin: "pointer"; press: ReplayTarget | "outside" }
+  | { origin: "pointer"; drag: { target: SlotTarget; direction: "down"; distance: 0.8; durationMs: 200; scroll: "top" } }
   | { origin: "assistive-technology"; press: ReplayTarget }
   | { origin: "assistive-technology"; dismiss: true };
 
@@ -163,6 +164,7 @@ const saidTarget = (t: ReplayTarget | null): string => {
 export function inputWords(input: ReplayInput): string {
   if ("key" in input) return `${input.key} on the keyboard`;
   if ("dismiss" in input) return "an assistive-technology dismiss";
+  if ("drag" in input) return `a touch drag down on ${saidTarget(input.drag.target)}`;
   if (input.press === "outside") return "a pointer press outside the component";
   return `${input.origin === "pointer" ? "a pointer" : "an assistive-technology"} press on ${saidTarget(input.press)}`;
 }

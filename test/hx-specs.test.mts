@@ -82,7 +82,7 @@ test("the checker lets a group or words go unnamed, but names any it gives well 
   sheet.cases[0]!.agent.children![1]!.name = "✕";
   // The focus order names the button by its name too.
   sheet.cases[0]!.focusOrder = sheet.cases[0]!.focusOrder.map((stop) => ("name" in stop && stop.name === "Close" ? { ...stop, name: "✕" } : stop));
-  sheet.cases[1]!.agent.name = "Preview ▸";
+  sheet.cases.find((c) => c.id === "beside-page")!.agent.name = "Preview ▸";
   assert.deepEqual(checkSpec(sheet, claims), ["sheet: case save-to-cookbook's child 2, a button, has a name that holds no letter or number, so a screen reader reads out symbols and a person using voice control has nothing to say. Fix: words, such as \"Close\" for ×."]);
   const image = structuredClone(specs.find((s) => s.cases.some((c) => c.agent.role === "image"))!);
   const pictured = image.cases.find((c) => c.agent.role === "image")!;
@@ -174,7 +174,7 @@ test("the checker holds each case's focus order to its agent tree, in the order 
 test("the checker takes a slot as a stop only when the spec has it, the case fills it and assistive technology reaches it (focus.order)", () => {
   const sheet = structuredClone(specs.find((s) => s.name === "sheet")!);
   sheet.cases[0]!.focusOrder.unshift({ slot: "header" });
-  sheet.cases[1]!.focusOrder.unshift({ slot: "content" });
+  sheet.cases.find((c) => c.id === "beside-page")!.focusOrder.unshift({ slot: "content" });
   assert.deepEqual(checkSpec(sheet, claims), [
     `sheet: case save-to-cookbook's focus order names slot "header", which the spec doesn't have. Fix: use content, footer.`,
     `sheet: case beside-page's focus order names slot "content", which the case leaves empty. Fix: fill it, or leave it out.`,
@@ -212,8 +212,8 @@ test("focus.order covers exactly the specified components, keyboard.operable eac
   assert.deepEqual(applies("focus.returns"), ["confirm-dialog", "conversation-list", "dialog", "reorderable", "select", "sheet", "swipe-actions"]);
 });
 
-test("Button, Dialog, Select and Switch have behaviour cases, and the schema refuses a malformed one", () => {
-  assert.deepEqual(specs.filter((s) => s.behaviour).map((s) => s.name), ["button", "dialog", "select", "switch"]);
+test("Button, Dialog, Select, Sheet and Switch have behaviour cases, and the schema refuses a malformed one", () => {
+  assert.deepEqual(specs.filter((s) => s.behaviour).map((s) => s.name), ["button", "dialog", "select", "sheet", "switch"]);
   const select = specs.find((s) => s.name === "select")!;
   const withStep = (step: Record<string, unknown>) => {
     const copy = structuredClone(select);
@@ -230,6 +230,27 @@ test("Button, Dialog, Select and Switch have behaviour cases, and the schema ref
   for (const bad of [{ ...then, announce: undefined }, { ...then, state: {} }, { ...then, fires: [{ event: "close", reason: "back" }] }, { ...then, focus: { role: "button", name: "Course", slot: "options" } }, { ...then, focus: { role: "heading", name: "Course" } }]) {
     assert.equal(validate(withStep({ input: { origin: "keyboard", key: "ArrowDown" }, then: bad })), false, JSON.stringify(bad));
   }
+  const sheet = structuredClone(specs.find((s) => s.name === "sheet")!);
+  assert.ok(validate(sheet), JSON.stringify(validate.errors));
+  const drag = { target: { slot: "content" }, direction: "down", distance: 0.8, durationMs: 200, scroll: "top" };
+  for (const bad of [
+    { ...drag, target: { slot: "content", name: "Apple" } }, { ...drag, direction: "up" },
+    { ...drag, distance: 0 }, { ...drag, distance: 1.1 }, { ...drag, durationMs: 0 },
+    { ...drag, scroll: "bottom" }, { ...drag, durationMs: undefined }, { ...drag, extra: true },
+  ]) {
+    (sheet.behaviour![0]!.steps as unknown[])[0] = { input: { origin: "pointer", drag: bad }, then: { fires: [], announce: [] } };
+    assert.equal(validate(sheet), false, JSON.stringify(bad));
+  }
+  (sheet.behaviour![0]!.steps as unknown[])[0] = { input: { origin: "keyboard", drag }, then: { fires: [], announce: [] } };
+  assert.equal(validate(sheet), false);
+});
+
+test("a drag must target a slot filled by its starting case", () => {
+  const sheet = structuredClone(specs.find((s) => s.name === "sheet")!);
+  const input = sheet.behaviour![0]!.steps[0]!.input;
+  assert.ok("drag" in input);
+  input.drag.target.slot = "footer";
+  assert.ok(checkSpec(sheet, claims).some((p) => p.includes('drags slot "footer", which case scrolling-cookbooks leaves empty')));
 });
 
 test("the checker holds each behaviour case to the case it starts from, and to where focus is around every key", () => {

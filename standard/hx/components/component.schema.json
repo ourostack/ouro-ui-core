@@ -260,6 +260,31 @@
         },
         {
           "type": "object",
+          "required": ["origin", "drag"],
+          "additionalProperties": false,
+          "properties": {
+            "origin": { "const": "pointer" },
+            "drag": {
+              "type": "object",
+              "required": ["target", "direction", "distance", "durationMs", "scroll"],
+              "additionalProperties": false,
+              "properties": {
+                "target": {
+                  "type": "object",
+                  "required": ["slot"],
+                  "additionalProperties": false,
+                  "properties": { "slot": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" } }
+                },
+                "direction": { "const": "down" },
+                "distance": { "const": 0.8 },
+                "durationMs": { "const": 200 },
+                "scroll": { "const": "top" }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
           "required": ["origin", "press"],
           "additionalProperties": false,
           "properties": { "origin": { "const": "assistive-technology" }, "press": { "$ref": "#/$defs/target" } }
@@ -301,7 +326,7 @@
             "properties": {
               "event": { "type": "string", "pattern": "^[a-z][a-zA-Z]*$" },
               "value": { "description": "A change's new value.", "type": ["string", "boolean"] },
-              "reason": { "description": "Why a panel closed.", "enum": ["escape", "close-button", "outside-press"] },
+              "reason": { "description": "Why a panel closed.", "enum": ["escape", "close-button", "outside-press", "drag"] },
               "origin": { "description": "How a press arrived, which its action's call records.", "enum": ["pointer", "keyboard", "assistive-technology"] }
             }
           }

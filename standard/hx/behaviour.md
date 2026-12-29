@@ -1,6 +1,6 @@
 # Ouro HX: behaviour cases each kit replays
 
-A spec's conformance cases show a component standing still: what a person sees and what an agent reads. Behaviour cases show it working. Each starts from one of those cases and gives a list of inputs, each from a pointer, the keyboard or assistive technology, and says what must follow each one: what an agent reads, what the app hears, where focus lands and what is announced. Every kit replays every case on its own component, in its own toolkit's tests, and prints one line per case, so the cross-kit grid can show where the kits do the same thing and where they don't. Button, Switch, Select and Dialog have behaviour cases. The decision is [`2026-12-13-behaviour-cases.md`](../../docs/decisions/2026-12-13-behaviour-cases.md).
+A spec's conformance cases show a component standing still: what a person sees and what an agent reads. Behaviour cases show it working. Each starts from one of those cases and gives a list of inputs, each from a pointer, the keyboard or assistive technology, and says what must follow each one: what an agent reads, what the app hears, where focus lands and what is announced. Every kit replays every case on its own component, in its own toolkit's tests, and prints one line per case, so the cross-kit grid can show where the kits do the same thing and where they don't. Button, Switch, Select, Dialog and Sheet have behaviour cases. The decision is [`2026-12-13-behaviour-cases.md`](../../docs/decisions/2026-12-13-behaviour-cases.md).
 
 ## A behaviour case
 
@@ -34,6 +34,7 @@ An input's `origin` is one of the action model's `PRESS_ORIGINS`: `pointer`, `ke
 
 - `{"origin": "keyboard", "key": …}` presses one key, and the key goes where focus is. The keys are `Tab`, `Shift+Tab`, `Enter`, `Space`, `Escape`, `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight`, named as in [UI Events' `code` values](https://www.w3.org/TR/uievents-code/).
 - `{"origin": "pointer", "press": …}` presses a target with a mouse, a pen or a finger. `"press": "outside"` presses outside the component, such as on a dialog's backdrop.
+- `{"origin":"pointer","drag":{"target":{"slot":"content"},"direction":"down","distance":0.8,"durationMs":200,"scroll":"top"}}` is a touch drag on a scrollable slot, not a mouse drag. The fields give the slot, direction, fraction of its visible height, duration in milliseconds, and starting scroll limit. This format currently admits only the values shown.
 - `{"origin": "assistive-technology", "press": …}` activates a target through the platform's accessibility API, the way a screen reader does.
 - `{"origin": "assistive-technology", "dismiss": true}` is the screen reader's own dismiss. It closes a panel with the reason `escape`, as the Escape key does.
 
@@ -43,10 +44,15 @@ Each kit sends an input the way its platform's own input arrives:
 | --- | --- | --- | --- | --- |
 | A key | A key press on the focused element, such as Playwright's [`keyboard.press`](https://playwright.dev/docs/api/class-keyboard#keyboard-press) | A key press, such as XCUITest's [`typeKey(_:modifierFlags:)`](https://developer.apple.com/documentation/xcuiautomation/xcuielement/typekey(_:modifierflags:)-6gaoi) | A key press sent to the app | Compose's `performKeyInput` ([focus testing](https://developer.android.com/develop/ui/compose/touch-input/focus/testing-focus)) |
 | A pointer press | A click or a tap | A tap or a click | A click or a tap | A click or a tap |
+| A touch drag | Touch pointer events | A touch gesture | Touch input | Compose touch input |
 | An assistive-technology press | A click with no pointer and no key press before it | The [`default`](https://developer.apple.com/documentation/swiftui/accessibilityactionkind) accessibility action | The control's [UI Automation pattern](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-controlpatternsoverview): Invoke, Toggle, ExpandCollapse or SelectionItem | The node's [`ACTION_CLICK`](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo.AccessibilityAction#ACTION_CLICK) |
 | An assistive-technology dismiss | The Escape key | The [`escape`](https://developer.apple.com/documentation/swiftui/accessibilityactionkind) accessibility action | The Escape key | The node's [`ACTION_DISMISS`](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo.AccessibilityAction#ACTION_DISMISS) |
 
 On web, a click from "voice recognition software or a keyboard interaction" has an empty `pointerType` ([Pointer Events](https://www.w3.org/TR/pointerevents3/#event-attributes)), so web tells the keyboard from assistive technology by the key press before the click, as the press origin decision says. Apple's `escape` action is "an accessibility action that dismisses a modal view or cancels an operation", and its `default` action is "the default accessibility action" ([AccessibilityActionKind](https://developer.apple.com/documentation/swiftui/accessibilityactionkind)). Android's `ACTION_DISMISS` is the "Action to dismiss a dismissable node." On web and Windows, a kit sends the Escape key for assistive technology's dismiss.
+
+For the touch drag, first put the slot at its top scroll limit. Touch the horizontal centre of its visible scroll viewport, 10% of its visible height below the top; move straight down by 80% of that height at constant speed over 200 ms, with ten equally spaced moves, then release at that point. The distance is measured from the touch down to the release, in the slot's visible viewport, not its full scrollable content. Do not start on the sheet's handle, title or close button. The release is part of the input; observe after the closing animation settles.
+
+For Sheet's `scrolling-cookbooks` fixture, render the comma-separated content as twelve 44-point-high rows in a scroll viewport 240 points high. The sheet is open at its bottom side, the viewport starts at its top scroll limit, and at least one row remains below the viewport. The drag therefore starts in the scrollable body and ends inside that body, while its content cannot scroll further in the direction of the finger.
 
 ## Targets
 
@@ -61,7 +67,7 @@ A target is something the start case draws:
 Each step's `then` says what must follow its input:
 
 - `state`: what an agent reads afterwards. `checked` is whether it is on, `expanded` whether its list is open, `open` whether the panel is showing, and `value` the words of its value, such as `Main`. A key the case leaves out isn't compared. A case gives `checked` or `value` only on a spec with that property.
-- `fires`: every event the app hears during the step, in order, by its name in the spec's `events`, with what it carries: a change's `value`, a close's `reason` (`escape`, `close-button` or `outside-press`) and a press's `origin`, which is its input's. Only what the case gives is compared, and an empty list means the app hears nothing. On a control with a change event, such as a switch or a select, a press is how a person operates it, and the app hears the change, so a case lists the change and never the press.
+- `fires`: every event the app hears during the step, in order, by its name in the spec's `events`, with what it carries: a change's `value`, a close's `reason` (`escape`, `close-button`, `outside-press` or `drag`) and a press's `origin`, which is its input's. Only what the case gives is compared, and an empty list means the app hears nothing. On a control with a change event, such as a switch or a select, a press is how a person operates it, and the app hears the change, so a case lists the change and never the press.
 - `focus`: where keyboard focus is afterwards, as a target. A step whose input is a key gives it, and so does the step before one, or `start` when the key comes first, since a key goes where focus is. After a pointer or assistive-technology press, a case may leave it out, since platforms differ there: "Most browsers do give focus to a button being clicked, but Safari does not, by design" ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button)). On web, focus is on the active descendant when the focused element has one, as in the ARIA Authoring Practices' [combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/): "When a descendant of a listbox, grid, or tree popup is focused, DOM focus remains on the combobox."
 - `announce`: the words announced during the step beyond what the focused node reads of itself, in order. A panel announces its title, then its description, as it opens, whichever input opened it; nothing else in these cases announces. A kit reads them from what its platform tells assistive technology during the step, such as the name and description of a dialog focus moves into, a pane title or an announcement.
 
@@ -72,6 +78,8 @@ A kit does this in its own tests, for every behaviour case of every spec it ship
 1. Draw the start case's properties and slots, with the opener beside the component when the case has one, in the start state, and put focus where `start.focus` says.
 2. For each step, send the input as the table above says, then read what an agent reads, the events the app's handlers got during the step, where focus is and what was announced.
 3. Compare what it read with the case, with its copy of the comparison, and print one line for the case: `behaviour <spec>/<case id>: pass` when nothing differs, or `behaviour <spec>/<case id>: FAIL: <first problem>`, followed by ` (<n> more)` when there are more. The lines are for the cross-kit grid.
+
+A kit that cannot send an input must not substitute a different input or print a pass: report the case as missing, or print a FAIL line. A kit's separate local test is not a replay of this case.
 
 ## The comparison
 
@@ -108,12 +116,15 @@ A kit does this in its own tests, for every behaviour case of every spec it ship
 | | `close-button-closes-it` | With nothing else to focus, focus moves to Close, and Enter there closes it with the reason `close-button`. |
 | | `outside-press-closes-it` | A pointer press outside closes it with the reason `outside-press`. |
 | | `assistive-technology-dismisses-it` | Assistive technology's dismiss closes it with the reason `escape`. |
+| [Sheet](components/sheet.spec.json) | `drag-scrollable-body-closes-it` | A downward touch drag on the body at its top scroll limit closes the sheet and fires exactly one close with reason `drag`. |
+| | `escape-closes-it` | Escape closes it and returns focus to the opener. |
+| | `assistive-technology-dismisses-it` | Assistive technology's dismiss closes it with the reason `escape`. |
 
 ## Where core checks them
 
 - [`component.schema.json`](components/component.schema.json) gives a behaviour case's shape: its fields, origins, keys, close reasons and state.
 - `checkSpec` in [`src/hx-specs.mts`](../../src/hx-specs.mts) checks what a schema can't. Each case starts from a case the spec has. Every target is a node of that case's agent tree, the opener, or a slot the case fills and assistive technology can reach, and a named item is one of the slot's. The opener's name differs from the component's nodes. A case says where focus is before and after every key. `checked` and `value` appear only on a spec with that property. Every event a case fires is one of the spec's, a press carries its input's origin, and a control with a change event never lists a press. And a spec's cases between them use every origin, since each origin must do what the others do.
-- `test/replay.test.mts` replays every case on a reference model of the four components, written from each spec's `accessibility.keyboard` and the ARIA Authoring Practices' patterns, so the cases agree with the specs and with each other. It also checks the comparison against its test vector, and that a broken component gets each problem named.
+- `test/replay.test.mts` replays every case on a reference model of the five components, written from each spec's `accessibility.keyboard`, Sheet's drag description and the ARIA Authoring Practices' patterns, so the cases agree with the specs and with each other. It also checks the comparison against its test vector, and that a broken component gets each problem named.
 - `scripts/build.mts` checks the test vector against the comparison before it releases either.
 
 ## Kits
