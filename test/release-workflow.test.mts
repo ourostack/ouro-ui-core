@@ -42,6 +42,9 @@ test("the build refuses a release that leaves out, misplaces or renames any down
     assert.equal(releaseAssetProblems(built, { ...assets, [path]: `new-${assets[path]}` }).length, 1, `${path} can be renamed`);
   }
   assert.equal(releaseAssetProblems([...built, "dist/hx/ouro-new.mts"], assets).length, 1);
+  const { "dist/hx/a2ui/catalog.json": name, ...others } = assets;
+  const moved = releaseAssetProblems([...built.filter((p) => p !== "dist/hx/a2ui/catalog.json"), "dist/a2ui/catalog.json"], { ...others, "dist/a2ui/catalog.json": name! });
+  assert.match(moved.join(), /keep the name releases already publish.*change its path in RENAMED/);
   assert.match(readFileSync(new URL("../scripts/build.mts", import.meta.url), "utf8"), /releaseAssetProblems\(\[\.\.\.files\.keys\(\)\]/);
 });
 

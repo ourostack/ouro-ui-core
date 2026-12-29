@@ -27,7 +27,7 @@ export function releaseAssetProblems(built: Iterable<string>, assets: Record<str
   return [
     ...[...paths].filter((path) => !(path in assets) && !zipOnly(path)).map((path) => `${path} is built, but a release wouldn't offer it. Fix: add it to release-assets.json, or to ZIP_ONLY in scripts/release-assets.mts if the zip is enough.`),
     ...Object.keys(assets).filter((path) => !paths.has(path)).map((path) => `release-assets.json lists ${path}, which the build doesn't write. Fix: its path.`),
-    ...Object.entries(assets).filter(([path, name]) => name !== (RENAMED[path] ?? basename(path))).map(([path, name]) => `release-assets.json names ${path} ${name}, not ${RENAMED[path] ?? basename(path)}. Fix: the name, since kits download it by that.`),
+    ...Object.entries(assets).filter(([path, name]) => name !== (RENAMED[path] ?? basename(path))).map(([path, name]) => `release-assets.json names ${path} ${name}, not ${RENAMED[path] ?? basename(path)}. Fix: keep the name releases already publish, since kits download it by that. If the file moved in dist/ and isn't called that, change its path in RENAMED in scripts/release-assets.mts.`),
     ...names.filter((name, i) => names.indexOf(name) !== i).map((name) => `release-assets.json gives two files the name ${name}. Fix: name one of them in RENAMED in scripts/release-assets.mts.`),
   ];
 }
