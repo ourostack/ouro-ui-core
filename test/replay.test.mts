@@ -74,7 +74,7 @@ test("an input reads as words, whatever its origin and target", () => {
   assert.equal(inputWords({ origin: "keyboard", key: "Shift+Tab" }), "Shift+Tab on the keyboard");
   assert.equal(inputWords({ origin: "pointer", press: { role: "button", name: "Close" } }), 'a pointer press on the button "Close"');
   assert.equal(inputWords({ origin: "pointer", press: "outside" }), "a pointer press outside the component");
-  assert.equal(inputWords({ origin: "pointer", drag: { target: { slot: "content" }, direction: "down", distance: 0.8, durationMs: 200, scroll: "top" } }), "a touch drag down on the first stop in slot content");
+  assert.equal(inputWords({ origin: "pointer", drag: { target: { slot: "content" }, direction: "down", distance: 0.8, durationMs: 200, scroll: "top" } }), "a touch drag down in slot content");
   assert.equal(inputWords({ origin: "assistive-technology", press: { slot: "options", name: "Main" } }), 'an assistive-technology press on "Main" in slot options');
   assert.equal(inputWords({ origin: "assistive-technology", press: { slot: "content" } }), "an assistive-technology press on the first stop in slot content");
   assert.equal(inputWords({ origin: "assistive-technology", dismiss: true }), "an assistive-technology dismiss");

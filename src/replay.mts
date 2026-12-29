@@ -37,7 +37,7 @@ export interface SlotTarget {
 export type ReplayTarget = NodeTarget | SlotTarget;
 
 /**
- * One input and its origin. A key goes where focus is. A press lands on a target, and a pointer can also press
+ * One input and its origin. A key goes where focus is. A touch drag starts in a slot's scroll viewport. A press lands on a target, and a pointer can also press
  * `outside` the component, such as on a dialog's backdrop. Assistive technology's dismiss is the platform's own: VoiceOver's
  * escape, Android's dismiss action, and where a platform has none, the Escape key its screen reader passes on.
  */
@@ -164,7 +164,7 @@ const saidTarget = (t: ReplayTarget | null): string => {
 export function inputWords(input: ReplayInput): string {
   if ("key" in input) return `${input.key} on the keyboard`;
   if ("dismiss" in input) return "an assistive-technology dismiss";
-  if ("drag" in input) return `a touch drag down on ${saidTarget(input.drag.target)}`;
+  if ("drag" in input) return `a touch drag down in slot ${input.drag.target.slot}`;
   if (input.press === "outside") return "a pointer press outside the component";
   return `${input.origin === "pointer" ? "a pointer" : "an assistive-technology"} press on ${saidTarget(input.press)}`;
 }
