@@ -49,7 +49,7 @@ test("the names every kit uses are core's: the origins are the action model's, t
   assert.deepEqual(defs.then.properties.fires.items.properties.reason.enum, CLOSE_REASONS);
   assert.deepEqual(defs.then.properties.fires.items.properties.origin.enum, INPUT_ORIGINS);
   assert.deepEqual(Object.keys(defs.state.properties), STATE_KEYS);
-  assert.deepEqual(defs.input.oneOf.map((i: { properties: { origin: { const: string } } }) => i.properties.origin.const), ["keyboard", "pointer", "assistive-technology", "assistive-technology"]);
+  assert.deepEqual(defs.input.oneOf.map((i: { properties: { origin: { const: string } } }) => i.properties.origin.const), ["keyboard", "pointer", "pointer", "assistive-technology", "assistive-technology"]);
 });
 
 test("replayProblems says each difference with the input it followed, what was observed, what the case wants, and the fix", () => {
@@ -74,6 +74,7 @@ test("an input reads as words, whatever its origin and target", () => {
   assert.equal(inputWords({ origin: "keyboard", key: "Shift+Tab" }), "Shift+Tab on the keyboard");
   assert.equal(inputWords({ origin: "pointer", press: { role: "button", name: "Close" } }), 'a pointer press on the button "Close"');
   assert.equal(inputWords({ origin: "pointer", press: "outside" }), "a pointer press outside the component");
+  assert.equal(inputWords({ origin: "pointer", drag: { target: { slot: "content" }, direction: "down", distance: 0.8, durationMs: 200, scroll: "top" } }), "a touch drag down in slot content");
   assert.equal(inputWords({ origin: "assistive-technology", press: { slot: "options", name: "Main" } }), 'an assistive-technology press on "Main" in slot options');
   assert.equal(inputWords({ origin: "assistive-technology", press: { slot: "content" } }), "an assistive-technology press on the first stop in slot content");
   assert.equal(inputWords({ origin: "assistive-technology", dismiss: true }), "an assistive-technology dismiss");
@@ -86,7 +87,7 @@ test("replayLine is the line each kit prints for the cross-kit grid: pass, or FA
   for (const line of [replayLine("select", "keys-choose-an-option", []), replayLine("select", "keys-choose-an-option", ["One."])]) assert.match(line, /^behaviour ([a-z][a-z-]*)\/([a-z][a-z0-9-]*): (pass|FAIL)\b/);
 });
 
-// A reference model of Button, Switch, Select and Dialog, written from each spec's accessibility.keyboard and the ARIA
+// A reference model of Button, Switch, Select, Dialog and Sheet, written from each spec's accessibility.keyboard and the ARIA
 // Authoring Practices' patterns. It replays a case as a kit does and observes what a kit reads, so every behaviour case
 // replaying clean on it shows the cases agree with the specs and with each other. Kits replay on their own components.
 
@@ -154,14 +155,15 @@ function model(spec: ComponentSpec, b: BehaviourCase, faults: Faults = {}): Step
         expanded = false;
         focus = top;
       } else if (target && target !== "outside" && "slot" in target) choose(words.indexOf(target.name!));
-    } else if (spec.name === "dialog" && !open && b.start.opener && is(target, b.start.opener)) {
+    } else if ((spec.name === "dialog" || spec.name === "sheet") && !open && b.start.opener && is(target, b.start.opener)) {
       open = true;
       focus = c.focusOrder[0] ?? null;
       if (!faults.silent) announce.push(...[c.props["title"], c.props["description"]].filter((w): w is string => typeof w === "string"));
-    } else if (spec.name === "dialog" && open) {
+    } else if ((spec.name === "dialog" || spec.name === "sheet") && open) {
       const stops = c.focusOrder;
       const at = stops.findIndex((s) => is(focus, s));
-      if (key === "Escape" || "dismiss" in input) close("escape");
+      if (spec.name === "sheet" && "drag" in input && input.drag.target.slot === "content") close("drag");
+      else if (key === "Escape" || "dismiss" in input) close("escape");
       else if (key === "Tab" || key === "Shift+Tab") focus = stops[(at + (key === "Tab" ? 1 : stops.length - 1)) % stops.length]!;
       else if (target === "outside") {
         if (c.props["closeOnOutsidePress"] !== false) close("outside-press");
@@ -174,7 +176,7 @@ function model(spec: ComponentSpec, b: BehaviourCase, faults: Faults = {}): Step
 
 test("every behaviour case replays clean on the reference model, so the cases agree with the specs and with each other", () => {
   const replayed = specs.filter((s) => s.behaviour);
-  assert.deepEqual(replayed.map((s) => s.name), ["button", "dialog", "select", "switch"]);
+  assert.deepEqual(replayed.map((s) => s.name), ["button", "dialog", "select", "sheet", "switch"]);
   for (const spec of replayed) for (const b of spec.behaviour!) assert.deepEqual(replayProblems(b, model(spec, b)), [], `${spec.name}/${b.id}`);
 });
 
@@ -191,6 +193,13 @@ test("a kit whose component misbehaves gets each problem named, and a FAIL line 
   const toggle = specs.find((s) => s.name === "switch")!;
   const space = toggle.behaviour!.find((b) => b.id === "space-turns-it-on-and-off")!;
   assert.deepEqual(replayDifferences(space, model(toggle, space, { reportsPress: true })), [{ step: 1, field: "fires" }, { step: 2, field: "fires" }]);
+
+  const sheet = specs.find((s) => s.name === "sheet")!;
+  const drag = sheet.behaviour!.find((b) => b.id === "drag-scrollable-body-closes-it")!;
+  const observed = model(sheet, drag);
+  assert.deepEqual(replayDifferences(drag, []), [{ step: 1, field: "step" }]);
+  assert.deepEqual(replayDifferences(drag, [{ ...observed[0]!, fires: [] }]), [{ step: 1, field: "fires" }]);
+  assert.deepEqual(replayDifferences(drag, [{ ...observed[0]!, fires: [...observed[0]!.fires, ...observed[0]!.fires] }]), [{ step: 1, field: "fires" }]);
 });
 
 test("the comparison imports nothing, so a kit or an app can vendor it alone", async () => {

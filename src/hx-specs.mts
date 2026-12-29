@@ -225,6 +225,10 @@ function behaviourProblems(spec: ComponentSpec): string[] {
         const pressed = missing(input.press);
         if (pressed) problems.push(`${step} presses ${pressed}`);
       }
+      if ("drag" in input) {
+        const dragged = missing(input.drag.target);
+        if (dragged) problems.push(`${step} drags ${dragged}`);
+      }
       const landed = then.focus && missing(then.focus);
       if (landed) problems.push(`${step} lands focus on ${landed}`);
       stateProblems(`'s step ${i + 1}`, then.state);
