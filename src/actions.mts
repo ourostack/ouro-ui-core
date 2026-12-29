@@ -178,6 +178,29 @@ export const field = Object.freeze({
 });
 const KINDS = Object.freeze(["string", "number", "integer", "boolean", "enum", "list", "group", "one-of"]);
 const STRUCTURED = Object.freeze(["list", "group", "one-of"]);
+const FIELD_OPTIONS = ["kind", "label", "description", "optional", "ask", "protocolOnly", "returned", "flag", "nullable", "wire", "arg", "maxLength", "pattern", "format", "entity", "multiline", "shownAs", "default", "min", "exclusiveMinimum", "max", "const", "values", "of", "minItems", "maxItems", "fields", "options", "combinator"];
+const ACTION_OPTIONS = ["id", "consent", "label", "description", "agent", "when", "errors", "confirm", "input", "output", "personOnly", "reaches", "source", "cli", "opensApp", "destructive", "idempotent", "openInput", "names", "cliWords"];
+
+function optionDistance(a: string, b: string): number {
+  const rows = Array.from({ length: a.length + 1 }, (_, i) => Array<number>(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) rows[i]![0] = i;
+  for (let j = 0; j <= b.length; j++) rows[0]![j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      rows[i]![j] = Math.min(rows[i - 1]![j]! + 1, rows[i]![j - 1]! + 1, rows[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) rows[i]![j] = Math.min(rows[i]![j]!, rows[i - 2]![j - 2]! + 1);
+    }
+  }
+  return rows[a.length]![b.length]!;
+}
+
+function checkOptions(at: string, value: object, options: readonly string[]): void {
+  for (const key of Object.keys(value)) {
+    if (options.includes(key)) continue;
+    const nearest = options.reduce((best, option) => optionDistance(key, option) < optionDistance(key, best) ? option : best);
+    throw new Error(`${at}: ${key} is not an option. Fix: did you mean ${nearest}?`);
+  }
+}
 const isStructured = (f: Field) => STRUCTURED.includes(f.kind);
 /** A positional CLI word: a string or enum input field declared `arg: true`. */
 const isArg = (f: Field) => "arg" in f && Boolean(f.arg);
@@ -503,6 +526,7 @@ function checkDefault(at: string, f: Field, input: boolean): void {
 /** Checks one field, wherever it sits: `top` is an action's input or output field; otherwise it is inside a list, group or one-of. */
 function checkField(at: string, f: Field, input: boolean, top: boolean): void {
   if (!KINDS.includes(f?.kind)) throw new Error(`${at}: has no kind. Fix: build it with field.string, field.number, field.integer, field.boolean, field.enum, field.list, field.group or field.oneOf.`);
+  checkOptions(at, f, FIELD_OPTIONS);
   if (!oneLine(f.label)) throw new Error(`${at}: label is empty or more than one line. Fix: the person's word for it, such as "Quantity".`);
   // A field's label names its input on every door a person meets: the form, the App Intent's parameter, the confirm sheet.
   const fieldNameFault = nameFault(f.label);
@@ -677,6 +701,7 @@ export function defineAction<const I extends Fields, const O extends Fields>(def
   const id = typeof def.id === "string" ? def.id : String(def.id);
   if (!ID.test(id)) throw new Error(`action ${JSON.stringify(id)}: the id is not snake_case. Fix: lowercase words joined by _, such as "add_shopping_list_item".`);
   const at = `action "${id}"`;
+  checkOptions(at, def, ACTION_OPTIONS);
   if (!(CONSENTS as readonly string[]).includes(def.consent)) throw new Error(`${at}: consent is ${JSON.stringify(def.consent)}. Fix: one of ${CONSENTS.join(", ")}.`);
   for (const key of ["label", "description", "agent"] as const) {
     if (!oneLine(def[key])) throw new Error(`${at}: ${key} is empty or more than one line. Fix: write it in one line.`);

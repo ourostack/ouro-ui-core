@@ -81,6 +81,13 @@ test("defineAction refuses a declaration that isn't one, with the fix", () => {
   assert.doesNotThrow(() => defineAction({ ...base, id: "share", consent: "person-only", personOnly: { reason: "Only they share.", how: "with Share" } }));
 });
 
+test("unknown action and nested field options name the nearest option", () => {
+  assert.throws(() => defineAction({ ...base, confrim: "Sure?" } as never), /action "pin_recipe": confrim is not an option\. Fix: did you mean confirm\?/);
+  assert.throws(() => defineAction({ ...base, input: { n: field.integer({ label: "N", description: "n", optinal: true } as never) } }), /input "n": optinal is not an option\. Fix: did you mean optional\?/);
+  assert.throws(() => defineAction({ ...base, input: { n: field.integer({ label: "N", description: "n", maximum: 4 } as never) } }), /maximum is not an option\. Fix: did you mean max\?/);
+  assert.throws(() => defineAction({ ...base, input: { group: field.group({ label: "Group", description: "g", protocolOnly: true, fields: { n: field.integer({ label: "N", description: "n", maximum: 4 } as never) } }) } }), /maximum is not an option/);
+});
+
 test("defineActions refuses two actions that collide on any surface, naming both", () => {
   const a = defineAction({ ...base, id: "pin_recipe" });
   const b = defineAction({ ...base, id: "pin_recipe_now", cli: "pin-recipe" });
@@ -626,7 +633,7 @@ test("the generator runs alone, as an app vendors it: copied into an empty folde
   const { mkdtemp, copyFile, writeFile, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { execFileSync } = await import("node:child_process");
+  const { execFileSync, spawnSync } = await import("node:child_process");
   const dir = await mkdtemp(join(tmpdir(), "ouro-actions-vendored-"));
   try {
     await copyFile(new URL("../src/actions.mts", import.meta.url), join(dir, "ouro-actions.mts"));
@@ -642,6 +649,15 @@ test("the generator runs alone, as an app vendors it: copied into an empty folde
     const node = (...args: string[]) => execFileSync(process.execPath, ["ouro-actions.mts", ...args], { cwd: dir, encoding: "utf8" });
     assert.match(node("generate", "pins.actions.mts", "generated"), /wrote 7 files for 1 action into generated/);
     assert.match(node("check", "pins.actions.mts", "generated"), /1 action, every projection matches/);
+    await writeFile(join(dir, "bad.actions.mts"), [
+      'import { defineAction, defineActions } from "./ouro-actions.mts";',
+      'export default defineActions("pins", [defineAction({ id: "pin_recipe", consent: "write", label: "Pin", description: "Pin it.", agent: "Pin it.", input: {}, output: {}, confrim: "Sure?" })]);',
+    ].join("\n"));
+    for (const command of ["generate", "check"]) {
+      const result = spawnSync(process.execPath, ["ouro-actions.mts", command, "bad.actions.mts", "generated"], { cwd: dir, encoding: "utf8" });
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /confrim is not an option\. Fix: did you mean confirm\?/);
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
