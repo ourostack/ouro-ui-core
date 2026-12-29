@@ -23,10 +23,11 @@ const cases = parseAppHostJson(
 const source = readFileSync(new URL("../src/app-host-reference.mts", import.meta.url), "utf8");
 
 test("the reference host passes every case", () => assert.deepEqual(checkReferenceCases(cases), []));
+test("back is initially left to the platform", () => assert.equal(createReferenceHost().canBack, false));
 
 test("a changed expectation and a rule with no case are both found", () => {
   const changed = structuredClone(cases);
-  changed.cases[0]!.steps[0]!.expect.effects = [];
+  changed.cases.find((c) => c.id === "messages-one-at-a-time")!.steps[0]!.expect.effects = [];
   assert.ok(checkReferenceCases(changed).some((problem) => problem.startsWith("messages-one-at-a-time[0].effects")));
   const uncovered = structuredClone(cases);
   for (const c of uncovered.cases) c.covers = c.covers.filter((rule) => rule !== "serialized-messages");
@@ -36,6 +37,13 @@ test("a changed expectation and a rule with no case are both found", () => {
 // Each one breaks a line of the reference host itself, the way a kit's host might get it wrong. A case that covers the
 // rule has to notice. A rule can have several.
 const BROKEN: [ReferenceRule, string, string][] = [
+  ["takeover-deadline", "since(now, host.takeoverAskedAt) >= BigInt(TAKEOVER_TIMEOUT_MS)", "false"],
+  ["takeover-deadline", "host.takeoverAskedAt = null;", ""],
+  ["takeover-deadline", ` || host.takeover === "asked") break;`, `) break;`],
+  ["back-capability", "if (reply.canBack !== undefined) host.canBack = reply.canBack;", "host.canBack = reply.canBack ?? false;"],
+  ["back-capability", "if (reply.canBack !== undefined) host.canBack = reply.canBack;", ""],
+  ["back-capability", "if (treeProblems.length) {", "if (reply.canBack !== undefined) host.canBack = reply.canBack;\n  if (treeProblems.length) {"],
+  ["back-capability", "if (!host.canBack || ended(host) || host.inUsePage)", "if (host.canBack && !ended(host) && !host.inUsePage)"],
   ["serialized-messages", `host.lock !== "held" || host.active !== null) return;`, `host.lock !== "held") return;`],
   ["queued-message-order", "const next = host.queue.shift()!;", "const next = host.queue.pop()!;"],
   ["store-lock-conflict", "        host.lockBusy = true;\n        showInUse(host, effects);\n", ""],

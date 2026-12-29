@@ -23,8 +23,9 @@ import { screenCatalog, screenEventProblems, type ScreenCatalog, type ScreenPart
 // Every input changes the state, and then `settle` alone decides what is sent next, when a new brain starts, and when
 // the lock goes. standard/hx/app-host.md has the rules in words.
 
-export const APP_HOST_REFERENCE_VERSION = "1.1.0";
+export const APP_HOST_REFERENCE_VERSION = "1.2.0";
 export const BRAIN_REPLY_TIMEOUT_MS = 10_000;
+export const TAKEOVER_TIMEOUT_MS = 2_000;
 /** A brain that has answered its start and lasts this long, or goes to the back or closes in good order, has started well. */
 export const GOOD_START_MS = 60_000;
 /** After this many bad starts in a row the host shows the app's own fallback. */
@@ -34,6 +35,8 @@ export const REFERENCE_RULES = [
   "queued-message-order",
   "store-lock-conflict",
   "take-over-when-asked",
+  "takeover-deadline",
+  "back-capability",
   "opening-link-once",
   "wait-and-resume-unchanged",
   "restart-after-store-change",
@@ -148,6 +151,8 @@ export interface ReferenceHost {
   counted: string[];
   /** Another tab has asked to carry on, and then this one has let go. */
   takeover: null | "asked" | "given";
+  takeoverAskedAt: Timestamp | null;
+  canBack: boolean;
   /** Somebody else has had the lock for a while, and the page for `store-in-use` is up. */
   lockBusy: boolean;
   inUsePage: boolean;
@@ -177,6 +182,7 @@ export type ReferenceInput =
   | { type: "lock-acquired"; now: Timestamp; store: ReferenceStore; start: Start }
   // `keepAs` comes with every link and push, and with an `open` that has a link: the inbox entry it becomes if no brain can take it.
   | { type: "message"; message: Extract<Message, { type: "life" | "device" }>; keepAs?: string }
+  | { type: "back"; now: Timestamp }
   | { type: "event"; message: ReferenceEventMessage; drawn: ComposedNode }
   // `generation` says which brain it came from: a dropped one can still be talking.
   | { type: "reply"; reply: unknown; generation: number; now: Timestamp }
@@ -208,6 +214,8 @@ export type ReferenceEffect =
   | { type: "fallback"; reason: "store-in-use" | "version" | "brain-stopped" | "bad-starts" }
   | { type: "offer-takeover" }
   | { type: "ask-takeover" }
+  | { type: "time-up" }
+  | { type: "platform-back" }
   | { type: "drop-brain"; generation: number }
   | { type: "persist-starts"; count: number }
   | { type: "report"; reason: string };
@@ -262,7 +270,7 @@ export function createReferenceHost(catalog: ScreenCatalog = screenCatalog()): R
     platform: "web", catalog, phase: "new", inForeground: true, lock: "released", backWork: false,
     revision: 0, loadedRevision: null, generation: 0, nextStart: null, openedWith: null, capabilities: [],
     unprovedStarts: 0, startedAt: null, queue: [], active: null, activeCall: null, activeMilliseconds: 0, jobs: [], wakeAt: null,
-    inbox: [], given: [], counted: [], takeover: null, lockBusy: false, inUsePage: false, keptInFlight: null, leaving: [], tree: null, lastWords: {},
+    inbox: [], given: [], counted: [], takeover: null, takeoverAskedAt: null, canBack: false, lockBusy: false, inUsePage: false, keptInFlight: null, leaving: [], tree: null, lastWords: {},
   };
 }
 
@@ -381,6 +389,7 @@ const takeBackTries = (host: ReferenceHost, effects: ReferenceEffect[]): void =>
 };
 
 const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  host.takeoverAskedAt = null;
   host.backWork = false;
   host.lockBusy = false;
   // It ended in good order, so what it was given did no harm, except perhaps what it's still busy with.
@@ -493,6 +502,7 @@ const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = 
   host.activeCall = null;
   host.keptInFlight = null;
   host.loadedRevision = null;
+  host.canBack = false;
   host.startedAt = null;
   host.wakeAt = null;
   host.given = [];
@@ -727,6 +737,7 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
     // The last good screen stays, and so do its focus and its words: these were about a screen nobody sees.
     effects.push({ type: "report", reason: treeProblems.map((p) => `${p.path}: ${p.message}`).join("; ") });
   } else {
+    if (reply.canBack !== undefined) host.canBack = reply.canBack;
     if (reply.tree) {
       // A field that comes back numbers its edits from the start again.
       const before = host.tree;
@@ -869,6 +880,10 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       if (host.inForeground && host.lockBusy && !host.inUsePage) showInUse(host, effects);
       break;
     }
+    case "back":
+      if (!host.canBack || ended(host) || host.inUsePage) effects.push({ type: "platform-back" });
+      else host.queue.push({ v: APP_HOST_VERSION, now, type: "device", change: "back" });
+      break;
     case "event":
       if (ended(host)) effects.push(refuse(input.message));
       else host.queue.push({ type: "queued-event", message: clone(input.message), drawn: clone(input.drawn) });
@@ -915,6 +930,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       host.takeover = "asked";
       host.inForeground = false;
       host.queue.push({ v: APP_HOST_VERSION, now, type: "life", state: "background" });
+      host.takeoverAskedAt = now;
       break;
     case "carry-on":
       if (ended(host) || host.lock === "held") break;
@@ -938,6 +954,12 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       letGo(host, effects);
       break;
     case "clock":
+      if (host.takeoverAskedAt !== null && since(now, host.takeoverAskedAt) >= BigInt(TAKEOVER_TIMEOUT_MS)) {
+        host.inForeground = false;
+        effects.push({ type: "time-up" });
+        const expired = stepReferenceHost(host, { type: "time-up", now });
+        return { host: expired.host, effects: [...effects, ...expired.effects] };
+      }
       if (host.active !== null) {
         host.activeMilliseconds += input.ran;
         if (host.activeMilliseconds >= BRAIN_REPLY_TIMEOUT_MS) {
