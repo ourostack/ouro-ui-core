@@ -23,7 +23,7 @@ import { screenCatalog, screenEventProblems, type ScreenCatalog, type ScreenPart
 // Every input changes the state, and then `settle` alone decides what is sent next, when a new brain starts, and when
 // the lock goes. standard/hx/app-host.md has the rules in words.
 
-export const APP_HOST_REFERENCE_VERSION = "1.0.0";
+export const APP_HOST_REFERENCE_VERSION = "1.1.0";
 export const BRAIN_REPLY_TIMEOUT_MS = 10_000;
 /** A brain that has answered its start and lasts this long, or goes to the back or closes in good order, has started well. */
 export const GOOD_START_MS = 60_000;
@@ -62,6 +62,7 @@ export const REFERENCE_RULES = [
   "saves-outlive-a-stopped-brain",
   "links-outlive-a-stopped-brain",
   "links-kept-when-nobody-can-take-them",
+  "phone-calls-survive-a-crash",
   "phone-fault-fallback",
   "bad-starts-in-a-row",
   "silent-brain-stops-at-ten-seconds",
@@ -372,15 +373,20 @@ const showInUse = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   effects.push({ type: "fallback", reason: "store-in-use" }, { type: "offer-takeover" });
 };
 
+const busyWith = (host: ReferenceHost, id: string): boolean => host.active?.type === "errand" && host.active.id === id || host.keptInFlight === id;
+
+/** A brain that hasn't stopped did no harm with what it isn't still busy with. */
+const takeBackTries = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  if (host.lock === "held") for (const entry of host.inbox) if (host.counted.includes(entry.id) && !busyWith(host, entry.id)) count(entry, -1, effects);
+};
+
 const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   host.backWork = false;
   host.lockBusy = false;
   // It ended in good order, so what it was given did no harm, except perhaps what it's still busy with.
-  if (host.lock === "held") for (const entry of host.inbox) {
-    if (host.counted.includes(entry.id) && !(host.active?.type === "errand" && host.active.id === entry.id)) count(entry, -1, effects);
-  }
-  // The errand it's still busy with keeps its count until the brain answers, so one brain never counts twice.
-  host.counted = host.counted.filter((id) => host.active?.type === "errand" && host.active.id === id);
+  takeBackTries(host, effects);
+  // What it's still busy with keeps its count until the brain answers, so one brain never counts twice.
+  host.counted = host.counted.filter((id) => busyWith(host, id));
   // Letting go also takes back a request that hasn't been met.
   if (host.lock !== "released") effects.push({ type: "lock", action: "release" });
   host.lock = "released";
@@ -395,6 +401,8 @@ const gotLock = (host: ReferenceHost, store: ReferenceStore, effects: ReferenceE
   host.lockBusy = false;
   host.revision = store.revision;
   host.inbox = clone(store.inbox);
+  // A phone's waiting links and pushes are in the inbox, where another process may have dealt with them meanwhile.
+  if (host.platform === "phone") host.queue = host.queue.filter((item) => item.type !== "queued-call" || host.inbox.some((entry) => entry.id === item.keepAs && mayGive(entry)));
   // In a browser the host outlives its brain, so it counts for itself: a page reloaded in a hurry isn't a bad start.
   if (host.platform === "phone") host.unprovedStarts = store.unprovedStarts;
   // Another process has changed what this brain read, so it's out of date.
@@ -413,15 +421,21 @@ const refuseWaitingEvents = (host: ReferenceHost, effects: ReferenceEffect[]): v
   host.queue = host.queue.filter((item) => item.type !== "queued-event");
 };
 
-/** No brain here can take these, so they go in the inbox for the next one. That needs no lock. */
+/** No brain here can take these, so they go in the inbox for the next one. That needs no lock. A phone's are there already. */
 const keepWaitingCalls = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
-  if (host.openedWith !== null) effects.push(keep({ change: "link", value: host.openedWith.link }, host.openedWith.keepAs, host.openedWith.tries));
+  if (host.platform === "web") {
+    if (host.openedWith !== null) effects.push(keep({ change: "link", value: host.openedWith.link }, host.openedWith.keepAs, host.openedWith.tries));
+    for (const item of host.queue) if (item.type === "queued-call") effects.push(keep(item.message, item.keepAs));
+  }
   host.openedWith = null;
-  for (const item of host.queue) if (item.type === "queued-call") effects.push(keep(item.message, item.keepAs));
   host.queue = host.queue.filter((item) => item.type !== "queued-call");
 };
 /** The app may be ended in its sleep, so what the brain hasn't answered yet goes in the inbox too, and out again if it does answer. */
 const keepCallInFlight = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  if (host.platform === "phone") {
+    host.activeCall = null;
+    return;
+  }
   const id = host.activeCall?.keepAs ?? host.openedWith?.keepAs;
   if (host.active === null || id === undefined) return;
   if (host.activeCall !== null) effects.push(keep(host.activeCall.message, id));
@@ -431,6 +445,13 @@ const keepCallInFlight = (host: ReferenceHost, effects: ReferenceEffect[]): void
 };
 const keep = (message: { change: "link" | "push"; value: Json }, id: string, tries = 0): Extract<ReferenceEffect, { type: "inbox" }> =>
   ({ type: "inbox", action: "append", entry: { id, value: { [message.change]: message.value }, ...(tries > 0 ? { tries } : {}) } });
+
+/** A phone writes a link or a push down the moment it comes, so a crash can't lose it. */
+const keepOnArrival = (host: ReferenceHost, message: { change: "link" | "push"; value: Json }, id: string, effects: ReferenceEffect[]): void => {
+  const effect = keep(message, id);
+  effects.push(effect);
+  host.inbox.push(clone(effect.entry));
+};
 
 const eventCounts = (host: ReferenceHost, { message, drawn }: ReferenceQueuedEvent): boolean => {
   if (host.tree === null) return false;
@@ -455,8 +476,10 @@ const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = 
     else if (item.state !== "finishing") item.state = "ended";
   }
   host.queue = host.queue.filter((item) => item.type === "queued-event" || item.type === "queued-call" || item.type === "device" || item.type === "life");
+  if (!stopped) takeBackTries(host, effects);
   if (stopped) {
-    if (host.activeCall !== null) {
+    // A phone's is in the inbox already, its try counted.
+    if (host.activeCall !== null && host.platform === "web") {
       // It may be what stopped it, so it waits its turn among the errands.
       const effect = keep(host.activeCall.message, host.activeCall.keepAs, 1);
       effects.push(effect);
@@ -480,6 +503,8 @@ const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = 
 };
 
 const showFallback = (host: ReferenceHost, reason: "version" | "brain-stopped" | "bad-starts", effects: ReferenceEffect[]): void => {
+  // A brain that says it can't run has answered, so it isn't busy with the link that opened the app.
+  if (reason === "version") host.keptInFlight = null;
   forgetBrain(host, effects);
   refuseWaitingEvents(host, effects);
   keepWaitingCalls(host, effects);
@@ -599,6 +624,15 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
     }
     host.active = next.type === "queued-event" || next.type === "queued-call" ? next.message : next;
     host.activeCall = next.type === "queued-call" ? next : null;
+    const call = next.type === "queued-call" ? next.keepAs : next.type === "start" ? host.openedWith?.keepAs : undefined;
+    if (host.platform === "phone" && call !== undefined) {
+      // Its try is counted before it's given, as an errand's is.
+      const entry = host.inbox.find((item) => item.id === call)!;
+      host.keptInFlight = call;
+      host.given.push(call);
+      host.counted.push(call);
+      count(entry, 1, effects);
+    }
     if (next.type === "answer") {
       const item = findJob(host, next.id, host.generation);
       if (item) item.state = "answer-delivered";
@@ -786,7 +820,10 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       }
       effects.push({ type: "lock", action: "acquire" });
       if (input.start.link !== null) host.openedWith = { link: input.start.link, keepAs: input.keepAs!, tries: 0 };
-      gotLock(host, input.store, effects);
+      if (input.start.link !== null && host.platform === "phone") {
+        keepOnArrival(host, { change: "link", value: input.start.link }, input.keepAs!, effects);
+        gotLock(host, { ...input.store, inbox: [...input.store.inbox, ...host.inbox] }, effects);
+      } else gotLock(host, input.store, effects);
       break;
     }
     case "lock-busy":
@@ -809,12 +846,13 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
     case "message": {
       const { message } = input;
       if (message.type === "life") host.inForeground = message.state === "foreground";
+      if (isCall(message) && host.platform === "phone") keepOnArrival(host, message, input.keepAs!, effects);
       if (ended(host)) {
-        if (isCall(message)) effects.push(keep(message, input.keepAs!));
+        if (isCall(message) && host.platform === "web") effects.push(keep(message, input.keepAs!));
         break;
       }
       if (isCall(message) && isClosing(host) && host.lock !== "held") {
-        effects.push(keep(message, input.keepAs!));
+        if (host.platform === "web") effects.push(keep(message, input.keepAs!));
         break;
       }
       if (isCall(message)) {
