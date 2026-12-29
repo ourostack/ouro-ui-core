@@ -21,7 +21,7 @@ import { screenCatalog, screenEventProblems, type ScreenCatalog, type ScreenPart
 // it owns no clock, storage, lock, process or screen and performs none of the work it describes.
 //
 // Every input changes the state, and then `settle` alone decides what is sent next, when a new brain starts, and when
-// the lock goes. standard/hx/app-host/README.md has the rules in words.
+// the lock goes. standard/hx/app-host.md has the rules in words.
 
 export const APP_HOST_REFERENCE_VERSION = "1.0.0";
 export const BRAIN_REPLY_TIMEOUT_MS = 10_000;

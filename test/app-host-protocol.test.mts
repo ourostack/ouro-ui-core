@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   APP_HOST_VERSION, INT64_MAX, INT64_MIN, JOB_ERRORS, JOB_ERRORS_BY_KIND,
@@ -152,13 +152,9 @@ test("the distribution publishes the protocol and cases with their manifest hash
   // Its imports are renamed on the way out, so load it from where a kit gets it.
   const shipped = await import(new URL("../dist/hx/ouro-app-host.mts", import.meta.url).href) as { replyTreeProblems: typeof replyTreeProblems };
   assert.equal(shipped.replyTreeProblems(screenCatalog(), { v: APP_HOST_VERSION, tree: null } as unknown as Reply & { tree: never }).length > 0, true);
-  const cases = (await readdir(new URL("../standard/hx/app-host/", import.meta.url))).filter((name) => name.endsWith(".json"));
-  assert.ok(cases.length > 0);
-  for (const name of cases) {
-    const raw = await readFile(new URL(`../standard/hx/app-host/${name}`, import.meta.url));
-    assert.deepEqual(await readFile(new URL(`../dist/hx/app-host/${name}`, import.meta.url)), raw);
-    assert.equal(manifest.files[`dist/hx/app-host/${name}`], createHash("sha256").update(raw).digest("hex"), name);
-  }
+  const cases = await readFile(new URL("../standard/hx/app-host.cases.json", import.meta.url));
+  assert.deepEqual(await readFile(new URL("../dist/hx/app-host.cases.json", import.meta.url)), cases);
+  assert.equal(manifest.files["dist/hx/app-host.cases.json"], createHash("sha256").update(cases).digest("hex"));
 });
 
 test("an event message has the screen event's shape", () => {

@@ -18,7 +18,7 @@ import {
 import { parseAppHostJson } from "../src/app-host.mts";
 
 const cases = parseAppHostJson(
-  readFileSync(new URL("../standard/hx/app-host/cases.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../standard/hx/app-host.cases.json", import.meta.url), "utf8"),
 ) as unknown as ReferenceCases;
 const source = readFileSync(new URL("../src/app-host-reference.mts", import.meta.url), "utf8");
 

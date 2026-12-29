@@ -1,6 +1,6 @@
 # App-host cases
 
-`cases.json` says what a kit's `OuroApp` does, step by step: each step is something that happens to the host and the effects that must follow, in order. Every kit replays all of them. The rules come from the [app-host decision](../../../docs/decisions/2026-12-29-app-host.md); `§` below is a section of it.
+`app-host.cases.json` says what a kit's `OuroApp` does, step by step: each step is something that happens to the host and the effects that must follow, in order. Every kit replays all of them. The rules come from the [app-host decision](../../docs/decisions/2026-12-29-app-host.md); `§` below is a section of it.
 
 `src/app-host-reference.mts` is a small host that passes them all. It keeps no clock, store, lock or screen, so read it when a case surprises you, but don't ship it. `test/app-host-reference.test.mts` breaks each of its rules in turn and requires a case to fail.
 
