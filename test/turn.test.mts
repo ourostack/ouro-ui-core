@@ -5,14 +5,21 @@ import { TURN, angleOf, follow, grab, nearestStop, onTop, place, release, stopFo
 
 const cases = JSON.parse(await readFile(new URL("../standard/hx/turn.cases.json", import.meta.url), "utf8")) as TurnCases;
 
-for (const c of cases.cases) test(`turn case: ${c.why}`, () => assert.deepEqual(turnCaseDifferences(c), []));
+for (const c of cases.cases) test(`turn case: ${c.why}`, () => assert.deepEqual(turnCaseDifferences(c, cases.tolerance), []));
+
+test("the wheel's feel stays the same", () => {
+  assert.deepEqual(TURN, {
+    friction: 0.18, fastest: 2400, slowest: 40, heldFor: 0.08, tapWithin: 8,
+    spring: { response: 0.38, damping: 0.55 }, reducedFor: 0.15,
+  });
+});
 
 test("a comparison that finds nothing wrong can still find something wrong", () => {
   const c = cases.cases.find((c) => c.do === "place")!;
   assert.notDeepEqual(turnCaseDifferences({ ...c, expect: { ...c.expect, x: 9 } }), []);
 });
 
-/** Poopalz's wheel as it shipped (PooWheel.swift, 2026-12-28): it steps the coast every 8 ms, then takes the nearest stop. */
+/** The shipped wheel steps the coast every 8 ms before taking the nearest stop. */
 function shipped(rotation: number, speed: number, count: number): number {
   const dt = 0.008;
   let v = Math.max(-2400, Math.min(2400, speed));
@@ -20,20 +27,23 @@ function shipped(rotation: number, speed: number, count: number): number {
     rotation += v * dt;
     v *= 0.18 ** dt;
   }
-  return nearestStop(rotation, count);
+  return rotation;
 }
 
-test("a flick lands on the stop the shipped wheel lands on, unless that wheel's own steps put it within a degree of the line between two", () => {
+test("the exact coast stays within half a step of the shipped wheel, and agrees on stops away from a boundary", () => {
   let compared = 0;
   for (const count of [6, 8, 9, 12]) {
     for (let speed = -3000; speed <= 3000; speed += 37) {
       const from = (speed * 7) % 360;
       const { rest, stopsAt } = release({ rotation: from, speed, angle: 0, at: 0 }, 0, count);
       const step = 360 / count;
-      const fromLine = Math.abs((((stopsAt / step) % 1) + 1.5) % 1 - 0) * step;
-      if (Math.min(fromLine, step - fromLine) < 6) continue;
+      const stepped = shipped(from, speed, count);
+      const bound = Math.min(Math.abs(speed), 2400) * 0.008 / 2 + 0.2;
+      assert.ok(Math.abs(stopsAt - stepped) <= bound, `${count} stops, ${speed} degrees a second`);
+      const fromLine = Math.abs(stopsAt / step - Math.floor(stopsAt / step) - 0.5) * step;
+      if (fromLine <= bound) continue;
       compared++;
-      assert.equal(rest, shipped(from, speed, count), `${count} stops, ${speed} degrees a second`);
+      assert.equal(rest, nearestStop(stepped, count), `${count} stops, ${speed} degrees a second`);
     }
   }
   assert.ok(compared > 300, `${compared} compared`);
