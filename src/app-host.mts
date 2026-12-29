@@ -1,0 +1,280 @@
+// The app-host message shapes in docs/decisions/2026-12-29-app-host.md.
+// Screen events and trees are not part of this protocol until the screen model exists.
+
+export const APP_HOST_VERSION = 1 as const;
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type JobError = "missing" | "damaged" | "locked" | "offline" | "refused" | "timed-out" | "cancelled" | "unsupported";
+export const JOB_ERRORS: readonly JobError[] = ["missing", "damaged", "locked", "offline", "refused", "timed-out", "cancelled", "unsupported"];
+
+export interface DeviceState {
+  timeZone: string;
+  language: string;
+  network: "online" | "offline";
+  textSize: number;
+  reducedMotion: boolean;
+}
+
+export type DeviceChange =
+  | { change: "link"; value: string }
+  | { change: "push"; value: Json }
+  | { change: "back" }
+  | { change: "timeZone" | "language"; value: string }
+  | { change: "network"; value: DeviceState["network"] }
+  | { change: "textSize"; value: number }
+  | { change: "reducedMotion"; value: boolean };
+
+type Envelope = { v: typeof APP_HOST_VERSION; now: number };
+export type Message =
+  | (Envelope & { type: "start"; capabilities: string[]; link: string | null; seed: string; device: DeviceState })
+  | (Envelope & { type: "answer"; id: string; result: { ok: true; value: Json } | { ok: false; error: JobError } })
+  | (Envelope & { type: "wake" })
+  | (Envelope & { type: "errand"; value: Json })
+  | (Envelope & { type: "life"; state: "foreground" | "background" | "closing" })
+  | (Envelope & { type: "device" } & DeviceChange);
+
+export interface JobInputs {
+  request: { url: string; method: string; headers: Record<string, string>; body?: string } &
+    ({ retryable: true; idempotencyKey: string } | { retryable: false; idempotencyKey?: string });
+  "file-read": { path: string };
+  "file-write": { path: string; bytes: string };
+  "file-delete": { path: string };
+  "setting-read": { key: string };
+  "setting-write": { key: string; value: Json };
+  "key-read": { key: string };
+  "key-write": { key: string; bytes: string };
+  random: { count: number };
+  action: { name: string; input: Json };
+}
+export const JOB_ERRORS_BY_KIND = {
+  request: ["damaged", "offline", "refused", "timed-out", "cancelled", "unsupported"],
+  "file-read": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  "file-write": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  "file-delete": ["missing", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  "setting-read": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  "setting-write": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  "key-read": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  "key-write": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  random: ["refused", "timed-out", "cancelled", "unsupported"],
+  action: ["missing", "damaged", "locked", "offline", "refused", "timed-out", "cancelled", "unsupported"],
+} as const satisfies Record<keyof JobInputs, readonly JobError[]>;
+// The job id relates an answer to its kind; these are the successful values for each kind.
+export interface JobResults {
+  request: { status: number; headers: Record<string, string>; body: string };
+  "file-read": string;
+  "file-write": null;
+  "file-delete": null;
+  "setting-read": Json;
+  "setting-write": null;
+  "key-read": string;
+  "key-write": null;
+  random: string;
+  action: Json;
+}
+export type JobAnswer<K extends keyof JobResults> = Envelope & {
+  type: "answer";
+  id: string;
+  result: { ok: true; value: JobResults[K] } | { ok: false; error: (typeof JOB_ERRORS_BY_KIND)[K][number] };
+};
+type JobFields = { id: string; finish?: boolean };
+export type KnownJob = { [K in keyof JobInputs]: JobFields & { kind: K; input: JobInputs[K] } }[keyof JobInputs];
+export type AppJob = JobFields & { kind: `App.${string}`; input: Json };
+export type Job = KnownJob | AppJob;
+// A host can retain an unknown kind long enough to answer it with `unsupported`.
+export type UnknownJob = JobFields & { kind: string; input: Json };
+export interface NormalReply {
+  v: typeof APP_HOST_VERSION;
+  jobs?: Job[];
+  cancel?: string[];
+  wakeAt?: number;
+  focus?: string;
+  say?: string;
+}
+export interface UnsupportedVersionReply {
+  v: typeof APP_HOST_VERSION;
+  unsupportedVersion: number;
+}
+export type Reply = NormalReply | UnsupportedVersionReply;
+
+type ObjectValue = Record<string, unknown>;
+type Check = (value: unknown, path: string, problems: string[]) => void;
+const object = (value: unknown): value is ObjectValue =>
+  value !== null && typeof value === "object" && !Array.isArray(value) &&
+  (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+const problem = (problems: string[], path: string, expected: string) => { problems.push(`${path}: ${expected}`); };
+const text: Check = (v, p, e) => { if (typeof v !== "string" || !v.trim()) problem(e, p, "expected a non-empty string"); };
+const string: Check = (v, p, e) => { if (typeof v !== "string") problem(e, p, "expected a string"); };
+const bool: Check = (v, p, e) => { if (typeof v !== "boolean") problem(e, p, "expected a boolean"); };
+const time: Check = (v, p, e) => { if (!Number.isSafeInteger(v)) problem(e, p, "expected a safe integer in milliseconds"); };
+const positive: Check = (v, p, e) => { if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) problem(e, p, "expected a positive finite number"); };
+const count: Check = (v, p, e) => { if (typeof v !== "number" || !Number.isSafeInteger(v) || v <= 0) problem(e, p, "expected a positive safe integer"); };
+const oneOf = (...values: readonly unknown[]): Check => (v, p, e) => {
+  if (!values.includes(v)) problem(e, p, `expected ${values.map(String).join(" or ")}`);
+};
+const bytes: Check = (v, p, e) => {
+  if (typeof v !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(v) ||
+      (typeof v === "string" && ((v.endsWith("==") && !"AQgw".includes(v[v.length - 3] ?? "")) ||
+        (v.endsWith("=") && !v.endsWith("==") && !"AEIMQUYcgkosw048".includes(v[v.length - 2] ?? ""))))) {
+    problem(e, p, "expected canonical base64");
+  }
+};
+const seed: Check = (v, p, e) => {
+  const before = e.length;
+  bytes(v, p, e);
+  if (e.length === before && (typeof v !== "string" || v.length !== 44 || !v.endsWith("="))) problem(e, p, "expected 32 bytes");
+};
+const array = (check: Check): Check => (v, p, e) => {
+  if (!Array.isArray(v)) return problem(e, p, "expected an array");
+  v.forEach((item, index) => check(item, `${p}[${index}]`, e));
+};
+const shape = (required: Record<string, Check>, optional: Record<string, Check> = {}): Check => (v, p, e) => {
+  if (!object(v)) return problem(e, p, "expected an object");
+  for (const key of Object.keys(v)) if (!Object.hasOwn(required, key) && !Object.hasOwn(optional, key)) problem(e, `${p}.${key}`, "unexpected field");
+  for (const [key, check] of Object.entries(required)) {
+    if (!Object.hasOwn(v, key)) problem(e, `${p}.${key}`, "required");
+    else check(v[key], `${p}.${key}`, e);
+  }
+  for (const [key, check] of Object.entries(optional)) if (Object.hasOwn(v, key)) check(v[key], `${p}.${key}`, e);
+};
+
+// Check values before inspecting them: cycles, non-JSON values and excessively deep input must not reach the walks below.
+const json: Check = (root, path, problems) => {
+  const active = new Set<object>();
+  const stack: { value: unknown; path: string; depth: number; exit?: boolean }[] = [{ value: root, path, depth: 0 }];
+  while (stack.length) {
+    const item = stack.pop()!;
+    const v = item.value;
+    if (item.exit) { active.delete(v as object); continue; }
+    if (v === null || typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) continue;
+    if ((!object(v) && !Array.isArray(v)) || item.depth > 100) { problem(problems, item.path, "expected JSON with at most 100 levels"); continue; }
+    if (active.has(v)) { problem(problems, item.path, "cyclic value"); continue; }
+    active.add(v);
+    stack.push({ ...item, exit: true });
+    if (Array.isArray(v)) {
+      for (let i = 0; i < v.length; i++) {
+        if (!Object.hasOwn(v, i)) problem(problems, `${item.path}[${i}]`, "missing array value");
+        else stack.push({ value: v[i], path: `${item.path}[${i}]`, depth: item.depth + 1 });
+      }
+    } else {
+      for (const [key, value] of Object.entries(v)) stack.push({ value, path: `${item.path}.${key}`, depth: item.depth + 1 });
+    }
+  }
+};
+
+const device = shape({ timeZone: text, language: text, network: oneOf("online", "offline"), textSize: positive, reducedMotion: bool });
+const envelope = { v: oneOf(APP_HOST_VERSION), now: time };
+const changes: Record<string, Check> = {
+  link: text, push: json, timeZone: text, language: text, network: oneOf("online", "offline"),
+  textSize: positive, reducedMotion: bool,
+};
+const result: Check = (v, p, e) => {
+  if (!object(v)) return problem(e, p, "expected an object");
+  if (v.ok === true) shape({ ok: oneOf(true), value: json })(v, p, e);
+  else if (v.ok === false) shape({ ok: oneOf(false), error: oneOf(...JOB_ERRORS) })(v, p, e);
+  else problem(e, `${p}.ok`, "expected a boolean");
+};
+const headers: Check = (v, p, e) => {
+  if (!object(v)) return problem(e, p, "expected an object");
+  for (const [key, value] of Object.entries(v)) { text(key, `${p} key`, e); string(value, `${p}.${key}`, e); }
+};
+const request: Check = (v, p, e) => {
+  shape({ url: text, method: text, headers, retryable: bool }, { body: bytes, idempotencyKey: text })(v, p, e);
+  if (object(v) && v.retryable === true && !Object.hasOwn(v, "idempotencyKey")) problem(e, `${p}.idempotencyKey`, "required for a retryable request");
+};
+const jobInputs: Record<keyof JobInputs, Check> = {
+  request,
+  "file-read": shape({ path: text }),
+  "file-write": shape({ path: text, bytes }),
+  "file-delete": shape({ path: text }),
+  "setting-read": shape({ key: text }),
+  "setting-write": shape({ key: text, value: json }),
+  "key-read": shape({ key: text }),
+  "key-write": shape({ key: text, bytes }),
+  random: shape({ count }),
+  action: shape({ name: text, input: json }),
+};
+const status: Check = (v, p, e) => {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 100 || v > 599) problem(e, p, "expected an HTTP status");
+};
+const nothing: Check = oneOf(null);
+const jobResults: Record<keyof JobResults, Check> = {
+  request: shape({ status, headers, body: bytes }),
+  "file-read": bytes,
+  "file-write": nothing,
+  "file-delete": nothing,
+  "setting-read": json,
+  "setting-write": nothing,
+  "key-read": bytes,
+  "key-write": nothing,
+  random: bytes,
+  action: json,
+};
+const job: Check = (v, p, e) => {
+  if (!object(v)) return problem(e, p, "expected an object");
+  const input = typeof v.kind === "string" && Object.hasOwn(jobInputs, v.kind) ? jobInputs[v.kind as keyof JobInputs] : json;
+  shape({ id: text, kind: text, input }, { finish: bool })(v, p, e);
+};
+const unique: Check = (v, p, e) => {
+  array(text)(v, p, e);
+  if (Array.isArray(v) && new Set(v).size !== v.length) problem(e, p, "duplicate id");
+};
+
+/** With the originating job, an answer's id and successful value are checked against that job too. */
+export function messageProblems(value: unknown, originatingJob?: Job | UnknownJob): string[] {
+  const problems: string[] = [];
+  json(value, "$", problems);
+  if (problems.length) return problems;
+  if (!object(value)) return ["$: expected an object"];
+  switch (value.type) {
+    case "start": shape({ ...envelope, type: oneOf("start"), capabilities: unique, link: (v, p, e) => { if (v !== null) text(v, p, e); }, seed, device })(value, "$", problems); break;
+    case "answer": {
+      shape({ ...envelope, type: oneOf("answer"), id: text, result })(value, "$", problems);
+      if (originatingJob) {
+        if (value.id !== originatingJob.id) problem(problems, "$.id", "does not match the job");
+        if (object(value.result) && value.result.ok === false && Object.hasOwn(JOB_ERRORS_BY_KIND, originatingJob.kind) &&
+            !(JOB_ERRORS_BY_KIND[originatingJob.kind as keyof JobInputs] as readonly unknown[]).includes(value.result.error)) {
+          problem(problems, "$.result.error", "not a failure for this job kind");
+        }
+        if (object(value.result) && value.result.ok === true && Object.hasOwn(value.result, "value") &&
+            Object.hasOwn(jobResults, originatingJob.kind)) {
+          jobResults[originatingJob.kind as keyof JobResults](value.result.value, "$.result.value", problems);
+          if (originatingJob.kind === "random" && object(originatingJob.input) &&
+              typeof originatingJob.input.count === "number" && typeof value.result.value === "string") {
+            const encoded = value.result.value;
+            const length = encoded.length / 4 * 3 - (encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0);
+            if (length !== originatingJob.input.count) problem(problems, "$.result.value", "does not match the requested byte count");
+          }
+        }
+      }
+      break;
+    }
+    case "wake": shape({ ...envelope, type: oneOf("wake") })(value, "$", problems); break;
+    case "errand": shape({ ...envelope, type: oneOf("errand"), value: json })(value, "$", problems); break;
+    case "life": shape({ ...envelope, type: oneOf("life"), state: oneOf("foreground", "background", "closing") })(value, "$", problems); break;
+    case "device": {
+      const change = value.change;
+      if (change === "back") shape({ ...envelope, type: oneOf("device"), change: oneOf("back") })(value, "$", problems);
+      else if (typeof change === "string" && Object.hasOwn(changes, change)) shape({ ...envelope, type: oneOf("device"), change: oneOf(change), value: changes[change]! })(value, "$", problems);
+      else problem(problems, "$.change", "unknown device change");
+      break;
+    }
+    default: problem(problems, "$.type", "unknown message type");
+  }
+  return problems;
+}
+
+/** Problems in an untrusted reply, empty when it has a supported shape. */
+export function replyProblems(value: unknown): string[] {
+  const problems: string[] = [];
+  json(value, "$", problems);
+  if (problems.length) return problems;
+  if (object(value) && Object.hasOwn(value, "unsupportedVersion")) {
+    shape({ v: oneOf(APP_HOST_VERSION), unsupportedVersion: count })(value, "$", problems);
+    return problems;
+  }
+  shape({ v: oneOf(APP_HOST_VERSION) }, { jobs: array(job), cancel: unique, wakeAt: time, focus: text, say: text })(value, "$", problems);
+  if (object(value) && Array.isArray(value.jobs)) {
+    const ids = value.jobs.filter(object).map((entry) => entry.id).filter((id): id is string => typeof id === "string");
+    if (new Set(ids).size !== ids.length) problem(problems, "$.jobs", "duplicate job id");
+  }
+  return problems;
+}

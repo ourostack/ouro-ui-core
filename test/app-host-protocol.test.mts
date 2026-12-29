@@ -1,0 +1,143 @@
+import { strict as assert } from "node:assert";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import { test } from "node:test";
+import { APP_HOST_VERSION, JOB_ERRORS, JOB_ERRORS_BY_KIND, messageProblems, replyProblems, type Message, type Reply } from "../src/app-host.mts";
+
+const envelope = { v: APP_HOST_VERSION, now: 0 };
+const start: Message = {
+  ...envelope, type: "start", capabilities: ["request", "file-write"], link: null,
+  seed: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  device: { timeZone: "UTC", language: "en", network: "online", textSize: 1, reducedMotion: false },
+};
+
+test("accepts every non-screen message and device change", () => {
+  const messages: Message[] = [
+    start,
+    { ...envelope, type: "answer", id: "job", result: { ok: true, value: { count: 1 } } },
+    ...JOB_ERRORS.map((error): Message => ({ ...envelope, type: "answer", id: "job", result: { ok: false, error } })),
+    { ...envelope, type: "wake" },
+    { ...envelope, type: "errand", value: { link: "app:open" } },
+    ...(["foreground", "background", "closing"] as const).map((state): Message => ({ ...envelope, type: "life", state })),
+    { ...envelope, type: "device", change: "link", value: "app:open" },
+    { ...envelope, type: "device", change: "push", value: { message: "hello" } },
+    { ...envelope, type: "device", change: "back" },
+    { ...envelope, type: "device", change: "timeZone", value: "UTC" },
+    { ...envelope, type: "device", change: "language", value: "en" },
+    { ...envelope, type: "device", change: "network", value: "offline" },
+    { ...envelope, type: "device", change: "textSize", value: 1.5 },
+    { ...envelope, type: "device", change: "reducedMotion", value: true },
+  ];
+  for (const message of messages) assert.deepEqual(messageProblems(message), [], JSON.stringify(message));
+});
+
+test("accepts each concrete job and unknown kinds for unsupported answers", () => {
+  const reply: Reply = {
+    v: APP_HOST_VERSION, wakeAt: 123, focus: "button", say: "Ready", cancel: ["old"],
+    jobs: [
+      { id: "1", kind: "request", input: { url: "https://example.test", method: "POST", headers: {}, body: "YQ==", retryable: true, idempotencyKey: "once" } },
+      { id: "2", kind: "file-read", input: { path: "log" } },
+      { id: "3", kind: "file-write", input: { path: "log", bytes: "YQ==" }, finish: true },
+      { id: "4", kind: "file-delete", input: { path: "log" } },
+      { id: "5", kind: "setting-read", input: { key: "theme" } },
+      { id: "6", kind: "setting-write", input: { key: "theme", value: "dark" } },
+      { id: "7", kind: "key-read", input: { key: "secret" } },
+      { id: "8", kind: "key-write", input: { key: "secret", bytes: "YQ==" } },
+      { id: "9", kind: "random", input: { count: 32 } },
+      { id: "10", kind: "action", input: { name: "save", input: {} } },
+      { id: "11", kind: "App.custom", input: { value: 3 } },
+    ],
+  };
+  assert.deepEqual(replyProblems(reply), []);
+  assert.deepEqual(replyProblems({ v: APP_HOST_VERSION, jobs: [{ id: "12", kind: "future.kind", input: null }] }), []);
+});
+
+test("rejects malformed envelopes, seeds, answers, and screen shapes", () => {
+  for (const input of [
+    { ...start, v: 2 }, { ...start, now: 0.5 }, { ...start, now: Number.MAX_SAFE_INTEGER + 1 },
+    { ...start, seed: "YQ==" }, { ...start, seed: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB=" },
+    { ...start, device: { ...start.device, textSize: 0 } },
+    { ...envelope, type: "answer", id: "j", result: { ok: true } },
+    { ...envelope, type: "answer", id: "j", result: { ok: false, error: "other" } },
+    { ...envelope, type: "answer", id: "j", result: { ok: false, error: "offline", value: null } },
+    { ...envelope, type: "device", change: "back", value: null },
+    { ...envelope, type: "event" },
+  ]) assert.notDeepEqual(messageProblems(input), [], JSON.stringify(input));
+  assert.notDeepEqual(replyProblems({ v: APP_HOST_VERSION, tree: {} }), []);
+});
+
+test("represents a brain's version refusal without accepting work in that reply", () => {
+  const refusal: Reply = { v: APP_HOST_VERSION, unsupportedVersion: 2 };
+  assert.deepEqual(replyProblems(refusal), []);
+  assert.notDeepEqual(replyProblems({ v: APP_HOST_VERSION, unsupportedVersion: 0 }), []);
+  assert.notDeepEqual(replyProblems({ ...refusal, jobs: [] }), []);
+  assert.notDeepEqual(replyProblems({ v: 2 }), []);
+});
+
+test("rejects invalid job inputs, duplicate ids and invalid JSON", () => {
+  const invalid = [
+    { jobs: [{ id: "a", kind: "file-write", input: { path: "log", bytes: "YR==" } }] },
+    { jobs: [{ id: "a", kind: "file-write", input: { path: "log" } }] },
+    { jobs: [{ id: "a", kind: "random", input: { count: 0 } }] },
+    { jobs: [{ id: "a", kind: "request", input: { url: "x", method: "GET", headers: { h: 1 }, retryable: false } }] },
+    { jobs: [{ id: "a", kind: "request", input: { url: "x", method: "POST", headers: {}, retryable: true } }] },
+    { jobs: [{ id: "a", kind: "request", input: { url: "x", method: "GET", headers: {} } }] },
+    { jobs: [{ id: "a", kind: "App.test", input: null }, { id: "a", kind: "App.test", input: null }] },
+    { cancel: ["a", "a"] },
+    { wakeAt: null },
+    { jobs: [{ id: "a", kind: "App.test", input: { n: Infinity } }] },
+  ];
+  for (const fields of invalid) assert.notDeepEqual(replyProblems({ v: APP_HOST_VERSION, ...fields }), []);
+  const cyclic: { self?: unknown } = {};
+  cyclic.self = cyclic;
+  assert.notDeepEqual(messageProblems({ ...envelope, type: "errand", value: cyclic }), []);
+  assert.notDeepEqual(messageProblems({ ...envelope, type: "errand", value: [undefined] }), []);
+});
+
+test("checks successful answer values against their originating jobs", () => {
+  const answer = (value: unknown) => ({ ...envelope, type: "answer", id: "a", result: { ok: true, value } });
+  const checks = [
+    [{ id: "a", kind: "request", input: {} }, { status: 200, headers: {}, body: "YQ==" }, { status: 700, headers: {}, body: "" }],
+    [{ id: "a", kind: "file-read", input: {} }, "YQ==", "YR=="],
+    [{ id: "a", kind: "key-read", input: {} }, "YQ==", 1],
+    [{ id: "a", kind: "file-write", input: {} }, null, true],
+    [{ id: "a", kind: "file-delete", input: {} }, null, false],
+    [{ id: "a", kind: "setting-write", input: {} }, null, {}],
+    [{ id: "a", kind: "key-write", input: {} }, null, ""],
+    [{ id: "a", kind: "random", input: { count: 1 } }, "YQ==", "YWI="],
+  ] as const;
+  for (const [job, good, bad] of checks) {
+    assert.deepEqual(messageProblems(answer(good), job), [], job.kind);
+    assert.notDeepEqual(messageProblems(answer(bad), job), [], job.kind);
+    assert.notDeepEqual(messageProblems({ ...answer(good), id: "other" }, job), [], job.kind);
+  }
+  assert.deepEqual(messageProblems(answer({ arbitrary: true }), { id: "a", kind: "App.custom", input: null }), []);
+});
+
+test("checks each job's allowed failures when its kind is known", () => {
+  for (const [kind, errors] of Object.entries(JOB_ERRORS_BY_KIND)) {
+    const job = { id: "a", kind, input: null };
+    for (const error of JOB_ERRORS) {
+      const answer = { ...envelope, type: "answer", id: "a", result: { ok: false, error } };
+      assert.equal(messageProblems(answer, job).length === 0, (errors as readonly string[]).includes(error), `${kind}: ${error}`);
+    }
+  }
+  assert.deepEqual(messageProblems({ ...envelope, type: "answer", id: "a", result: { ok: false, error: "unsupported" } }, { id: "a", kind: "future", input: null }), []);
+});
+
+test("the distribution publishes the protocol and cases with their manifest hashes", async () => {
+  execFileSync(process.execPath, ["scripts/build.mts"], { cwd: new URL("../", import.meta.url), stdio: "pipe" });
+  const manifest = JSON.parse(await readFile(new URL("../dist/dist-manifest.json", import.meta.url), "utf8")) as { files: Record<string, string> };
+  const source = await readFile(new URL("../src/app-host.mts", import.meta.url));
+  const published = await readFile(new URL("../dist/hx/ouro-app-host.mts", import.meta.url));
+  assert.deepEqual(published, source);
+  assert.equal(manifest.files["dist/hx/ouro-app-host.mts"], createHash("sha256").update(source).digest("hex"));
+  const cases = (await readdir(new URL("../standard/hx/app-host/", import.meta.url))).filter((name) => name.endsWith(".json"));
+  assert.ok(cases.length > 0);
+  for (const name of cases) {
+    const raw = await readFile(new URL(`../standard/hx/app-host/${name}`, import.meta.url));
+    assert.deepEqual(await readFile(new URL(`../dist/hx/app-host/${name}`, import.meta.url)), raw);
+    assert.equal(manifest.files[`dist/hx/app-host/${name}`], createHash("sha256").update(raw).digest("hex"), name);
+  }
+});

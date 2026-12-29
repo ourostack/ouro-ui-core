@@ -12,6 +12,8 @@
 //   dist/hx/replay.cases.json     the comparison's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/hx/ouro-turn.mts         Ouro HX's ring and turn rule, byte for byte from src/turn.mts
 //   dist/hx/turn.cases.json       the rule's cases, byte for byte from standard/hx/
+//   dist/hx/ouro-app-host.mts     the preview app-host protocol
+//   dist/hx/app-host/*.json       the host conformance cases
 //   dist/hx/ouro-accessible-name.mts  Ouro HX's accessible-name rule, byte for byte from src/accessible-name.mts, for kits and apps to vendor
 //   dist/hx/accessible-names.cases.json  the rule's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/hx/ouro-same-tree.mts    Ouro HX's comparison of a case's accessibility trees across themes, light and dark, and increased contrast, byte for byte from src/same-tree.mts, for kits and apps to vendor
@@ -49,6 +51,7 @@ import { loadHxClaimSet } from "../src/hx-claims.mts";
 import { checkSpec, type ComponentSpec } from "../src/hx-specs.mts";
 import { replayDifferences, type BehaviourStep, type ReplayDifference, type StepObservation } from "../src/replay.mts";
 import { turnCaseDifferences, type TurnCases } from "../src/turn.mts";
+import { checkReferenceCases, type ReferenceCases } from "../src/app-host-reference.mts";
 import { SAME_TREE_SETTINGS, caseReadings, treeDifferences, type SameTreeCase } from "../src/same-tree.mts";
 import { BOX_TOLERANCE, compareScreens, journeyProblems, readingProblems, type Journey, type PlatformAllowances, type ScreenSteps } from "../src/same-screen.mts";
 import { renderAndroid } from "../src/android.mts";
@@ -143,6 +146,16 @@ for (const c of turnVector.cases) {
   if (differences.length) throw new Error(`standard/hx/turn.cases.json: the rule doesn't give the case "${c.why}" its expected result: ${differences.join(", ")}. Fix: the rule or the case.`);
 }
 files.set("hx/turn.cases.json", turnCases);
+const appHost = (await readFile(new URL("src/app-host.mts", root), "utf8"))
+  .replaceAll('from "./composed.mts"', 'from "../composed/ouro-composed.mts"');
+if (/^(?:import|export)\b[^;]*?\bfrom\s+["'](?!\.\.\/composed\/ouro-composed\.mts["'])/m.test(appHost)) throw new Error("src/app-host.mts imports a file the release doesn't ship beside it. Fix: import only ./composed.mts until screen checks are available.");
+files.set("hx/ouro-app-host.mts", appHost);
+for (const name of (await readdir(new URL("standard/hx/app-host/", root))).filter((n) => n.endsWith(".json")).sort()) {
+  const text = await readFile(new URL(`standard/hx/app-host/${name}`, root), "utf8");
+  const problems = checkReferenceCases(JSON.parse(text) as ReferenceCases);
+  if (problems.length) throw new Error(`standard/hx/app-host/${name}:\n${problems.join("\n")}`);
+  files.set(`hx/app-host/${name}`, text);
+}
 // Ouro HX's theme rule's comparison imports nothing either, and its cases ship only when it gives every one of them.
 files.set("hx/ouro-same-tree.mts", await vendored("src/same-tree.mts", []));
 const treeCases = await readFile(new URL("standard/hx/same-tree.cases.json", root), "utf8");
