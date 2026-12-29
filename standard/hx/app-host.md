@@ -10,20 +10,7 @@
 - `input` is what happened. `expect.effects` is everything the host does about it, in order. An empty list means it does nothing yet.
 - `expect.state` lists what else changed in that step. `phase`, `revision` and `generation` are the reference's own names, so a kit may skip it; the effects are what count.
 - Read the file with `parseAppHostCases` from `src/app-host.mts`, or do what it does. Times are signed 64-bit whole numbers (§4), and `JSON.parse` rounds some of them. Bytes are written `{"$bytes": "<base64>"}`, only in this file: turn each into your language's own bytes as you read it.
-- `packets` says how messages and replies travel (§4). `value` is the whole thing, `json` and `bytes` are the two halves, and `bytes` is in base64. Your host packs the messages, which go `"to": "brain"`, and reads the replies, which go `"to": "host"`. Only a brain needs the other way round. Reading the halves gives `value`, and packing `value` gives the halves. With `"only": "reads"`, just the reading counts. With `"only": "refused"`, the job must fail, while it's read or in the check after it; `value` is then only what the JavaScript here makes of it. `answers` is the kind of the job an answer is for, because that says which field holds bytes.
-
-## Which fields hold bytes
-
-| Where | Field |
-|---|---|
-| `start` | `seed` |
-| A job's `input` | `bytes` of a `file-write` and a `key-write`, and `body` of a `request`, which may have none |
-| An answer's `value` | all of it for `file-read`, `key-read` and `random`, and its `body` for `request` |
-
-Nothing else holds bytes: a number anywhere else, such as in a `setting-read` answer, an `action` or an `App.…` job, is a number, whatever its field is called.
-
-- Each of these fields holds a place in the list, a whole number from 0, and no two fields name the same place. A place that isn't in the list, or that an earlier field has taken, fails that job like any wrong value. An array nobody names does no harm.
-- An array may be handed over instead of copied only if it has its buffer to itself and nothing on the sending side needs it any more. In a browser, one that was handed over is empty afterwards, and listing one buffer twice throws.
+- `packets` says how messages and replies travel (§4). `value` is the whole thing, `json` and `bytes` are the two halves, and `bytes` is in base64. Your host packs the messages, which go `"to": "brain"`, and reads the replies, which go `"to": "host"`. Only a brain needs the other way round. Reading the halves gives `value`, and packing `value` gives the halves. With `"only": "reads"`, just the reading counts. With `"only": "refused"`, the job with the wrong place must fail, while it's read or in the check after it, and any other job in it reads as `value` shows. The wrong place itself stays a number there only because that is what the JavaScript here makes of it. `answers` is the kind of the job an answer is for, because that says which field holds bytes.
 
 | Input | What happened |
 |---|---|
@@ -66,6 +53,19 @@ Three things come with some of them:
 | `report` | Tell the app's error report. The cases don't hold its wording. |
 
 **Do them in order, and finish each before the next that depends on it.** Above all, a save that was cancelled must not be able to change the store once the `release` or the new `start` after it happens. So a save prepares everything first and changes the store in one short last step, such as moving a finished file into place, and a cancelled one never takes that step.
+
+## Which fields hold bytes
+
+| Where | Field |
+|---|---|
+| `start` | `seed` |
+| A job's `input` | `bytes` of a `file-write` and a `key-write`, and `body` of a `request`, which may have none |
+| An answer's `value` | all of it for `file-read`, `key-read` and `random`, and its `body` for `request` |
+
+Nothing else holds bytes: a number anywhere else, such as in a `setting-read` answer, an `action` or an `App.…` job, is a number, whatever its field is called.
+
+- Each of these fields holds a place in the list, a whole number from 0, and no two fields name the same place. A place that isn't in the list, or that an earlier job in the list has taken, even one that is refused itself, fails that job like any wrong value. An array nobody names does no harm.
+- An array may be handed over instead of copied only if it has its buffer to itself and nothing on the sending side needs it any more. In a browser, one that was handed over is empty afterwards, and listing one buffer twice throws.
 
 ## The rules
 

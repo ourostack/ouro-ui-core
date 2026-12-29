@@ -1655,7 +1655,7 @@
           "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":2,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
         },
         {
-          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":2,"unsupportedVersion":1}},
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":2,"unsupportedVersion":2}},
           "expect": {"effects":[{"type":"drop-brain"},{"type":"fallback","reason":"version"},{"type":"lock","action":"release"}],"state":{"phase":"fallback","lock":"released"}}
         }
       ]
@@ -2296,7 +2296,7 @@
           "expect": {"effects":[{"type":"drop-brain"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":2,"now":7,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="},"device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":8,"generation":2}}
         },
         {
-          "input": {"type":"reply","generation":2,"now":8,"reply":{"v":2,"unsupportedVersion":1}},
+          "input": {"type":"reply","generation":2,"now":8,"reply":{"v":2,"unsupportedVersion":2}},
           "expect": {"effects":[{"type":"drop-brain"},{"type":"refuse-event","id":"add","event":"press"},{"type":"fallback","reason":"version"},{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"fallback","lock":"released"}}
         }
       ]
@@ -3911,7 +3911,7 @@
           "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:recipe"}}},{"type":"persist-starts","count":1},{"type":"inbox","action":"count","entry":{"id":"opened","value":{"link":"app:recipe"},"tries":1}},{"type":"send","message":{"v":2,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
         },
         {
-          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1,"unsupportedVersion":2}},
           "expect": {"effects":[{"type":"drop-brain"},{"type":"inbox","action":"count","entry":{"id":"opened","value":{"link":"app:recipe"},"tries":0}},{"type":"fallback","reason":"version"},{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"fallback","lock":"released"}}
         }
       ]
