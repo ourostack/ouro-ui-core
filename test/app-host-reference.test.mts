@@ -40,9 +40,7 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["queued-message-order", "const next = host.queue.shift()!;", "const next = host.queue.pop()!;"],
   ["store-lock-conflict", `effects.push({ type: "fallback", reason: "store-in-use" }, { type: "offer-takeover" });`, ""],
   ["store-lock-conflict", "host.inbox = clone(store.inbox);", "host.inbox = [...host.inbox, ...clone(store.inbox)].slice(-1);"],
-  ["opening-link-once", "          host.openedWith = null;\n          effects", "          effects"],
   ["opening-link-once", `if (active.type === "start") host.openedWith = null;`, ""],
-  ["opening-link-once", "now, link: host.openedWith }", "now }"],
   ["wait-and-resume-unchanged", "host.loadedRevision !== null && host.loadedRevision !== store.revision", "host.loadedRevision !== null"],
   ["restart-after-store-change", "host.loadedRevision !== null && host.loadedRevision !== store.revision", "false"],
   ["old-work-never-reaches-a-new-brain", `(item) => item.type === "queued-event" || item.type === "queued-call" || item.type === "device" || item.type === "life"`, "() => true"],
@@ -50,7 +48,6 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["back-lets-go-after-its-saves", "holdsLock: isSave(job) || host.backWork,", "holdsLock: host.backWork,"],
   ["back-lets-go-after-its-saves", "holdsLock: isSave(job) || host.backWork,", "holdsLock: true,"],
   ["back-lets-go-after-its-saves", "holdsLock: isSave(job) || host.backWork,", `holdsLock: job.kind === "file-write" || host.backWork,`],
-  ["back-lets-go-after-its-saves", "host.inForeground || host.backWork || host.inbox.length > 0 || host.queue.length > 0", "true"],
   ["back-lets-go-after-its-saves", `host.lock = "held";\n  host.revision`, `host.lock = "held";\n  host.inForeground = true;\n  host.revision`],
   ["back-work-holds-the-lock", "holdsLock: isSave(job) || host.backWork,", "holdsLock: isSave(job),"],
   ["back-work-holds-the-lock", "if (host.inForeground) host.backWork = false;", ""],
@@ -105,21 +102,15 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["closing-cancels-the-rest", "closing ? null : reply.wakeAt ?? null", "reply.wakeAt ?? null"],
   ["closing-sends-nothing-more", "    refuseWaitingEvents(host, effects);\n    keepWaitingCalls(host, effects);", "    keepWaitingCalls(host, effects);"],
   ["closing-sends-nothing-more", `if (message.state === "closing" && host.loadedRevision === null) leave(host, effects);\n      else if`, "if"],
-  ["closing-sends-nothing-more", "    if (isClosing(host)) leave(host, effects);\n    else forgetBrain", "    forgetBrain"],
-  ["closing-sends-nothing-more", `  if (isClosing(host)) leave(host, effects);\n  else if`, "  if"],
   ["version-update-required", `Object.hasOwn(raw, "v")) showFallback(host, "version", effects);`, `Object.hasOwn(raw, "v")) return;`],
-  ["web-brain-restarts", `else if (host.platform === "phone") showFallback`, "else if (true) showFallback"],
   ["saves-outlive-a-stopped-brain", `item.state === "running" && isSave(item.job)) item.state = "finishing";`, "false) ;"],
   ["saves-outlive-a-stopped-brain", ` || running.some((item) => item.state === "finishing")) return;`, ") return;"],
   ["links-outlive-a-stopped-brain", `item.type === "queued-event" || item.type === "queued-call" ||`, `item.type === "queued-event" ||`],
-  ["links-outlive-a-stopped-brain", "    if (call !== null) host.queue.unshift(call);\n", ""],
   ["links-kept-when-nobody-can-take-them", "  keepWaitingCalls(host, effects);\n  host.queue = [];\n  host.phase = \"fallback\";", "  host.queue = [];\n  host.phase = \"fallback\";"],
   ["links-kept-when-nobody-can-take-them", "if (isCall(message)) effects.push(keep(message, input.keepAs!));", ""],
   ["links-kept-when-nobody-can-take-them", "      keepWaitingCalls(host, effects);\n      startedWell", "      startedWell"],
   ["old-work-never-reaches-a-new-brain", "input.generation !== host.generation || host.loadedRevision === null", "host.loadedRevision === null"],
   ["old-work-never-reaches-a-new-brain", "      if (input.generation !== host.generation) break;\n", ""],
-  ["phone-fault-fallback", `else if (host.platform === "phone") showFallback(host, "brain-stopped", effects);`, ""],
-  ["bad-starts-in-a-row", `else if (host.unprovedStarts >= BAD_STARTS) showFallback(host, "bad-starts", effects);`, ""],
   ["bad-starts-in-a-row", "host.unprovedStarts = store.unprovedStarts;", ""],
   ["bad-starts-in-a-row", `effects.push({ type: "persist-starts", count: host.unprovedStarts });`, ""],
   ["bad-starts-in-a-row", `if (reason !== "brain-stopped") clearStarts(host, effects);`, ""],
@@ -142,7 +133,6 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["event-checked-against-what-was-drawn", "here ? host.tree : drawn, event, drawn)", "here ? host.tree : drawn, event, here ? host.tree : drawn)"],
   ["event-held-while-waiting", "if (ended(host)) effects.push(refuse(input.message));", `if (ended(host) || host.lock !== "held") effects.push(refuse(input.message));`],
   ["event-handed-back-when-brain-stops", `if (host.active?.type === "event") effects.push(refuse(host.active));`, ""],
-  ["event-handed-back-when-brain-stops", "    forgetBrain(host, effects);\n    refuseWaitingEvents(host, effects);\n  }\n};", "    forgetBrain(host, effects);\n  }\n};"],
   ["last-words-of-a-gone-field", "words === null || words === host.lastWords[event.id]", "true"],
   ["last-words-of-a-gone-field", "words === null || words === host.lastWords[event.id]", "words === null"],
   ["last-words-of-a-gone-field", "words === null || words === host.lastWords[event.id]", "false"],
@@ -156,6 +146,27 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["bad-part-of-a-reply-left-out", `answer(host, item, { ok: false, error: "refused" }, now);`, ""],
   ["focus-and-say-need-their-screen", "host.tree !== null && holds(host.tree, reply.focus)", "true"],
   ["focus-and-say-need-their-screen", "    // The last good screen stays", "    if (reply.say) effects.push({ type: \"say\", words: reply.say });\n    // The last good screen stays"],
+  ["opening-link-once", "now, link: host.openedWith?.link ?? null }", "now }"],
+  ["back-lets-go-after-its-saves", "(host.inForeground || host.backWork || host.queue.length > 0 || host.inbox.some((entry) => !host.setAside.includes(entry.id)))", "true"],
+  ["errands-wait-after-a-bad-start", "host.inbox.some((entry) => !host.setAside.includes(entry.id))", "host.inbox.length > 0"],
+  ["errands-wait-after-a-bad-start", "!host.given.includes(entry.id) && !host.setAside.includes(entry.id)", "!host.given.includes(entry.id)"],
+  ["errands-wait-after-a-bad-start", "    host.backWork = false;\n  } else", "  } else"],
+  ["closing-sends-nothing-more", "    forgetBrain(host, effects);\n    if (closing) leave(host, effects);", "    forgetBrain(host, effects);"],
+  ["closing-sends-nothing-more", "  if (closing) leave(host, effects);\n  else showFallback", "  showFallback"],
+  ["web-brain-restarts", `BAD_STARTS && host.platform === "web"`, "BAD_STARTS && false"],
+  ["phone-fault-fallback", `BAD_STARTS && host.platform === "web"`, "BAD_STARTS"],
+  ["bad-starts-in-a-row", `host.unprovedStarts < BAD_STARTS && host.platform`, "host.platform"],
+  ["bad-starts-in-a-row", `host.unprovedStarts >= BAD_STARTS ? "bad-starts" : "brain-stopped"`, `"brain-stopped"`],
+  ["bad-starts-in-a-row", "  if (lastedAMinute(host, now)) startedWell(host, effects);\n  const closing", "  const closing"],
+  ["links-kept-when-nobody-can-take-them", " else if (host.activeCall !== null) host.queue.unshift(host.activeCall);", ""],
+  ["links-kept-when-nobody-can-take-them", "      keepCallInFlight(host, effects);\n", ""],
+  ["links-kept-when-nobody-can-take-them", "for (const id of [...kept, ...(reply.errandsDone ?? [])])", "for (const id of reply.errandsDone ?? [])"],
+  ["links-kept-when-nobody-can-take-them", "  if (host.openedWith !== null) effects.push(", "  if (false) effects.push("],
+  ["links-kept-when-nobody-can-take-them", `      if (message.state === "closing" && host.lock !== "held") keepWaitingCalls(host, effects);\n`, ""],
+  ["time-up-lets-go", `        // It came as the host was taking its request back.\n        effects.push({ type: "lock", action: "release" });`, ""],
+  ["time-up-lets-go", "      if (isClosing(host)) leave(host, effects);\n", ""],
+  ["opened-in-the-back", "      host.inForeground = !input.inBack;\n", "      host.inForeground = !(input.lock === \"acquired\" && input.inBack);\n"],
+  ["event-handed-back-when-brain-stops", `host.platform === "web") {\n    refuseWaitingEvents(host, effects);`, `host.platform === "web") {`],
 ];
 
 test("breaking any rule in the reference host fails a case that covers it", async () => {
@@ -214,6 +225,8 @@ test("an input the kit got wrong is reported and changes nothing", () => {
   assert.deepEqual(step.host, before);
 });
 
+const isReply = (sent: unknown): boolean => typeof sent === "object" && sent !== null && (sent as { v?: unknown }).v === 1;
+
 // Hand-written cases find the mistakes somebody thought of. These take thousands of orders nobody did.
 test("no order of events breaks what must always hold", () => {
   const button = (id: string) => ({ id, component: "Screen.Button", props: { label: id }, children: [] });
@@ -227,23 +240,25 @@ test("no order of events breaks what must always hold", () => {
     const platform = pick(2) ? "web" : "phone";
     const store = { revision: 1, unprovedStarts: pick(2), inbox: [] as { id: string; value: Json }[] };
     let now = 1, next = 0, held = false, front = true, host = createReferenceHost();
-    const said = new Set<string>(), calls = new Map<string, number>(), answered = new Set<string>(), jobs: { id: string; generation: number; save: boolean }[] = [];
+    const said = new Set<string>(), taken = new Set<string>(), stoppedOn = new Set<string>(), answered = new Set<string>(), jobs: { id: string; generation: number; save: boolean }[] = [];
+    let sent: { call?: string; errand?: string } = {};
     const landed = new Set<string>(), savesOf = new Map<string, string[]>(), history: string[] = [];
     const take = (input: ReferenceInput): void => {
       history.push(stringifyAppHostJson(input as unknown as Json));
       const why = (what: string): string => `seed ${seed}: ${what}\n${history.join("\n")}`;
       const before = host;
-      if (input.type === "open") front = !(input.lock === "acquired" && input.inBack);
+      if (input.type === "open") front = !input.inBack;
+      if (input.type === "reply" && isReply(input.reply) && host.active !== null && sent.call) taken.add(sent.call);
       if (input.type === "message" && input.message.type === "life") front = input.message.state === "foreground";
       const step = stepReferenceHost(host, input);
       host = step.host;
       for (const effect of step.effects) {
-        if (effect.type === "lock") held = effect.action === "acquire" ? input.type === "open" : false;
+        if (effect.type === "lock") held = effect.action === "acquire" && input.type === "open";
         if (effect.type === "persist-starts") { assert.ok(held, why("counted a start without the lock")); store.unprovedStarts = effect.count; }
-        if (effect.type === "inbox" && effect.action === "append") { store.inbox.push(effect.entry); calls.set(effect.entry.id, (calls.get(effect.entry.id) ?? 0) + 1); }
+        if (effect.type === "inbox" && effect.action === "append") store.inbox.push(effect.entry);
         if (effect.type === "inbox" && effect.action === "delete") {
           assert.ok(held, why("cleared the inbox without the lock"));
-          assert.ok(said.has(effect.entry.id), why("an errand went that no brain was done with"));
+          assert.ok(said.has(effect.entry.id) || taken.has(effect.entry.id), why("an errand went that no brain was done with"));
           assert.ok((savesOf.get(effect.entry.id) ?? []).every((id) => landed.has(id)), why("an errand went before its saves"));
           store.inbox = store.inbox.filter((e) => e.id !== effect.entry.id);
         }
@@ -253,7 +268,19 @@ test("no order of events breaks what must always hold", () => {
           jobs.push({ id: effect.job.id, generation: effect.generation, save });
         }
         if (effect.type === "cancel-job") jobs.splice(jobs.findIndex((j) => j.id === effect.id && j.generation === effect.generation), 1);
+        if (effect.type === "drop-brain") {
+          // What stopped a brain isn't tried on the next one.
+          if (input.type === "brain-fault" || input.type === "clock") {
+            if (sent.call) taken.add(sent.call);
+            if (sent.errand) stoppedOn.add(sent.errand);
+          }
+          sent = {};
+        }
         if (effect.type === "send") {
+          const { message } = effect;
+          sent = message.type === "errand" ? { errand: message.id } : message.type === "start" && message.link !== null ? { call: "opened" }
+            : message.type === "device" && message.change === "push" ? { call: String(message.value) } : {};
+          assert.ok(!sent.errand || !stoppedOn.has(sent.errand), why("an errand that stopped a brain came again"));
           assert.ok(held, why("spoke to the brain without the lock"));
           assert.equal(effect.generation, host.generation, why("spoke to an old brain"));
           if (effect.message.type === "answer") {
@@ -261,38 +288,43 @@ test("no order of events breaks what must always hold", () => {
             assert.ok(!answered.has(id), why("answered twice"));
             answered.add(id);
           }
-          if (effect.message.type === "device" && effect.message.change === "push") calls.set(String(effect.message.value), (calls.get(String(effect.message.value)) ?? 0) + 1);
         }
       }
       assert.ok(step.effects.filter((e) => e.type === "send").length <= (before.active === null || input.type !== "event" ? 1 : 0), why("two messages at once"));
       const gone = host.phase === "stopped" || host.phase === "fallback";
       if (input.type === "time-up") assert.ok(!held && host.lock === "released", why("slept with the lock"));
+      // Once the app is asleep or done for, only the inbox can bring these back.
+      if (gone || (input.type === "time-up" && !front)) for (const id of calls) assert.ok(taken.has(id) || store.inbox.some((e) => e.id === id), why(`${id} was lost`));
       if (gone && jobs.length === 0) assert.ok(!held, why("kept the lock with nothing left to do"));
       if (held && !gone && host.phase !== "closing" && host.active === null) {
         const busy = jobs.some((job) => job.save);
         assert.ok(busy || host.loadedRevision !== null, why("held the lock with no brain and nothing to wait for"));
         if (host.loadedRevision !== null) assert.equal(host.queue.length, 0, why("something waits and nothing is with the brain"));
-        if (host.loadedRevision !== null && host.unprovedStarts < 2) assert.ok(host.inbox.every((e) => host.given.includes(e.id)), why("an errand waits for nothing"));
+        if (host.loadedRevision !== null && host.unprovedStarts < 2) assert.ok(host.inbox.every((e) => host.given.includes(e.id) || host.setAside.includes(e.id)), why("an errand waits for nothing"));
         if (!front) assert.ok(jobs.length > 0, why("an app in the back holds the lock for nothing"));
       }
     };
     const begin = (): ReturnType<typeof start> => createStart(now, Buffer.alloc(32, now % 251).toString("base64"));
-    held = true;
-    take({ type: "open", platform, now, lock: "acquired", store: structuredClone(store), start: begin(), ...(pick(4) ? {} : { inBack: true }) });
-    const pushes: string[] = [];
+    const calls: string[] = [], where = pick(4) ? {} : { inBack: true };
+    if (pick(4)) {
+      held = true;
+      const link = pick(3) ? null : "app:opened";
+      if (link) calls.push("opened");
+      take({ type: "open", platform, now, lock: "acquired", store: structuredClone(store), start: { ...begin(), link }, ...(link ? { keepAs: "opened" } : {}), ...where });
+    } else take({ type: "open", platform, now, lock: "busy", start: begin(), ...(pick(2) ? { errand: { id: "opened-for", value: {} } } : {}), ...where });
     for (let i = 0; i < 24; i++) {
       now += pick(12) ? 1 : 61_000;
       const job = jobs.length ? jobs[pick(jobs.length)]! : null;
       switch (pick(12)) {
         case 0: take({ type: "message", message: { v: 1, now, type: "life", state: pick(9) ? "background" : "closing" } }); break;
         case 1: take({ type: "message", message: { v: 1, now, type: "life", state: "foreground" } }); break;
-        case 2: { const id = `push-${next++}`; pushes.push(id); take({ type: "message", message: { v: 1, now, type: "device", change: "push", value: id }, keepAs: id }); break; }
+        case 2: { const id = `push-${next++}`; calls.push(id); take({ type: "message", message: { v: 1, now, type: "device", change: "push", value: id }, keepAs: id }); break; }
         case 3: { const entry = { id: `errand-${next++}`, value: {} }; store.inbox.push(entry); take({ type: "inbox-arrived", entry, now }); break; }
         case 4: take({ type: "event", message: { v: 1, now, type: "event", id: pick(2) ? "a" : "b", event: "press" }, drawn: screens[0]! }); break;
         case 5: if (!pick(3)) take({ type: "brain-fault", generation: Math.max(1, host.generation - (pick(4) ? 0 : 1)), now, start: begin() }); break;
         case 6: if (!front) take({ type: "time-up", now }); break;
         case 7: take({ type: "clock", now, ran: pick(6) ? 1 : 10_000, start: begin() }); break;
-        case 8: if (host.lock === "waiting") {
+        case 8: if (host.lock === "waiting" || (host.lock === "released" && !pick(4))) {
           if (!pick(3)) store.revision++;
           held = true;
           take({ type: "lock-acquired", now, store: structuredClone(store), start: begin() });
@@ -305,19 +337,20 @@ test("no order of events breaks what must always hold", () => {
           take({ type: "job-result", id: job.id, generation: job.generation, now, answer: how === 1 ? { ok: false, error: "refused" } : { ok: true, value: job.save ? null : { status: 200, headers: {}, body: "" } } });
         } break;
         default: if (host.active !== null) {
+          if (!pick(12)) { take({ type: "reply", generation: host.generation, now, reply: [7, { v: 1, jobs: 3 }, { v: 2 }][pick(3)] }); break; }
           const ids = Array.from({ length: pick(3) }, () => `job-${next++}`);
           const asked = ids.map((id) => pick(2)
             ? { id, kind: "file-write", input: { path: "/log", bytes: pick(6) ? "e30=" : "no" } }
-            : { id, kind: "request", input: { url: "https://example.com", method: "GET", headers: {}, retryable: false } });
+            : { id, kind: "request", input: { url: "https://example.com", method: "GET", headers: {}, retryable: false }, ...(pick(3) ? {} : { finish: true }) });
           const done = host.given.filter(() => pick(2));
-          for (const id of done) {
-            said.add(id);
+          for (const id of [...done, ...(sent.call ? [sent.call] : [])]) {
+            if (id !== sent.call) said.add(id);
             savesOf.set(id, [...jobs.filter((j) => j.save && j.generation === host.generation).map((j) => j.id), ...asked.filter((j) => j.kind === "file-write").map((j) => j.id)].map((j) => `${host.generation}/${j}`));
           }
-          take({ type: "reply", generation: host.generation, now, reply: { v: 1, ...(pick(3) ? {} : { tree: screens[pick(2)] }), jobs: asked, errandsDone: done } });
+          take({ type: "reply", generation: host.generation, now, reply: { v: 1, ...(pick(3) ? {} : { tree: screens[pick(2)] }), jobs: asked, errandsDone: done, ...(job && !pick(4) ? { cancel: [job.id] } : {}), ...(pick(4) ? {} : { wakeAt: now + pick(40) }) } });
         }
       }
     }
-    for (const id of pushes) assert.ok((calls.get(id) ?? 0) > 0 || host.queue.some((m) => m.type === "queued-call" && m.keepAs === id), `seed ${seed}: ${id} was lost\n${history.join("\n")}`);
+    for (const id of calls) assert.ok(taken.has(id) || sent.call === id || store.inbox.some((e) => e.id === id) || host.queue.some((m) => m.type === "queued-call" && m.keepAs === id), `seed ${seed}: ${id} was lost\n${history.join("\n")}`);
   }
 });

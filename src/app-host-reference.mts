@@ -124,8 +124,8 @@ export interface ReferenceHost {
   loadedRevision: number | null;
   generation: number;
   nextStart: Start | null;
-  /** The link that opened the app, until a brain has answered a start that held it. */
-  openedWith: string | null;
+  /** The link that opened the app, until a brain has answered a start that held it, and the inbox entry it becomes if none does. */
+  openedWith: { link: string; keepAs: string } | null;
   capabilities: string[];
   /** Starts in a row that haven't proved good, this one included. The host keeps it on disk, because a crash takes the app with it. */
   unprovedStarts: number;
@@ -140,6 +140,10 @@ export interface ReferenceHost {
   inbox: ReferenceInboxEntry[];
   /** Entries this brain has been given. */
   given: string[];
+  /** Entries that were with a brain when it stopped. This host doesn't give them again; the next launch does. */
+  setAside: string[];
+  /** The entry that the link or push in flight became when the app was put to sleep. It goes once the brain has answered. */
+  keptInFlight: string | null;
   /** Entries the brain is done with, and the saves each still waits for. */
   leaving: { entry: string; saves: string[]; generation: number }[];
   /** The newest tree that passed its check: what is on the screen, and what events are checked against. */
@@ -156,11 +160,11 @@ export interface ReferenceStore {
 }
 
 export type ReferenceInput =
-  | { type: "open"; platform: ReferencePlatform; now: Timestamp; lock: "acquired"; store: ReferenceStore; start: Start; inBack?: boolean }
+  | { type: "open"; platform: ReferencePlatform; now: Timestamp; lock: "acquired"; store: ReferenceStore; start: Start; keepAs?: string; inBack?: boolean }
   // Without the lock it reads nothing, and leaves what it was opened for in the inbox.
-  | { type: "open"; platform: ReferencePlatform; now: Timestamp; lock: "busy"; start: Start; errand?: ReferenceInboxEntry }
+  | { type: "open"; platform: ReferencePlatform; now: Timestamp; lock: "busy"; start: Start; errand?: ReferenceInboxEntry; inBack?: boolean }
   | { type: "lock-acquired"; now: Timestamp; store: ReferenceStore; start: Start }
-  // `keepAs` comes with every link and push: the inbox entry it becomes if no brain can take it.
+  // `keepAs` comes with every link and push, and with an `open` that has a link: the inbox entry it becomes if no brain can take it.
   | { type: "message"; message: Extract<Message, { type: "life" | "device" }>; keepAs?: string }
   | { type: "event"; message: ReferenceEventMessage; drawn: ComposedNode }
   // `generation` says which brain it came from: a dropped one can still be talking.
@@ -243,7 +247,7 @@ export function createReferenceHost(catalog: ScreenCatalog = screenCatalog()): R
     platform: "web", catalog, phase: "new", inForeground: true, lock: "released", backWork: false,
     revision: 0, loadedRevision: null, generation: 0, nextStart: null, openedWith: null, capabilities: [],
     unprovedStarts: 0, startedAt: null, queue: [], active: null, activeCall: null, activeMilliseconds: 0, jobs: [], wakeAt: null,
-    inbox: [], given: [], leaving: [], tree: null, lastWords: {},
+    inbox: [], given: [], setAside: [], keptInFlight: null, leaving: [], tree: null, lastWords: {},
   };
 }
 
@@ -261,8 +265,8 @@ const findJob = (host: ReferenceHost, id: string, generation: number) =>
 export function referenceInputProblems(input: ReferenceInput): string[] {
   switch (input.type) {
     case "open":
+      return [...messageProblems(input.start), ...(input.start.link !== null && !(input.lock === "acquired" ? input.keepAs : input.errand) ? ["open: a link needs an id for the inbox"] : [])];
     case "lock-acquired":
-      return messageProblems(input.start);
     case "brain-fault":
     case "clock":
       return messageProblems(input.start);
@@ -358,11 +362,9 @@ const gotLock = (host: ReferenceHost, store: ReferenceStore, effects: ReferenceE
   host.unprovedStarts = store.unprovedStarts;
   // Another process has changed what this brain read, so it's out of date.
   if (host.loadedRevision !== null && host.loadedRevision !== store.revision) {
-    const call = host.activeCall;
-    if (isClosing(host)) leave(host, effects);
-    else forgetBrain(host, effects);
-    // It never answered this one, and nothing says it was at fault.
-    if (call !== null) host.queue.unshift(call);
+    const closing = isClosing(host);
+    forgetBrain(host, effects);
+    if (closing) leave(host, effects);
   }
   clearInbox(host, effects);
   if (!ended(host) && host.loadedRevision === null && host.unprovedStarts >= BAD_STARTS) showFallback(host, "bad-starts", effects);
@@ -376,10 +378,21 @@ const refuseWaitingEvents = (host: ReferenceHost, effects: ReferenceEffect[]): v
 
 /** No brain here can take these, so they go in the inbox for the next one. That needs no lock. */
 const keepWaitingCalls = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  if (host.openedWith !== null) effects.push(keep({ change: "link", value: host.openedWith.link }, host.openedWith.keepAs));
+  host.openedWith = null;
   for (const item of host.queue) if (item.type === "queued-call") effects.push(keep(item.message, item.keepAs));
   host.queue = host.queue.filter((item) => item.type !== "queued-call");
 };
-const keep = (message: ReferenceCall, id: string): ReferenceEffect =>
+/** The app may be ended in its sleep, so what the brain hasn't answered yet goes in the inbox too, and out again if it does answer. */
+const keepCallInFlight = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+  const id = host.activeCall?.keepAs ?? host.openedWith?.keepAs;
+  if (host.active === null || id === undefined) return;
+  if (host.activeCall !== null) effects.push(keep(host.activeCall.message, id));
+  host.activeCall = null;
+  host.keptInFlight = id;
+  host.given.push(id);
+};
+const keep = (message: { change: "link" | "push"; value: Json }, id: string): ReferenceEffect =>
   ({ type: "inbox", action: "append", entry: { id, value: { [message.change]: message.value } } });
 
 const eventCounts = (host: ReferenceHost, { message, drawn }: ReferenceQueuedEvent): boolean => {
@@ -395,7 +408,7 @@ const eventCounts = (host: ReferenceHost, { message, drawn }: ReferenceQueuedEve
 };
 
 /** Forget everything that belonged to the old brain. Its saves run on; what a person or the system did waits for the new one. */
-const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
+const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = false): void => {
   if (host.loadedRevision === null) return;
   effects.push({ type: "drop-brain", generation: host.generation });
   if (host.active?.type === "event") effects.push(refuse(host.active));
@@ -405,8 +418,15 @@ const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
     else if (item.state !== "finishing") item.state = "ended";
   }
   host.queue = host.queue.filter((item) => item.type === "queued-event" || item.type === "queued-call" || item.type === "device" || item.type === "life");
+  if (stopped) {
+    // What it was working on may be what stopped it.
+    const errand = host.active?.type === "errand" ? host.active.id : host.keptInFlight;
+    if (errand !== null) host.setAside.push(errand);
+    host.backWork = false;
+  } else if (host.activeCall !== null) host.queue.unshift(host.activeCall);
   host.active = null;
   host.activeCall = null;
+  host.keptInFlight = null;
   host.loadedRevision = null;
   host.startedAt = null;
   host.wakeAt = null;
@@ -442,13 +462,16 @@ const brainStopped = (host: ReferenceHost, now: Timestamp, effects: ReferenceEff
   // Its last reply has come, or it never had one: either way it's no longer needed.
   if (ended(host) || host.loadedRevision === null) return;
   if (lastedAMinute(host, now)) startedWell(host, effects);
-  if (isClosing(host)) leave(host, effects);
-  else if (host.unprovedStarts >= BAD_STARTS) showFallback(host, "bad-starts", effects);
-  else if (host.platform === "phone") showFallback(host, "brain-stopped", effects);
-  else {
-    forgetBrain(host, effects);
+  const closing = isClosing(host);
+  forgetBrain(host, effects, true);
+  if (!closing && host.unprovedStarts < BAD_STARTS && host.platform === "web") {
     refuseWaitingEvents(host, effects);
+    return;
   }
+  // The start it never answered may be what stopped it, so nobody gets that link again.
+  host.openedWith = null;
+  if (closing) leave(host, effects);
+  else showFallback(host, host.unprovedStarts >= BAD_STARTS ? "bad-starts" : "brain-stopped", effects);
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -474,10 +497,10 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
   }
   if (host.lock !== "held" || host.active !== null) return;
 
-  if (host.loadedRevision === null && (host.inForeground || host.backWork || host.inbox.length > 0 || host.queue.length > 0)) {
+  if (host.loadedRevision === null && (host.inForeground || host.backWork || host.queue.length > 0 || host.inbox.some((entry) => !host.setAside.includes(entry.id)))) {
     // A new brain reads what was saved, so the old one's saves end first.
     if (host.nextStart === null || running.some((item) => item.state === "finishing")) return;
-    const start: Start = { ...clone(host.nextStart), now, link: host.openedWith };
+    const start: Start = { ...clone(host.nextStart), now, link: host.openedWith?.link ?? null };
     host.generation++;
     host.loadedRevision = host.revision;
     host.capabilities = start.capabilities;
@@ -532,7 +555,7 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
 
 /** After a bad start errands wait until this one has proved good, so an errand that stops the brain can't keep the app shut. */
 const nextErrand = (host: ReferenceHost): ReferenceInboxEntry | undefined =>
-  host.loadedRevision === null || host.unprovedStarts > 1 ? undefined : host.inbox.find((entry) => !host.given.includes(entry.id));
+  host.loadedRevision === null || host.unprovedStarts > 1 ? undefined : host.inbox.find((entry) => !host.given.includes(entry.id) && !host.setAside.includes(entry.id));
 
 // ---------------------------------------------------------------------------------------------------------------
 // A reply
@@ -593,6 +616,9 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
   host.active = null;
   host.activeCall = null;
   if (active.type === "start") host.openedWith = null;
+  // Answering a link or a push is being done with it, wherever it's kept.
+  const kept = host.keptInFlight === null ? [] : [host.keptInFlight];
+  host.keptInFlight = null;
   if (active.type === "answer") {
     const item = findJob(host, active.id, host.generation);
     if (item) item.state = "ended";
@@ -649,8 +675,8 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
   // The brain may say it's done while a save still runs, or before it has heard that one failed.
   const running = host.jobs.filter((item) => item.generation === host.generation && isSave(item.job) && item.state === "running").map((item) => item.job.id);
   const failed = reply.jobLeftOut || host.queue.some((m) => m.type === "answer" && !m.result.ok && host.jobs.some((item) => item.job.id === m.id && item.generation === host.generation && isSave(item.job)));
-  for (const id of reply.errandsDone ?? []) {
-    if (!host.inbox.some((e) => e.id === id) || !host.given.includes(id)) effects.push({ type: "report", reason: `no errand ${id} was given` });
+  for (const id of [...kept, ...(reply.errandsDone ?? [])]) {
+    if (!kept.includes(id) && !host.inbox.some((e) => e.id === id) || !host.given.includes(id)) effects.push({ type: "report", reason: `no errand ${id} was given` });
     else if (!failed) host.leaving.push({ entry: id, saves: [...running], generation: host.generation });
   }
   clearInbox(host, effects);
@@ -684,27 +710,31 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
   switch (input.type) {
     case "open": {
       host.platform = input.platform;
-      host.openedWith = input.start.link;
+      host.inForeground = !input.inBack;
+      host.backWork = !host.inForeground;
       if (input.lock === "busy") {
         host.lock = "waiting";
         effects.push({ type: "lock", action: "wait" });
         if (input.errand) {
           // What it was opened for is in the inbox now, so it reaches the brain from there and only from there.
-          host.openedWith = null;
           effects.push({ type: "inbox", action: "append", entry: clone(input.errand) });
         }
         effects.push({ type: "fallback", reason: "store-in-use" }, { type: "offer-takeover" });
         break;
       }
       effects.push({ type: "lock", action: "acquire" });
-      host.inForeground = !input.inBack;
-      host.backWork = !host.inForeground;
+      if (input.start.link !== null) host.openedWith = { link: input.start.link, keepAs: input.keepAs! };
       gotLock(host, input.store, effects);
       break;
     }
     case "lock-acquired":
-      if (host.lock !== "waiting") {
-        effects.push({ type: "report", reason: "a lock nobody asked for" });
+      if (host.lock === "held") {
+        effects.push({ type: "report", reason: "it has the lock already" });
+        break;
+      }
+      if (host.lock === "released") {
+        // It came as the host was taking its request back.
+        effects.push({ type: "lock", action: "release" });
         break;
       }
       gotLock(host, input.store, effects);
@@ -724,6 +754,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       host.queue.push(clone(message));
       if (message.type !== "life") break;
       if (host.inForeground) host.backWork = false;
+      if (message.state === "closing" && host.lock !== "held") keepWaitingCalls(host, effects);
       if (message.state === "closing" && host.loadedRevision === null) leave(host, effects);
       else if (message.state !== "background") askForLock(host, effects);
       break;
@@ -775,8 +806,9 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       for (const item of host.jobs) {
         if ((item.state === "running" && (item.holdsLock || ended(host))) || item.state === "finishing") cancel(host, item, effects, now);
       }
+      if (isClosing(host)) leave(host, effects);
       if (ended(host)) break;
-      // The system may end a sleeping app without a word.
+      keepCallInFlight(host, effects);
       keepWaitingCalls(host, effects);
       startedWell(host, effects);
       letGo(host, effects);

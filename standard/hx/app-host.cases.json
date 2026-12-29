@@ -109,7 +109,7 @@
       "covers": ["opening-link-once"],
       "steps": [
         {
-          "input": {"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "input": {"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"keepAs":"opened"},
           "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
         },
         {
@@ -2203,6 +2203,472 @@
       ]
     },
     {
+      "id": "errand-stops-the-brain",
+      "description": "An errand stops the brain in a tab in the back. The host doesn't start another to try it again: it sets the errand aside for the next launch and lets go. Another errand still comes, and the first doesn't come with it.",
+      "covers": ["errands-wait-after-a-bad-start"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[{"id":"push-1","value":{}}]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"inBack":true},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":1,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":3,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"errand","id":"push-1","value":{}}}]}
+        },
+        {
+          "input": {"type":"brain-fault","generation":1,"now":4,"start":{"v":1,"now":4,"type":"start","capabilities":[],"link":null,"seed":"BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"inbox-arrived","entry":{"id":"push-2","value":{}},"now":5},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":6,"store":{"revision":1,"unprovedStarts":1,"inbox":[{"id":"push-1","value":{}},{"id":"push-2","value":{}}]},"start":{"v":1,"now":6,"type":"start","capabilities":[],"link":null,"seed":"BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"persist-starts","count":2},{"type":"send","message":{"v":1,"now":6,"type":"start","capabilities":[],"link":null,"seed":"BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","generation":2}}
+        },
+        {
+          "input": {"type":"reply","generation":2,"now":7,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":6,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":2,"now":8,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"send","message":{"v":1,"now":8,"type":"errand","id":"push-2","value":{}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":2,"now":9,"reply":{"v":1,"errandsDone":["push-2"]}},
+          "expect": {"effects":[{"type":"inbox","action":"delete","entry":{"id":"push-2","value":{}}},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        }
+      ]
+    },
+    {
+      "id": "opened-in-the-back-without-the-lock",
+      "description": "The system opens the app in the back while another process has the store. The lock comes, the work is done, and then time runs out before a request ends. The host knows it's in the back, so it lets go.",
+      "covers": ["opened-in-the-back","time-up-lets-go"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"busy","start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"errand":{"id":"push-1","value":{}},"inBack":true},
+          "expect": {"effects":[{"type":"lock","action":"wait"},{"type":"inbox","action":"append","entry":{"id":"push-1","value":{}}},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":2,"store":{"revision":1,"unprovedStarts":0,"inbox":[{"id":"push-1","value":{}}]},"start":{"v":1,"now":2,"type":"start","capabilities":[],"link":null,"seed":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":2,"type":"start","capabilities":[],"link":null,"seed":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":3,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":2,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":4,"type":"errand","id":"push-1","value":{}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":5,"reply":{"v":1,"jobs":[{"id":"sync","kind":"request","input":{"url":"https://example.com/sync","method":"GET","headers":{},"retryable":false}}]}},
+          "expect": {"effects":[{"type":"start-job","job":{"id":"sync","kind":"request","input":{"url":"https://example.com/sync","method":"GET","headers":{},"retryable":false}}}]}
+        },
+        {
+          "input": {"type":"time-up","now":6},
+          "expect": {"effects":[{"type":"cancel-job","id":"sync"},{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        }
+      ]
+    },
+    {
+      "id": "time-up-with-a-push-in-hand",
+      "description": "The brain has a push, and another waits, when the platform's time runs out. Both go in the inbox, because the system may end a sleeping app. This time it doesn't: the brain answers the first, so its entry goes as soon as the host has the lock, and only the second comes as an errand.",
+      "covers": ["links-kept-when-nobody-can-take-them","time-up-lets-go"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"push","value":{"from":"Sam"}},"keepAs":"kept-5"},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":6,"type":"device","change":"push","value":{"from":"Ada"}},"keepAs":"kept-6"},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"lock-acquired","now":7,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":5,"type":"device","change":"push","value":{"from":"Sam"}}}],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"time-up","now":8},
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"kept-5","value":{"push":{"from":"Sam"}}}},{"type":"inbox","action":"append","entry":{"id":"kept-6","value":{"push":{"from":"Ada"}}}},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":9,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":10,"type":"life","state":"foreground"}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":11,"store":{"revision":1,"unprovedStarts":0,"inbox":[{"id":"kept-5","value":{"push":{"from":"Sam"}}},{"id":"kept-6","value":{"push":{"from":"Ada"}}}]},"start":{"v":1,"now":11,"type":"start","capabilities":[],"link":null,"seed":"CwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCws=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"inbox","action":"delete","entry":{"id":"kept-5","value":{"push":{"from":"Sam"}}}},{"type":"send","message":{"v":1,"now":10,"type":"life","state":"foreground"}}],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":12,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":12,"type":"errand","id":"kept-6","value":{"push":{"from":"Ada"}}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":13,"reply":{"v":1,"errandsDone":["kept-6"]}},
+          "expect": {"effects":[{"type":"inbox","action":"delete","entry":{"id":"kept-6","value":{"push":{"from":"Ada"}}}}]}
+        }
+      ]
+    },
+    {
+      "id": "kept-push-goes-after-its-saves",
+      "description": "The brain answers a push that went in the inbox at time-up, and saves. The entry stays until the save has landed, so a crash before that brings the push back.",
+      "covers": ["links-kept-when-nobody-can-take-them","errand-goes-after-its-saves"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"push","value":{"from":"Sam"}},"keepAs":"kept-5"},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":6,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":6,"type":"start","capabilities":[],"link":null,"seed":"BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":5,"type":"device","change":"push","value":{"from":"Sam"}}}],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"time-up","now":7},
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"kept-5","value":{"push":{"from":"Sam"}}}},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":8,"type":"life","state":"foreground"}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":9,"store":{"revision":1,"unprovedStarts":0,"inbox":[{"id":"kept-5","value":{"push":{"from":"Sam"}}}]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":10,"reply":{"v":1,"jobs":[{"id":"sam","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},
+          "expect": {"effects":[{"type":"start-job","job":{"id":"sam","kind":"file-write","input":{"path":"/log","bytes":"e30="}}},{"type":"send","message":{"v":1,"now":8,"type":"life","state":"foreground"}}]}
+        },
+        {
+          "input": {"type":"job-result","id":"sam","generation":1,"answer":{"ok":true,"value":null},"now":11},
+          "expect": {"effects":[{"type":"inbox","action":"delete","entry":{"id":"kept-5","value":{"push":{"from":"Sam"}}}}],"state":{"revision":2}}
+        }
+      ]
+    },
+    {
+      "id": "time-up-while-closing-with-a-push-in-hand",
+      "description": "The app is closed while the brain has a push, and time runs out before it answers. The push goes in the inbox.",
+      "covers": ["links-kept-when-nobody-can-take-them","time-up-lets-go"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"push","value":{"from":"Sam"}},"keepAs":"kept-3"},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"push","value":{"from":"Sam"}}}]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":4,"type":"life","state":"closing"}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"time-up","now":5},
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"inbox","action":"append","entry":{"id":"kept-3","value":{"push":{"from":"Sam"}}}},{"type":"lock","action":"release"}],"state":{"phase":"stopped","lock":"released"}}
+        }
+      ]
+    },
+    {
+      "id": "time-up-with-the-opening-link-in-hand",
+      "description": "Time runs out before the brain has answered the start that held the link. The link goes in the inbox. The store has changed when the app is back, so the next brain gets the link as an errand, and not in its start.",
+      "covers": ["links-kept-when-nobody-can-take-them","opening-link-once"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"keepAs":"opened"},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":2,"type":"life","state":"background"}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"time-up","now":3},
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:recipe"}}},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":4,"type":"life","state":"foreground"}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":5,"store":{"revision":2,"unprovedStarts":1,"inbox":[{"id":"opened","value":{"link":"app:recipe"}}]},"start":{"v":1,"now":5,"type":"start","capabilities":[],"link":null,"seed":"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"persist-starts","count":2},{"type":"send","message":{"v":1,"now":5,"type":"start","capabilities":[],"link":null,"seed":"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":2,"generation":2}}
+        },
+        {
+          "input": {"type":"reply","generation":2,"now":6,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":2,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":2,"now":7,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":4,"type":"life","state":"foreground"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":2,"now":8,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"clock","now":60010,"ran":0,"start":{"v":1,"now":60010,"type":"start","capabilities":[],"link":null,"seed":"FRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRU=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"send","message":{"v":1,"now":60010,"type":"errand","id":"opened","value":{"link":"app:recipe"}}}]}
+        }
+      ]
+    },
+    {
+      "id": "push-kept-when-closing-finds-a-new-store",
+      "description": "The brain has a push when time runs out, and the app is then closed. Another process has changed the store, so no brain here answers the push. It's in the inbox.",
+      "covers": ["links-kept-when-nobody-can-take-them","closing-sends-nothing-more"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"push","value":{"from":"Sam"}},"keepAs":"kept-5"},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":6,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":6,"type":"start","capabilities":[],"link":null,"seed":"BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":5,"type":"device","change":"push","value":{"from":"Sam"}}}],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"time-up","now":7},
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"kept-5","value":{"push":{"from":"Sam"}}}},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":8,"type":"life","state":"closing"}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":9,"store":{"revision":2,"unprovedStarts":0,"inbox":[{"id":"kept-5","value":{"push":{"from":"Sam"}}}]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"lock","action":"release"}],"state":{"phase":"stopped","lock":"released","revision":2}}
+        }
+      ]
+    },
+    {
+      "id": "closing-while-another-has-the-lock",
+      "description": "A push waits for a lock that another process has, and the app is closed. The push goes in the inbox at once. The lock comes, and the brain can still save.",
+      "covers": ["links-kept-when-nobody-can-take-them","closing-lets-saves-and-finish-run"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"push","value":{"from":"Sam"}},"keepAs":"kept-5"},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":6,"type":"life","state":"closing"}},
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"kept-5","value":{"push":{"from":"Sam"}}}}]}
+        },
+        {
+          "input": {"type":"lock-acquired","now":7,"store":{"revision":1,"unprovedStarts":0,"inbox":[{"id":"kept-5","value":{"push":{"from":"Sam"}}}]},"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":6,"type":"life","state":"closing"}}],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":8,"reply":{"v":1,"jobs":[{"id":"last","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},
+          "expect": {"effects":[{"type":"start-job","job":{"id":"last","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}],"state":{"phase":"closing"}}
+        },
+        {
+          "input": {"type":"job-result","id":"last","generation":1,"answer":{"ok":true,"value":null},"now":9},
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"lock","action":"release"}],"state":{"phase":"stopped","lock":"released","revision":2}}
+        }
+      ]
+    },
+    {
+      "id": "opening-link-kept-at-a-fallback",
+      "description": "The app is opened with a link after two bad starts. No brain sees the link, so it goes in the inbox for the next launch.",
+      "covers": ["links-kept-when-nobody-can-take-them"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":2,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"keepAs":"opened"},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:recipe"}}},{"type":"fallback","reason":"bad-starts"},{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"fallback","revision":1}}
+        }
+      ]
+    },
+    {
+      "id": "opening-link-kept-for-an-update",
+      "description": "The app is opened with a link and needs an update. The link goes in the inbox for the new version.",
+      "covers": ["links-kept-when-nobody-can-take-them","version-update-required"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"keepAs":"opened"},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":"app:recipe","seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":2}},
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:recipe"}}},{"type":"fallback","reason":"version"},{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"fallback","lock":"released"}}
+        }
+      ]
+    },
+    {
+      "id": "lock-comes-too-late",
+      "description": "Time runs out while the host waits for the lock, so it takes back its request. The lock comes all the same, and the host lets it go.",
+      "covers": ["time-up-lets-go"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"push","value":{}},"keepAs":"kept-5"},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"time-up","now":6},
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"kept-5","value":{"push":{}}}},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":7,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"release"}]}
+        }
+      ]
+    },
+    {
+      "id": "time-up-while-closing",
+      "description": "Time runs out before the brain has answered closing. The host drops it and lets go. An answer that comes later is too late to save.",
+      "covers": ["time-up-lets-go","closing-sends-nothing-more"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"life","state":"closing"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"closing"}}]}
+        },
+        {
+          "input": {"type":"time-up","now":4},
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"lock","action":"release"}],"state":{"phase":"stopped","lock":"released"}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":5,"reply":{"v":1,"jobs":[{"id":"last","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},
+          "expect": {"effects":[]}
+        }
+      ]
+    },
+    {
+      "id": "second-bad-start-on-a-phone",
+      "description": "The last launch started badly, and this one's brain stops within a minute too. That's two, so the page says so, and the count is cleared for the next launch.",
+      "covers": ["bad-starts-in-a-row"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":1,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":2},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"brain-fault","generation":1,"now":3,"start":{"v":1,"now":3,"type":"start","capabilities":[],"link":null,"seed":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"fallback","reason":"bad-starts"},{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"fallback","lock":"released"}}
+        }
+      ]
+    },
+    {
+      "id": "stopped-after-a-minute",
+      "description": "The last launch started badly. This one's brain stops after more than a minute, before any clock said so. It had started well, so this isn't the second bad start.",
+      "covers": ["bad-starts-in-a-row"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":1,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":2},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"brain-fault","generation":1,"now":60001,"start":{"v":1,"now":60001,"type":"start","capabilities":[],"link":null,"seed":"DAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"drop-brain"},{"type":"fallback","reason":"brain-stopped"},{"type":"lock","action":"release"}],"state":{"phase":"fallback","lock":"released"}}
+        }
+      ]
+    },
+    {
       "id": "nothing-changes-without-the-lock",
       "description": "Time runs out while an errand is with the brain, so the lock goes. The brain then says the errand is done. Its entry goes only when the host has the lock again, and isn't given twice.",
       "covers": ["nothing-changes-without-the-lock"],
@@ -2432,7 +2898,7 @@
         },
         {
           "input": {"type":"time-up","now":7},
-          "expect": {"effects":[{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+          "expect": {"effects":[{"type":"inbox","action":"append","entry":{"id":"kept-5","value":{"push":{"from":"Sam"}}}},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
         },
         {
           "input": {"type":"message","message":{"v":1,"now":8,"type":"life","state":"foreground"}},
@@ -2452,15 +2918,15 @@
         },
         {
           "input": {"type":"reply","generation":2,"now":12,"reply":{"v":1,"tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Add"},"children":[]},{"id":"clear","component":"Screen.Button","props":{"label":"Clear"},"children":[]}]}}},
-          "expect": {"effects":[{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Add"},"children":[]},{"id":"clear","component":"Screen.Button","props":{"label":"Clear"},"children":[]}]}},{"type":"send","message":{"v":1,"now":5,"type":"device","change":"push","value":{"from":"Sam"}}}]}
+          "expect": {"effects":[{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Add"},"children":[]},{"id":"clear","component":"Screen.Button","props":{"label":"Clear"},"children":[]}]}},{"type":"send","message":{"v":1,"now":8,"type":"life","state":"foreground"}}]}
         },
         {
           "input": {"type":"reply","generation":2,"now":13,"reply":{"v":1}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":8,"type":"life","state":"foreground"}}]}
+          "expect": {"effects":[]}
         },
         {
           "input": {"type":"reply","generation":2,"now":14,"reply":{"v":1}},
-          "expect": {"effects":[]}
+          "expect": {"effects":[{"type":"report"}]}
         }
       ]
     },
