@@ -10,8 +10,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** What an adopter gets from a release: the inputs of dist/ (scripts/build.mts), and the Rust crate, which is taken by tag. */
-export const SHIPPED = ["package.json", "rust/ouro-ax", "scripts/build.mts", "scripts/fluid-conformance.mts", "src", "standard", "templates/web", "tokens"];
+/** What an adopter gets from a release: its asset list, the inputs of dist/, and the Rust crate, which is taken by tag. */
+export const SHIPPED = ["package.json", "release-assets.json", "rust/ouro-ax", "scripts/build.mts", "scripts/fluid-conformance.mts", "scripts/release-assets.mts", "src", "standard", "templates/web", "tokens"];
 
 /** The files that hold the version themselves; the generators stamp the rest. */
 const HOLDS_VERSION: Record<string, RegExp> = {
