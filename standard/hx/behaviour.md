@@ -50,9 +50,9 @@ Each kit sends an input the way its platform's own input arrives:
 
 On web, a click from "voice recognition software or a keyboard interaction" has an empty `pointerType` ([Pointer Events](https://www.w3.org/TR/pointerevents3/#event-attributes)), so web tells the keyboard from assistive technology by the key press before the click, as the press origin decision says. Apple's `escape` action is "an accessibility action that dismisses a modal view or cancels an operation", and its `default` action is "the default accessibility action" ([AccessibilityActionKind](https://developer.apple.com/documentation/swiftui/accessibilityactionkind)). Android's `ACTION_DISMISS` is the "Action to dismiss a dismissable node." On web and Windows, a kit sends the Escape key for assistive technology's dismiss.
 
-For the touch drag, first put the slot at its top scroll limit. Measure its visible scroll viewport before touching it. Touch its horizontal centre, 10% of its visible height below the top; move straight down by 80% of that height at constant speed over 200 ms, with ten equally spaced moves 20 ms apart, then release immediately at that point. The coordinates and distance use the viewport measured before the touch, even if the sheet moves, not its full scrollable content. Do not start on the sheet's handle, title or close button. The release is part of the input; observe after the closing animation settles.
+For the touch drag, first put the slot at its top scroll limit. Measure its visible scroll viewport before touching it. Touch its horizontal centre, 10% of its visible height below the top; move straight down by 80% of that height at constant speed over 200 ms, then release immediately at that point. Where a test sends each move itself, send ten equally spaced moves 20 ms apart. Where the platform's own touch drag takes only a start, an end and a speed, as XCUITest's does, give it these with no hold at the end: that is the same input. The coordinates and distance use the viewport measured before the touch, even if the sheet moves, not its full scrollable content. Do not start on the sheet's handle, title or close button. The release is part of the input; observe after the closing animation settles.
 
-For Sheet's `scrolling-cookbooks` fixture, render the comma-separated content as twelve 44-point-high rows in a scroll viewport 240 points high. The sheet is open at its bottom side, the viewport starts at its top scroll limit, and at least one row remains below the viewport. The drag therefore starts in the scrollable body and ends inside that body, while its content cannot scroll further in the direction of the finger.
+For Sheet's `scrolling-cookbooks` fixture, render each comma-separated word as a button 44 points high with that name, twelve rows with no gaps. The sheet's own body is what scrolls: limit the sheet's height until that body shows 240 points, and put no scroller of your own inside it. The sheet is open at its bottom side, the viewport starts at its top scroll limit, and at least one row remains below the viewport. The drag therefore starts in the scrollable body and ends inside that body, while its content cannot scroll further in the direction of the finger.
 
 ## Targets
 
@@ -117,7 +117,7 @@ A kit that cannot send an input must not substitute a different input or print a
 | | `outside-press-closes-it` | A pointer press outside closes it with the reason `outside-press`. |
 | | `assistive-technology-dismisses-it` | Assistive technology's dismiss closes it with the reason `escape`. |
 | [Sheet](components/sheet.spec.json) | `drag-scrollable-body-closes-it` | A downward touch drag on the body at its top scroll limit closes the sheet and fires exactly one close with reason `drag`. |
-| | `escape-closes-it` | Escape closes it and returns focus to the opener. |
+| | `escape-closes-it` | Enter on Open cookbook opens it, announces its title, and moves focus to the first row. Escape closes it with the reason `escape`, and focus returns to Open cookbook. |
 | | `assistive-technology-dismisses-it` | Assistive technology's dismiss closes it with the reason `escape`. |
 
 ## Where core checks them

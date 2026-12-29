@@ -249,9 +249,19 @@
       "start": {
         "case": "scrolling-cookbooks",
         "opener": { "role": "button", "name": "Open cookbook" },
-        "focus": { "role": "button", "name": "Close" }
+        "state": { "open": false },
+        "focus": { "role": "button", "name": "Open cookbook" }
       },
       "steps": [
+        {
+          "input": { "origin": "keyboard", "key": "Enter" },
+          "then": {
+            "state": { "open": true },
+            "fires": [],
+            "focus": { "slot": "content" },
+            "announce": ["Choose a cookbook"]
+          }
+        },
         {
           "input": { "origin": "keyboard", "key": "Escape" },
           "then": {

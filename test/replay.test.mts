@@ -155,7 +155,7 @@ function model(spec: ComponentSpec, b: BehaviourCase, faults: Faults = {}): Step
         expanded = false;
         focus = top;
       } else if (target && target !== "outside" && "slot" in target) choose(words.indexOf(target.name!));
-    } else if (spec.name === "dialog" && !open && b.start.opener && is(target, b.start.opener)) {
+    } else if ((spec.name === "dialog" || spec.name === "sheet") && !open && b.start.opener && is(target, b.start.opener)) {
       open = true;
       focus = c.focusOrder[0] ?? null;
       if (!faults.silent) announce.push(...[c.props["title"], c.props["description"]].filter((w): w is string => typeof w === "string"));
