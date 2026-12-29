@@ -55,7 +55,7 @@ import { replayDifferences, type BehaviourStep, type ReplayDifference, type Step
 import { readScreenCases, screenResults } from "./screen-conformance.mts";
 import { turnCaseDifferences, type TurnCases } from "../src/turn.mts";
 import { checkReferenceCases, type ReferenceCases } from "../src/app-host-reference.mts";
-import { parseAppHostJson } from "../src/app-host.mts";
+import { parseAppHostCases } from "../src/app-host.mts";
 import { SAME_TREE_SETTINGS, caseReadings, treeDifferences, type SameTreeCase } from "../src/same-tree.mts";
 import { BOX_TOLERANCE, compareScreens, journeyProblems, readingProblems, type Journey, type PlatformAllowances, type ScreenSteps } from "../src/same-screen.mts";
 import { renderAndroid } from "../src/android.mts";
@@ -164,7 +164,7 @@ const appHost = (await readFile(new URL("src/app-host.mts", root), "utf8"))
 if (/^(?:import|export)\b[^;]*?\bfrom\s+["'](?!\.\.\/composed\/ouro-(?:composed|screen)\.mts["'])/m.test(appHost)) throw new Error("src/app-host.mts imports a file the release doesn't ship beside it. Fix: import only ./composed.mts and ./screen.mts.");
 files.set("hx/ouro-app-host.mts", appHost);
 const hostCases = await readFile(new URL("standard/hx/app-host.cases.json", root), "utf8");
-const hostProblems = checkReferenceCases(parseAppHostJson(hostCases) as ReferenceCases);
+const hostProblems = checkReferenceCases(parseAppHostCases(hostCases) as ReferenceCases);
 if (hostProblems.length) throw new Error(`standard/hx/app-host.cases.json:\n${hostProblems.join("\n")}`);
 files.set("hx/app-host.cases.json", hostCases);
 // Ouro HX's theme rule's comparison imports nothing either, and its cases ship only when it gives every one of them.

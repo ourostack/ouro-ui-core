@@ -15,9 +15,9 @@ import {
   type ReferenceRule,
   type ReferenceTransition,
 } from "../src/app-host-reference.mts";
-import { parseAppHostJson, stringifyAppHostJson, type Json } from "../src/app-host.mts";
+import { parseAppHostCases, stringifyAppHostCase, type Json } from "../src/app-host.mts";
 
-const cases = parseAppHostJson(
+const cases = parseAppHostCases(
   readFileSync(new URL("../standard/hx/app-host.cases.json", import.meta.url), "utf8"),
 ) as unknown as ReferenceCases;
 const source = readFileSync(new URL("../src/app-host-reference.mts", import.meta.url), "utf8");
@@ -269,24 +269,24 @@ test("breaking any rule in the reference host fails a case that covers it", asyn
 });
 
 const run = (...inputs: ReferenceInput[]) => inputs.reduce((step, input) => stepReferenceHost(step.host, input), { host: createReferenceHost(), effects: [] as ReturnType<typeof stepReferenceHost>["effects"] });
-const start = (now: number) => createStart(now, Buffer.alloc(32, now).toString("base64"));
+const start = (now: number) => createStart(now, new Uint8Array(32).fill(now));
 const open: ReferenceInput = { type: "open", platform: "phone", now: 1, lock: "acquired", store: { revision: 1, unprovedStarts: 0, inbox: [] }, start: start(1) };
 const press: ReferenceInput = {
-  type: "event", message: { v: 1, now: 9, type: "event", id: "add", event: "press" },
+  type: "event", message: { v: 2, now: 9, type: "event", id: "add", event: "press" },
   drawn: { id: "add", component: "Screen.Button", props: { label: "Add" }, children: [] },
 };
 
-const reply = (now: number, more = {}): ReferenceInput => ({ type: "reply", generation: 1, now, reply: { v: 1, ...more } });
+const reply = (now: number, more = {}): ReferenceInput => ({ type: "reply", generation: 1, now, reply: { v: 2, ...more } });
 
 test("a phone keeps a push before giving it to the brain", () => {
-  const push: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
+  const push: ReferenceInput = { type: "message", message: { v: 2, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
   const step = run(open, reply(2), push);
   assert.deepEqual(step.effects.map((effect) => effect.type), ["inbox", "inbox", "send"]);
   assert.deepEqual(step.host.inbox, [{ id: "news", value: { push: "news" }, tries: 1 }]);
 });
 
 test("a crash leaves the push for an errand, and two crashes stop its retries", () => {
-  const push: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
+  const push: ReferenceInput = { type: "message", message: { v: 2, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
   const first = run(open, reply(2), push).host;
   const restart: ReferenceInput = { type: "open", platform: "phone", now: 4, lock: "acquired", store: { revision: 1, unprovedStarts: 1, inbox: first.inbox }, start: start(4) };
   const waiting = run(restart, reply(5));
@@ -300,12 +300,12 @@ test("a crash leaves the push for an errand, and two crashes stop its retries", 
 });
 
 test("a queued phone link is kept once, and an answered push is removed", () => {
-  const link: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "link", value: "app:news" }, keepAs: "link" };
+  const link: ReferenceInput = { type: "message", message: { v: 2, now: 3, type: "device", change: "link", value: "app:news" }, keepAs: "link" };
   const waiting = run(open, link);
   assert.deepEqual(waiting.effects.map((effect) => effect.type), ["inbox"]);
   const fallback = stepReferenceHost(waiting.host, { type: "brain-fault", generation: 1, now: 4, start: start(4) });
   assert.equal(fallback.effects.filter((effect) => effect.type === "inbox" && effect.action === "append").length, 0);
-  const push: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
+  const push: ReferenceInput = { type: "message", message: { v: 2, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
   const answered = run(open, reply(2), push, reply(4));
   assert.equal(answered.effects.filter((effect) => effect.type === "inbox" && effect.action === "delete").length, 1);
   assert.deepEqual(answered.host.inbox, []);
@@ -313,7 +313,7 @@ test("a queued phone link is kept once, and an answered push is removed", () => 
 
 test("a browser still sends a push without writing it first", () => {
   const browser = { ...open, platform: "web" } as ReferenceInput;
-  const push: ReferenceInput = { type: "message", message: { v: 1, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
+  const push: ReferenceInput = { type: "message", message: { v: 2, now: 3, type: "device", change: "push", value: "news" }, keepAs: "news" };
   assert.deepEqual(run(browser, reply(2), push).effects.map((effect) => effect.type), ["send"]);
 });
 
@@ -322,20 +322,20 @@ test("a press before any screen was drawn is refused", () => {
 });
 
 test("nothing a brain sends makes the host throw", () => {
-  for (const sent of [undefined, null, 7, "", [], {}, { v: 1n }, { v: 1, jobs: 3 }, { v: 1, jobs: [null, []] }, { v: 1, tree: null }, { v: 1, tree: { id: 1n } },
-    { v: 1, cancel: [2], errandsDone: "all", focus: 4, say: {} }, { v: 1, unsupportedVersion: "x" }, Object.create({ v: 1 })]) {
+  for (const sent of [undefined, null, 7, "", [], {}, { v: 2n }, { v: 2, jobs: 3 }, { v: 2, jobs: [null, []] }, { v: 2, tree: null }, { v: 2, tree: { id: 1n } },
+    { v: 2, cancel: [2], errandsDone: "all", focus: 4, say: {} }, { v: 2, unsupportedVersion: "x" }, Object.create({ v: 2 })]) {
     assert.doesNotThrow(() => run(open, { type: "reply", generation: 1, now: 2, reply: sent }, { type: "reply", generation: 1, now: 3, reply: sent }), JSON.stringify(sent, (_, v) => typeof v === "bigint" ? `${v}n` : v));
   }
 });
 
 test("an input the kit got wrong is reported and changes nothing", () => {
   const before = run(open, reply(2)).host;
-  const step = stepReferenceHost(before, { type: "message", message: { v: 1, now: 3, type: "device", change: "push", value: {} } });
+  const step = stepReferenceHost(before, { type: "message", message: { v: 2, now: 3, type: "device", change: "push", value: {} } });
   assert.deepEqual(step.effects.map((effect) => effect.type), ["report"]);
   assert.deepEqual(step.host, before);
 });
 
-const isReply = (sent: unknown): boolean => typeof sent === "object" && sent !== null && (sent as { v?: unknown }).v === 1;
+const isReply = (sent: unknown): boolean => typeof sent === "object" && sent !== null && (sent as { v?: unknown }).v === 2;
 
 // Hand-written cases find the mistakes somebody thought of. These take thousands of orders nobody did.
 test("no order of events breaks what must always hold", () => {
@@ -356,7 +356,7 @@ test("no order of events breaks what must always hold", () => {
     let backs: { now: number; generation: number }[] = [], told = "platform";
     const landed = new Set<string>(), savesOf = new Map<string, string[]>(), history: string[] = [];
     const take = (input: ReferenceInput): void => {
-      history.push(stringifyAppHostJson(input as unknown as Json));
+      history.push(stringifyAppHostCase(input));
       const why = (what: string): string => `seed ${seed}: ${what}\n${history.join("\n")}`;
       const before = host;
       if (input.type === "open") front = !input.inBack;
@@ -450,7 +450,7 @@ test("no order of events breaks what must always hold", () => {
         if (!front) assert.ok(jobs.length > 0, why("an app in the back holds the lock for nothing"));
       }
     };
-    const begin = (): ReturnType<typeof start> => createStart(now, Buffer.alloc(32, now % 251).toString("base64"));
+    const begin = (): ReturnType<typeof start> => createStart(now, new Uint8Array(32).fill(now % 251));
     const calls: string[] = [], where = pick(4) ? {} : { inBack: true };
     // The system ends a phone's app without a word, now and then, and what only it knew is gone.
     const relaunch = (): void => {
@@ -473,11 +473,11 @@ test("no order of events breaks what must always hold", () => {
         case 14: take({ type: "back", now }); break;
         case 13: if (platform === "phone" && (host.phase === "fallback" || !pick(3))) relaunch(); else if (host.lock === "waiting") take({ type: "lock-busy", now }); break;
         case 12: take({ type: pick(2) ? "takeover-asked" : "carry-on", now }); break;
-        case 0: take({ type: "message", message: { v: 1, now, type: "life", state: pick(9) ? "background" : "closing" } }); break;
-        case 1: take({ type: "message", message: { v: 1, now, type: "life", state: "foreground" } }); break;
-        case 2: { const id = `push-${next++}`; calls.push(id); take({ type: "message", message: { v: 1, now, type: "device", change: "push", value: id }, keepAs: id }); break; }
+        case 0: take({ type: "message", message: { v: 2, now, type: "life", state: pick(9) ? "background" : "closing" } }); break;
+        case 1: take({ type: "message", message: { v: 2, now, type: "life", state: "foreground" } }); break;
+        case 2: { const id = `push-${next++}`; calls.push(id); take({ type: "message", message: { v: 2, now, type: "device", change: "push", value: id }, keepAs: id }); break; }
         case 3: { const entry = { id: `errand-${next++}`, value: {} }; store.inbox.push(entry); take({ type: "inbox-arrived", entry, now }); break; }
-        case 4: take({ type: "event", message: { v: 1, now, type: "event", id: pick(2) ? "a" : "b", event: "press" }, drawn: screens[0]! }); break;
+        case 4: take({ type: "event", message: { v: 2, now, type: "event", id: pick(2) ? "a" : "b", event: "press" }, drawn: screens[0]! }); break;
         case 5: if (!pick(3)) take({ type: "brain-fault", generation: Math.max(1, host.generation - (pick(4) ? 0 : 1)), now, start: begin() }); break;
         case 6: if (!front) take({ type: "time-up", now }); break;
         case 7: take({ type: "clock", now, ran: pick(6) ? 1 : 10_000, start: begin() }); break;
@@ -491,20 +491,20 @@ test("no order of events breaks what must always hold", () => {
           if (how === 0) { take({ type: "job-timeout", id: job.id, generation: job.generation, now }); break; }
           jobs.splice(jobs.indexOf(job), 1);
           if (how > 1 && job.save) { store.revision++; landed.add(`${job.generation}/${job.id}`); }
-          take({ type: "job-result", id: job.id, generation: job.generation, now, answer: how === 1 ? { ok: false, error: "refused" } : { ok: true, value: job.save ? null : { status: 200, headers: {}, body: "" } } });
+          take({ type: "job-result", id: job.id, generation: job.generation, now, answer: how === 1 ? { ok: false, error: "refused" } : { ok: true, value: job.save ? null : { status: 200, headers: {}, body: new Uint8Array() } } });
         } break;
         default: if (host.active !== null) {
-          if (!pick(12)) { take({ type: "reply", generation: host.generation, now, reply: [7, { v: 1, jobs: 3 }, { v: 2 }][pick(3)] }); break; }
+          if (!pick(12)) { take({ type: "reply", generation: host.generation, now, reply: [7, { v: 2, jobs: 3 }, { v: 1 }][pick(3)] }); break; }
           const ids = Array.from({ length: pick(3) }, () => `job-${next++}`);
           const asked = ids.map((id) => pick(2)
-            ? { id, kind: "file-write", input: { path: "/log", bytes: pick(6) ? "e30=" : "no" } }
+            ? { id, kind: "file-write", input: { path: "/log", bytes: pick(6) ? new Uint8Array(2) : "no" } }
             : { id, kind: "request", input: { url: "https://example.com", method: "GET", headers: {}, retryable: false }, ...(pick(3) ? {} : { finish: true }) });
           const done = host.given.filter(() => pick(2));
           for (const id of [...done, ...(sent.call ? [sent.call] : [])]) {
             if (id !== sent.call) said.add(id);
             savesOf.set(id, [...jobs.filter((j) => j.save && j.generation === host.generation).map((j) => j.id), ...asked.filter((j) => j.kind === "file-write").map((j) => j.id)].map((j) => `${host.generation}/${j}`));
           }
-          take({ type: "reply", generation: host.generation, now, reply: { v: 1, ...(pick(3) ? {} : { tree: screens[pick(2)] }), ...(pick(2) ? {} : { canBack: pick(3) > 0 }), jobs: asked, errandsDone: done, ...(job && !pick(4) ? { cancel: [job.id] } : {}), ...(pick(4) ? {} : { wakeAt: now + pick(40) }) } });
+          take({ type: "reply", generation: host.generation, now, reply: { v: 2, ...(pick(3) ? {} : { tree: screens[pick(2)] }), ...(pick(2) ? {} : { canBack: pick(3) > 0 }), jobs: asked, errandsDone: done, ...(job && !pick(4) ? { cancel: [job.id] } : {}), ...(pick(4) ? {} : { wakeAt: now + pick(40) }) } });
         }
       }
     }

@@ -1,10 +1,16 @@
 import {
   APP_HOST_VERSION,
   messageProblems,
+  packAppHost,
+  parseAppHostCases,
+  parseAppHostJson,
   replyProblems,
   replyTreeProblems,
+  stringifyAppHostCase,
   stringifyAppHostJson,
   STORE_JOBS,
+  unpackAppHostMessage,
+  unpackAppHostReply,
   type Job,
   type JobError,
   type Json,
@@ -23,7 +29,7 @@ import { screenCatalog, screenEventProblems, type ScreenCatalog, type ScreenPart
 // Every input changes the state, and then `settle` alone decides what is sent next, when a new brain starts, and when
 // the lock goes. standard/hx/app-host.md has the rules in words.
 
-export const APP_HOST_REFERENCE_VERSION = "1.2.0";
+export const APP_HOST_REFERENCE_VERSION = "2.0.0";
 export const BRAIN_REPLY_TIMEOUT_MS = 10_000;
 export const TAKEOVER_TIMEOUT_MS = 2_000;
 /** A brain that has answered its start and lasts this long, or goes to the back or closes in good order, has started well. */
@@ -246,8 +252,22 @@ export interface ReferenceCase {
   covers: ReferenceRule[];
   steps: ReferenceCaseStep[];
 }
+/** One message or reply, whole and as it travels. With `only: "reads"` it's never packed that way; `refused` ones are read, then fail their check. */
+export interface ReferencePacket {
+  why: string;
+  to: "brain" | "host";
+  /** The kind of the job an answer is for. */
+  answers?: string;
+  only?: "reads" | "refused";
+  value: unknown;
+  json: Json;
+  /** In base64. */
+  bytes: string[];
+}
+
 export interface ReferenceCases {
   version: string;
+  packets: ReferencePacket[];
   /** The app's own screen parts, for `screenCatalog`, that the cases' trees use beside Ouro's. */
   parts?: Record<string, ScreenPart>;
   cases: ReferenceCase[];
@@ -259,7 +279,7 @@ const isCall = (message: Message): message is ReferenceCall => message.type === 
 const JOB_KINDS = ["request", "file-read", "file-write", "file-delete", "setting-read", "setting-write", "key-read", "key-write", "random", "action"];
 const clone = <T,>(value: T): T => structuredClone(value);
 const since = (now: Timestamp, then: Timestamp): bigint => BigInt(now) - BigInt(then);
-const same = (left: unknown, right: unknown): boolean => left !== undefined && right !== undefined && stringifyAppHostJson(left as Json) === stringifyAppHostJson(right as Json);
+const same = (left: unknown, right: unknown): boolean => left !== undefined && right !== undefined && stringifyAppHostCase(left) === stringifyAppHostCase(right);
 const isSave = (job: ReferenceJob): boolean => (STORE_JOBS as readonly string[]).includes(job.kind);
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const holds = (node: ComposedNode, id: string): boolean => node.id === id || node.children.some((child) => holds(child, id));
@@ -280,7 +300,7 @@ export function createReferenceHost(catalog: ScreenCatalog = screenCatalog()): R
   };
 }
 
-export function createStart(now: Timestamp, seed: string, link: string | null = null): Start {
+export function createStart(now: Timestamp, seed: Uint8Array, link: string | null = null): Start {
   return {
     v: APP_HOST_VERSION, now, type: "start", capabilities: [], link, seed,
     device: { timeZone: "UTC", language: "en", network: "online", textSize: 1, reducedMotion: false },
@@ -1019,10 +1039,29 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
 // The cases
 // ---------------------------------------------------------------------------------------------------------------
 
+function packetProblems({ why, to, answers, only, value, json, bytes }: ReferencePacket): string[] {
+  const problems: string[] = [];
+  const list = bytes.map((text) => parseAppHostCases(`{"$bytes":${JSON.stringify(text)}}`) as Uint8Array);
+  const expect = (what: string, got: unknown, wanted: unknown) => {
+    if (!same(got, wanted)) problems.push(`packet "${why}": ${what} gave ${stringifyAppHostCase(got)}, expected ${stringifyAppHostCase(wanted)}`);
+  };
+  const packet = { json: stringifyAppHostJson(json), bytes: list };
+  const read = to === "host" ? unpackAppHostReply(packet) : unpackAppHostMessage(packet, answers);
+  expect("reading it", read, value);
+  if (only === undefined) {
+    const packed = packAppHost(value as Message);
+    expect("packing it", [parseAppHostJson(packed.json), packed.bytes], [json, list]);
+  }
+  const wrong = to === "host" ? replyProblems(read) : messageProblems(read, answers === undefined ? undefined : { id: "a", kind: answers, input: {} });
+  if (wrong.length > 0 !== (only === "refused")) problems.push(`packet "${why}": ${wrong.join("; ") || "nothing refused it"}`);
+  return problems;
+}
+
 /** Mismatches are returned rather than thrown, so build can stop before copying a drifted vector to dist. */
 export function checkReferenceCases(cases: ReferenceCases, transition: ReferenceTransition = stepReferenceHost): string[] {
   const problems: string[] = [];
   if (cases.version !== APP_HOST_REFERENCE_VERSION) problems.push(`cases.version: expected ${APP_HOST_REFERENCE_VERSION}, got ${cases.version}`);
+  for (const packet of cases.packets) problems.push(...packetProblems(packet));
   const ids = new Set<string>();
   const covered = new Set<ReferenceRule>();
   const catalog = screenCatalog(cases.parts);
@@ -1042,7 +1081,7 @@ export function checkReferenceCases(cases: ReferenceCases, transition: Reference
       const actual = transition(host, input);
       const visible = referenceVisibleEffects(actual.effects);
       if (!same(visible, expect.effects)) {
-        problems.push(`${at}.effects: got ${stringifyAppHostJson(visible as unknown as Json)}, expected ${stringifyAppHostJson(expect.effects as unknown as Json)}`);
+        problems.push(`${at}.effects: got ${stringifyAppHostCase(visible)}, expected ${stringifyAppHostCase(expect.effects)}`);
       }
       for (const [key, value] of Object.entries(expect.state ?? {})) {
         const got = (actual.host as unknown as Record<string, Json>)[key]!;
