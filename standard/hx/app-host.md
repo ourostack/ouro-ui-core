@@ -23,7 +23,7 @@
 | `job-result`, `job-timeout` | A job ended, or ran past its limit. |
 | `inbox-arrived` | Another process put an entry in the inbox. |
 | `brain-fault` | The brain stopped. |
-| `takeover-asked` | Another tab asks to carry on there. |
+| `takeover-asked` | Another tab asks to carry on there. Every open host of the store hears it, whether it has the lock or waits for it. |
 | `carry-on` | A person chose, on the page for `store-in-use`, to carry on here. |
 | `time-up` | The platform is about to put the app to sleep. |
 | `clock` | Time passed. `ran` is how much of it the app was running, in milliseconds, since the last `clock`, or since the message in flight was sent if that's later. Besides the usual ones, the host arranges a `clock` for two seconds after `takeover-asked`, and another if `now` says that one came early. If a wake or a silent brain is due then too, that limit goes first, and the host arranges another `clock` for the rest. |
@@ -36,7 +36,7 @@ Three things come with some of them:
 
 | Effect | What the host does |
 |---|---|
-| `lock` | `acquire`: ask for the lock. An `open` that has it already says so too. `wait`: the same, when the app opened and found it taken. `release`: let it go, or take back a request that hasn't been met. If the lock comes all the same, let it go. |
+| `lock` | `acquire`: ask for the lock. An `open` that has it already says so too. `wait`: the same, when the app opened and found it taken. `release`: let it go, or take back a request that hasn't been met. If the lock comes all the same, let it go. When an `acquire` follows, that is a new request: only its own answer is `lock-acquired`. |
 | `persist-starts` | Save the count of starts that haven't proved good, beside the store. Only phones have this. |
 | `send` | Give the brain this message. |
 | `draw`, `focus`, `say` | Show a screen, move focus, and give a screen reader words. |
@@ -46,7 +46,7 @@ Three things come with some of them:
 | `drop-brain` | Let go of the brain, and end it where the platform can. |
 | `fallback` | Show the app's own page for `store-in-use`, `version`, `brain-stopped` or `bad-starts`. |
 | `offer-takeover` | On that page, offer to carry on here. |
-| `ask-takeover` | Ask the host that has the lock to let it go. Its input is `takeover-asked`. |
+| `ask-takeover` | Tell every other open host of the store that somebody wants to carry on here. Their input is `takeover-asked`. |
 | `back-goes-to` | Tell the platform who has back from now on: `brain` or `platform`. Until the first one, the platform has it. |
 | `platform-back` | Do what back does on this platform without the app. The brain isn't told. |
 | `report` | Tell the app's error report. The cases don't hold its wording. |
@@ -66,7 +66,8 @@ Three things come with some of them:
 - Coming to the front, closing, a wake, an entry in the inbox, a link and a push each ask for the lock again. Anything else, a press on the last screen included, waits until something does.
 - At `time-up`, an app in the back stops the jobs that hold the lock, puts waiting links and pushes in the inbox (a phone's are there already), and lets go at once, because iOS ends an app that sleeps with a lock. This is so with a fallback showing too. If the brain hasn't answered `closing` yet, it is dropped, after its jobs are stopped. Otherwise it hears `cancelled` when the app is back. A job that would change the store and comes without the lock is answered `locked`.
 - At `takeover-asked`, the host tells its brain that the app has gone to the back, so it lets go by the same rules. It has two seconds from the first request, by `now`, because a brain that saves after every answer would otherwise never let go, and somebody is waiting. Asking again doesn't give it longer. At the first `clock` from then on, if it still has the lock, it does everything it does at `time-up`, even if it has come to the front again. A `now` from before the request means the device's clock was set back, and counts as two seconds, because nobody can tell. Straight after the `release` it shows `store-in-use` and offers to carry on here, and it does so again each time it lets go, until a person is back in it with the lock. If a person came back to it after the request (`life: foreground`), it asks for the lock again after that, without asking the other tab to let go, so it carries on by itself when that one closes. One that stayed on screen all along can't tell, so it waits until a person chooses to carry on there or comes back to it.
-- Whoever tapped to carry on gets the lock first. Browsers queue for a lock in order. Where a lock has no queue, a host that has just let go like this doesn't try for it in the first two seconds, unless a person taps to carry on there. The cases can't show this, so test it with two of them open.
+- Whoever tapped to carry on gets the lock next, however many others are open, and the last to tap wins. Browsers queue for a lock in order, so a host that is waiting at `takeover-asked` takes its request back and asks again, which puts it behind that tab. If that tab closes first, the next in the queue gets the lock. This doesn't start the second before `lock-busy` again.
+- Where a lock has no queue, a host doesn't try for it in the first four seconds after `takeover-asked`, unless a person taps to carry on there: the one that has it lets go in the first two, and the tab where somebody tapped has the rest to get it. The cases can't show this. Test both kinds with three of them open, one already waiting when a person taps in another.
 - An app that is closing, or shows a fallback while its saves run, has the same two seconds. Its brain isn't told, and `store-in-use` isn't shown.
 - At `carry-on`, the app is in front, whatever it was. The host asks for the lock if it isn't waiting already, and then asks the other tab. Only looking at that tab waits for the lock too, but doesn't ask the other one to let go.
 - At `lock-busy`, an app in front shows the same page and offer, if they aren't up. One in the back does it when it comes to the front, if it's still waiting. While that page is up, a late reply's `tree` is kept and not drawn.
@@ -108,7 +109,8 @@ Three things come with some of them:
 - Back is also the platform's on the page for `store-in-use`, on a fallback, and from the moment the app is told to close.
 - `back-goes-to` comes each time the answer changes, after that step's other effects, and not when it stays the same. That is how Android can show where back goes while a finger is still dragging.
 - A back that is already waiting is still sent if a reply says `canBack: false` meanwhile, or the app is told to close. A brain with nowhere to go back to answers it and changes nothing.
-- A back that is waiting or with the brain goes the way a press does when the brain stops or is replaced, or the host lets go or shows `store-in-use`: nobody gets it. Its screen has gone, and doing it seconds later could take a person out of the app. The next one is the platform's at once.
+- When the brain stops or is replaced, a back that is waiting or with it goes too: nobody gets it, because doing it seconds later could take a person out of the app. The next one is the platform's at once.
+- When the host lets go or shows `store-in-use`, a back that is still waiting is dropped, because nobody expects it when the app returns. One the brain already has is the brain's: its reply counts in full, as any reply does. While `store-in-use` shows, back is the platform's. Without that page, whoever had back keeps it, so with `canBack` true one pressed as the app returns waits for the lock and goes to the brain.
 - In a browser, false means the browser's own back works as on any page, and can leave the app. The host adds no history entry that would hold a person there, and one it added while the answer was true doesn't use up a back: the first one leaves. The cases can't show this either, so test it in a browser. With true, back is the screen's and the page stays.
 
 **Events**

@@ -220,6 +220,7 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["errand-goes-after-its-saves", "      host.leaving = host.leaving.filter((l) => l.entry !== id);\n", ""],
   ["back-work-holds-the-lock", "    if (!host.inForeground) host.backWork = true;\n    // A start", "    // A start"],
   ["take-over-when-asked", `      effects.push({ type: "ask-takeover" });\n`, ""],
+  ["take-over-when-asked", `      if (host.lock === "waiting") effects.push(`, `      if (false) effects.push(`],
   ["take-over-when-asked", `host.inForeground && host.takeover !== "asked"`, "host.inForeground"],
   ["take-over-when-asked", "  if (host.takeover !== null && !ended(host)) {", "  if (false) {"],
   ["take-over-when-asked", "  if (host.takeover !== null && !ended(host)) {", `  if (host.takeover === "asked" && !ended(host)) {`],

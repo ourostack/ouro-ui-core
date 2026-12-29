@@ -385,7 +385,7 @@ const count = (entry: ReferenceInboxEntry, more: 1 | -1, effects: ReferenceEffec
   effects.push({ type: "inbox", action: "count", entry: clone(entry) });
 };
 
-/** Like a press, a waiting back goes with its screen. Done later, it could take a person somewhere they never asked to go. */
+/** Like a press, a waiting back goes with its screen. Done later, it could take a person somewhere they never asked to go. One already sent is the brain's to answer. */
 const forgetBacks = (host: ReferenceHost): void => {
   host.queue = host.queue.filter((item) => item.type !== "device" || item.change !== "back");
 };
@@ -586,7 +586,7 @@ const settleBack = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   host.backTold = to;
 };
 
-const phaseOfLock = ({ lock }: ReferenceHost): Phase => lock === "held" ? "running" : lock === "waiting" ? "waiting" : "background";
+const phaseOfLock = ({ lock }: ReferenceHost): ReferenceHost["phase"] => lock === "held" ? "running" : lock === "waiting" ? "waiting" : "background";
 
 /** Send the next message, start a new brain, let the lock go or stop, whichever is due. Nothing else decides those. */
 const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[]): void => {
@@ -968,6 +968,8 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       brainStopped(host, now, effects);
       break;
     case "takeover-asked":
+      // Locks are given in order, so one that was already waiting goes behind the tab where somebody tapped.
+      if (host.lock === "waiting") effects.push({ type: "lock", action: "release" }, { type: "lock", action: "acquire" });
       if (host.lock !== "held" || host.takeoverAskedAt !== null) break;
       host.takeoverAskedAt = now;
       // One that is closing or shows its fallback lets go by itself, and has no brain to tell. The limit still counts.
