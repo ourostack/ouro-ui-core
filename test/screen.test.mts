@@ -69,6 +69,7 @@ test("an app's own parts are refused for each thing they get wrong, and taken wh
     [part({ cover: true }), /has no cover; it holds/],
     [part({ namedBy: undefined, events: undefined, covers: true }), /covers the screen, so namedBy/],
     ...["disabled", "exact"].flatMap((key) => [{ kind: "boolean", default: true }, { kind: "string" }].map((type): [unknown, RegExp] => [part({ props: { ...props, [key]: { description: "A flag.", type } } }), new RegExp(`prop ${key} is a boolean that is false`)])),
+    [part({ events: { change: { description: "Turned.", value: { edit: { description: "No number.", type: "boolean" } } } } }), /change's edit is a number/],
     [part({ events: { pick: { description: "It stopped.", values: {} } } }), /event pick has no values/],
     [part({ events: { constructor: { description: "It stopped." } } }), /event constructor starts with/],
     [part(event({ constructor: { description: "Where.", type: "string" } })), /pick's constructor starts with/],
@@ -109,6 +110,8 @@ test("an event's check answers whatever a kit hands it, and never throws", () =>
   // A child nobody can read is passed over, and a part this catalog lacks takes no events.
   const odd = { ...home, children: [null, { id: "x", component: "App.Gone", props: {}, children: [] }, ...home.children] } as never;
   assert.deepEqual(screenEventProblems(catalog, odd, press, odd), []);
+  const list = { id: "l", component: "App.List", props: { name: "Shopping" }, children: [null, { id: "milk", component: "App.Row", props: {}, children: [] }] } as never;
+  assert.deepEqual(screenEventProblems(catalog, list, { id: "l", event: "reorder", value: { order: ["milk"], id: "milk" } }, list), []);
   assert.deepEqual(screenEventProblems(catalog, odd, { id: "x", event: "press" }, odd)[0]?.path, "/event");
   assert.equal(screenEventProblems(catalog, home, { id: "note", event: "change", value: { text: "", edit: Infinity } }, home)[0]?.path, "/value/edit");
 });

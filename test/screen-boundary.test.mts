@@ -37,9 +37,10 @@ test("compileFluid refuses a screen catalog even when the program uses no screen
   assert.match(JSON.stringify(result.problems), /Screen\.Button/);
 });
 
-// The shared cases list these for the kits, so a new one can't join core without them hearing of it.
+// The kits read this list from the shared cases. Core's next function that takes an agent's catalog joins it by hand.
 test("each function the screen cases list is tested here", async () => {
   const { cases } = await readScreenCases();
+  assert.deepEqual(cases.refusers, ["loadCatalog", "treeUpdateProblems", "applyTreeUpdate", "compileFluid", "mcpAppTreeResult", "mcpAppTreeUpdateResult"]);
   const here = await readFile(new URL(import.meta.url), "utf8");
   for (const name of cases.refusers) assert.match(here, new RegExp(`^test\\("${name} refuses`, "m"));
 });

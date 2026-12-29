@@ -104,6 +104,7 @@ export function screenPartProblems(parts: unknown): string[] {
         const field = `${there}'s ${key}`;
         if (isObj(f)) unknown(f, ["description", "type", "names", "all"], field);
         if (!/^[a-z][a-zA-Z]*$/.test(key) || key in Object.prototype) problems.push(`${field} starts with a lower-case letter, holds letters, and isn't a built-in such as constructor or toString.`);
+        if (event === "change" && key === "edit" && isObj(f) && f.type !== "number") problems.push(`${field} is a number: a change with an edit is what a person typed.`);
         if (!isObj(f) || typeof f.description !== "string" || !f.description || !["string", "strings", "boolean", "number"].includes(f.type as string)) problems.push(`${field} is { description, type }, and its type is string, strings, boolean or number.`);
         else {
           if (f.names !== undefined && !((f.type === "string" || f.type === "strings") && kindOf(f.names) === (f.names === "children" ? "children" : "strings"))) problems.push(`${field} names children or one of its strings props, and is text or a list of text.`);
@@ -221,6 +222,21 @@ function same(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && same(a[k], b[k]));
 }
 
+/** Whether an event is what a person typed: a `change` that sends the number of its edit. */
+const isTyping = (part: ScreenPart | undefined, event: string): boolean => event === "change" && own(own(part?.events ?? {}, event)?.value ?? {}, "edit") !== undefined;
+
+/**
+ * Whether two nodes are the same to the person who acted. In a field they type in, `text` may differ when `edit` does
+ * too: that is the app answering what they typed just before they pressed.
+ */
+function sameToThem(catalog: ScreenCatalog, a: ComposedNode, b: ComposedNode): boolean {
+  if (a.id !== b.id || a.component !== b.component || a.children.length !== b.children.length) return false;
+  const typed = isTyping(own(catalog.components, a.component), "change") && !same(a.props.edit, b.props.edit);
+  const props = (n: ComposedNode) => (typed ? { ...n.props, text: null, edit: null } : n.props);
+  const others = nodesIn(b);
+  return same(props(a), props(b)) && nodesIn(a).every((c, i) => others[i] !== undefined && sameToThem(catalog, c, others[i]));
+}
+
 /** Why a field's value is wrong for this node, or undefined. */
 function fieldFault(field: ScreenEventField, node: ComposedNode, v: unknown): string | undefined {
   const texts = field.type === "string" ? [v] : v;
@@ -228,7 +244,7 @@ function fieldFault(field: ScreenEventField, node: ComposedNode, v: unknown): st
   if (field.type === "number") return typeof v === "number" && Number.isFinite(v) ? undefined : "is a finite number.";
   if (!Array.isArray(texts) || !texts.every((t) => typeof t === "string")) return field.type === "string" ? "is text." : "is a list of text.";
   if (field.names === undefined) return undefined;
-  const given = field.names === "children" ? node.children.map((c) => c.id) : own(node.props, field.names);
+  const given = field.names === "children" ? nodesIn(node).map((c) => c.id) : own(node.props, field.names);
   const now = Array.isArray(given) ? given : [];
   const gone = texts.find((t) => !now.includes(t));
   if (gone !== undefined) return `names ${JSON.stringify(gone)}, which isn't there now.`;
@@ -256,20 +272,23 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
   const path = pathTo(tree, event.id);
   const node = path.at(-1);
   if (!node) return no("/id", `${JSON.stringify(event.id)} is no longer on the screen.`);
-  const declared = own(own(catalog.components, node.component)?.events ?? {}, event.event);
+  const part = own(catalog.components, node.component);
+  const declared = own(part?.events ?? {}, event.event);
   if (!declared) return no("/event", `${node.component} has no event ${JSON.stringify(event.event)}.`);
   const fields = declared.value ?? {};
 
-  if (!(event.event === "change" && own(fields, "edit"))) {
+  if (!isTyping(part, event.event)) {
     if (node.props.disabled === true) return no("/id", `${JSON.stringify(event.id)} is disabled.`);
     if (node.component === "Screen.Button" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
     const cover = topCover(catalog, tree);
     if (cover && !path.includes(cover)) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
     const isExact = (n: ComposedNode): boolean => own(catalog.components, n.component)?.exact === true || n.props.exact === true;
+    const before = pathTo(drawn, event.id);
+    if (before.at(-1)?.component !== node.component) return no("/id", `${JSON.stringify(event.id)} wasn't on the screen the person acted on.`);
     // The outermost one, in either tree: it holds any other.
     const now = path.find(isExact);
-    const then = pathTo(drawn, event.id).find(isExact);
-    if ((now || then) && !same(now, then)) return no("/id", `${JSON.stringify((now ?? then)!.id)} changed after the person acted.`);
+    const then = before.find(isExact);
+    if ((now || then) && !(now && then && sameToThem(catalog, now, then))) return no("/id", `${JSON.stringify((now ?? then)!.id)} changed after the person acted.`);
   }
 
   const value = event.value === undefined ? {} : event.value;
