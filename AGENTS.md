@@ -31,6 +31,11 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 - Each kit replays every case in its own tests and prints `behaviour <spec>/<case id>: pass` or `FAIL` for web's cross-kit grid; the page links each kit's issue. A case lists only what every kit must do alike: on a control with a change event it lists the change and never the press, and it leaves focus out after a pointer or assistive-technology press, where platforms differ.
 - `src/replay.mts` is the comparison, released as `dist/hx/ouro-replay.mts` for kits to vendor or port, so it imports nothing; keep it that way. `standard/hx/replay.cases.json` is its test vector, released beside it; bump its `version` when a case changes. `test/replay.test.mts` replays every behaviour case on a reference model of the four components, so a new case must agree with its spec's `accessibility.keyboard` there too.
 
+## Turn
+
+- `src/turn.mts` is the import-free rule for a ring that turns to a stop, released as `dist/hx/ouro-turn.mts` with `standard/hx/turn.cases.json`. `pnpm tokens` checks the cases; bump their `version` when a case changes. The page is `standard/hx/turn.md` and the decision is `docs/decisions/2026-12-29-ring-and-turn.md`.
+- Turn is a preview: it may change without the support policy's 60 days' notice until an app has shipped with it on iPhone, Android and the web. Each kit vendors or ports it and passes the cases; drawing, input and feedback belong to the kit.
+
 ## No machine ids in anything a person sees
 
 - `standard/hx/machine-ids.md` is the rule: a commit hash, a GUID, an opaque id or a token is never shown, read out or named to a person, with no exemption for monospace or a label (Ari: "we are not machines"). Every kit gates it with its own check; web's is Ouro check's `machine-id` rule.
