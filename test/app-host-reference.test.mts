@@ -23,7 +23,6 @@ const cases = parseAppHostJson(
 const source = readFileSync(new URL("../src/app-host-reference.mts", import.meta.url), "utf8");
 
 test("the reference host passes every case", () => assert.deepEqual(checkReferenceCases(cases), []));
-test("back is initially left to the platform", () => assert.equal(createReferenceHost().canBack, false));
 
 test("a changed expectation and a rule with no case are both found", () => {
   const changed = structuredClone(cases);
@@ -37,17 +36,35 @@ test("a changed expectation and a rule with no case are both found", () => {
 // Each one breaks a line of the reference host itself, the way a kit's host might get it wrong. A case that covers the
 // rule has to notice. A rule can have several.
 const BROKEN: [ReferenceRule, string, string][] = [
-  ["takeover-deadline", "since(now, host.takeoverAskedAt) >= BigInt(TAKEOVER_TIMEOUT_MS)", "false"],
-  ["takeover-deadline", "host.takeoverAskedAt = null;", ""],
-  ["takeover-deadline", ` || host.takeover === "asked") break;`, `) break;`],
+  ["takeover-deadline", "since(now, askedAt) >= BigInt(TAKEOVER_TIMEOUT_MS)", "false"],
+  ["takeover-deadline", "since(now, askedAt) >= BigInt(TAKEOVER_TIMEOUT_MS)", "since(now, askedAt) > BigInt(TAKEOVER_TIMEOUT_MS)"],
+  ["takeover-deadline", " || since(now, askedAt) < 0n;", ";"],
+  ["takeover-deadline", "  host.takeoverAskedAt = null;\n", ""],
+  ["takeover-deadline", " || host.takeoverAskedAt !== null) break;", ") break;"],
+  ["takeover-deadline", " || host.takeoverAskedAt !== null) break;", " || host.takeoverAskedAt !== null || ended(host)) break;"],
   ["takeover-deadline", "        stopAndLetGo(host, now, effects);\n        break;\n", "        if (!host.inForeground) stopAndLetGo(host, now, effects);\n        break;\n"],
+  ["takeover-deadline", "        stopAndLetGo(host, now, effects);\n        break;\n", "        stopAndLetGo(host, now, effects);\n"],
+  ["takeover-deadline", "        stopAndLetGo(host, now, effects);\n        break;\n", "        letGo(host, effects);\n        break;\n"],
+  ["takeover-deadline", "(item.holdsLock || ended(host))) || ", "isSave(item.job)) || "],
+  ["takeover-deadline", "(item.holdsLock || ended(host))) || ", "true) || "],
+  ["takeover-deadline", "  keepWaitingCalls(host, effects);\n  startedWell", "  startedWell"],
   ["takeover-deadline", "if (host.active !== null) host.activeMilliseconds += input.ran;", "if (host.active !== null && host.takeoverAskedAt === null) host.activeMilliseconds += input.ran;"],
+  ["take-over-when-asked", "    if (host.inForeground) askForLock(host, effects);\n", ""],
+  ["take-over-when-asked", "    if (host.inForeground) askForLock(host, effects);\n", "    askForLock(host, effects);\n"],
+  ["take-over-when-asked", "    if (host.inForeground) askForLock(host, effects);\n", "    if (host.inForeground) { askForLock(host, effects); effects.push({ type: \"ask-takeover\" }); }\n"],
   ["back-capability", "if (reply.canBack !== undefined) host.canBack = reply.canBack;", "host.canBack = reply.canBack ?? false;"],
   ["back-capability", "if (reply.canBack !== undefined) host.canBack = reply.canBack;", ""],
   ["back-capability", "if (treeProblems.length) {", "if (reply.canBack !== undefined) host.canBack = reply.canBack;\n  if (treeProblems.length) {"],
-  ["back-capability", "if (!host.canBack || ended(host) || host.inUsePage)", "if (host.canBack && !ended(host) && !host.inUsePage)"],
-  ["back-capability", " || ended(host) || host.inUsePage)", " || ended(host))"],
-  ["back-capability", " || ended(host) || host.inUsePage)", " || host.inUsePage)"],
+  ["back-capability", "host.canBack && !ended(host) && !host.inUsePage && !isClosing(host);", "host.canBack && !host.inUsePage && !isClosing(host);"],
+  ["back-capability", "host.canBack && !ended(host) && !host.inUsePage && !isClosing(host);", "host.canBack && !ended(host) && !isClosing(host);"],
+  ["back-capability", "host.canBack && !ended(host) && !host.inUsePage && !isClosing(host);", "host.canBack && !ended(host) && !host.inUsePage;"],
+  ["back-capability", "  if (to !== host.backTold) effects.push(", "  if (false) effects.push("],
+  ["back-capability", "  if (to !== host.backTold) effects.push(", "  effects.push("],
+  ["back-capability", "else host.queue.push({ v: APP_HOST_VERSION, now, type: \"device\", change: \"back\" });", "else host.queue.unshift({ v: APP_HOST_VERSION, now, type: \"device\", change: \"back\" });"],
+  ["back-capability", "  host.backsLeft += host.queue.filter(isBack).length;\n", ""],
+  ["back-capability", "  if (host.loadedRevision === null) return;\n  leaveBacks(host);\n", "  if (host.loadedRevision === null) return;\n"],
+  ["back-capability", "effects: ReferenceEffect[]): void => {\n  leaveBacks(host);\n  host.inUsePage", "effects: ReferenceEffect[]): void => {\n  host.inUsePage"],
+  ["back-capability", "effects: ReferenceEffect[]): void => {\n  leaveBacks(host);\n  host.takeoverAskedAt", "effects: ReferenceEffect[]): void => {\n  host.takeoverAskedAt"],
   ["back-capability", "  host.canBack = false;\n", ""],
   ["serialized-messages", `host.lock !== "held" || host.active !== null) return;`, `host.lock !== "held") return;`],
   ["queued-message-order", "const next = host.queue.shift()!;", "const next = host.queue.pop()!;"],
@@ -333,6 +350,8 @@ test("no order of events breaks what must always hold", () => {
     let now = 1, next = 0, held = false, front = true, host = createReferenceHost();
     const said = new Set<string>(), taken = new Set<string>(), stops = new Map<string, number>(), answered = new Set<string>(), jobs: { id: string; generation: number; save: boolean }[] = [];
     let sent: { call?: string } = {}, had: string[] = [];
+    // Backs the host still has, and who it last said has back.
+    let backs: { now: number; generation: number }[] = [], told = "platform";
     const landed = new Set<string>(), savesOf = new Map<string, string[]>(), history: string[] = [];
     const take = (input: ReferenceInput): void => {
       history.push(stringifyAppHostJson(input as unknown as Json));
@@ -340,12 +359,24 @@ test("no order of events breaks what must always hold", () => {
       const before = host;
       if (input.type === "open") front = !input.inBack;
       if (input.type === "reply" && isReply(input.reply) && host.active !== null && sent.call) taken.add(sent.call);
-      if (input.type === "takeover-asked" && held && host.phase === "running" && host.takeover !== "asked") front = false;
+      if (input.type === "takeover-asked" && held && host.phase === "running" && host.takeoverAskedAt === null) front = false;
       if (input.type === "carry-on" && !held && (host.phase === "waiting" || host.phase === "background")) front = true;
+      if (input.type === "back") backs.push({ now, generation: host.generation });
       if (input.type === "message" && input.message.type === "life") front = input.message.state === "foreground";
       const step = stepReferenceHost(host, input);
       host = step.host;
+      let left = 0;
       for (const effect of step.effects) {
+        if (effect.type === "back-goes-to") {
+          assert.ok(effect.to !== told && left === 0, why("said again who has back, or said it late"));
+          told = effect.to;
+        }
+        if (effect.type === "platform-back") left++;
+        if (effect.type === "send" && effect.message.type === "device" && effect.message.change === "back") {
+          const at = backs.findIndex((back) => back.now === Number(effect.message.now) && back.generation === effect.generation);
+          assert.ok(at >= 0, why("a back came twice, or to a brain it wasn't pressed on"));
+          backs.splice(at, 1);
+        }
         if (effect.type === "lock") held = effect.action === "acquire" && input.type === "open";
         if (effect.type === "persist-starts") { assert.ok(held, why("counted a start without the lock")); store.unprovedStarts = effect.count; }
         if (effect.type === "inbox" && effect.action === "append") store.inbox.push(effect.entry);
@@ -393,8 +424,14 @@ test("no order of events breaks what must always hold", () => {
       }
       assert.ok(step.effects.filter((e) => e.type === "send").length <= (before.active === null || input.type !== "event" ? 1 : 0), why("two messages at once"));
       const gone = host.phase === "stopped" || host.phase === "fallback";
+      if (input.type === "back") assert.ok(told === "brain" ? left === 0 : left === 1, why("a back went to the one who doesn't have it"));
+      const waiting = host.queue.flatMap((m) => m.type === "device" && m.change === "back" ? [Number(m.now)] : []);
+      assert.equal(backs.length, left + waiting.length, why("a back was lost, or done twice"));
+      backs = backs.filter((back) => waiting.includes(back.now));
+      if (gone || host.inUsePage || step.effects.some((effect) => effect.type === "drop-brain")) assert.ok(told === "platform" && backs.length === 0, why("back is stuck with a brain that can't take it"));
       if (input.type === "time-up") assert.ok(!held && host.lock === "released", why("slept with the lock"));
       if (input.type === "clock" && before.takeoverAskedAt !== null && Number(input.now) - Number(before.takeoverAskedAt) >= 2_000) assert.ok(!held, why("kept the other tab waiting"));
+      if (!held) assert.equal(host.takeoverAskedAt, null, why("a limit outlived the lock"));
       // A phone can be ended at any step, so only the inbox can be counted on.
       if (platform === "phone") for (const id of calls) assert.ok(taken.has(id) || store.inbox.some((e) => e.id === id), why(`${id} was not written down`));
       // Once the app is asleep or done for, only the inbox can bring these back.
@@ -414,7 +451,7 @@ test("no order of events breaks what must always hold", () => {
     const relaunch = (): void => {
       for (const id of had) stops.set(id, (stops.get(id) ?? 0) + 1);
       host = createReferenceHost();
-      [held, sent, had] = [true, {}, []];
+      [held, sent, had, backs, told] = [true, {}, [], [], "platform"];
       jobs.length = 0;
       take({ type: "open", platform, now, lock: "acquired", store: structuredClone(store), start: begin() });
     };
@@ -427,7 +464,8 @@ test("no order of events breaks what must always hold", () => {
     for (let i = 0; i < 24; i++) {
       now += pick(12) ? 1 : 61_000;
       const job = jobs.length ? jobs[pick(jobs.length)]! : null;
-      switch (pick(14)) {
+      switch (pick(15)) {
+        case 14: take({ type: "back", now }); break;
         case 13: if (platform === "phone" && (host.phase === "fallback" || !pick(3))) relaunch(); else if (host.lock === "waiting") take({ type: "lock-busy", now }); break;
         case 12: take({ type: pick(2) ? "takeover-asked" : "carry-on", now }); break;
         case 0: take({ type: "message", message: { v: 1, now, type: "life", state: pick(9) ? "background" : "closing" } }); break;
@@ -461,7 +499,7 @@ test("no order of events breaks what must always hold", () => {
             if (id !== sent.call) said.add(id);
             savesOf.set(id, [...jobs.filter((j) => j.save && j.generation === host.generation).map((j) => j.id), ...asked.filter((j) => j.kind === "file-write").map((j) => j.id)].map((j) => `${host.generation}/${j}`));
           }
-          take({ type: "reply", generation: host.generation, now, reply: { v: 1, ...(pick(3) ? {} : { tree: screens[pick(2)] }), jobs: asked, errandsDone: done, ...(job && !pick(4) ? { cancel: [job.id] } : {}), ...(pick(4) ? {} : { wakeAt: now + pick(40) }) } });
+          take({ type: "reply", generation: host.generation, now, reply: { v: 1, ...(pick(3) ? {} : { tree: screens[pick(2)] }), ...(pick(2) ? {} : { canBack: pick(3) > 0 }), jobs: asked, errandsDone: done, ...(job && !pick(4) ? { cancel: [job.id] } : {}), ...(pick(4) ? {} : { wakeAt: now + pick(40) }) } });
         }
       }
     }

@@ -16,74 +16,202 @@
     },
     {
       "id": "back-capability",
-      "description": "Back starts with the platform, is sent to the brain when enabled, stays enabled across an omitted field, and returns to the platform when disabled even while the brain saves.",
+      "description": "Back starts with the platform. A reply gives it to the brain or back to the platform, with a screen or without, and the platform is told each time it changes. A reply that says nothing about it, says something that isn't true or false, or has a bad tree changes nothing. When it's the platform's, a save doesn't hold it up.",
       "covers": ["back-capability"],
       "steps": [
-        {
-          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
-          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}
-        },
+        {"input":{"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
         {"input":{"type":"back","now":2},"expect":{"effects":[{"type":"platform-back"}]}},
-        {"input":{"type":"reply","generation":1,"now":3,"reply":{"v":1,"canBack":true,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
+        {"input":{"type":"reply","generation":1,"now":3,"reply":{"v":1,"canBack":true,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}},{"type":"back-goes-to","to":"brain"}]}},
         {"input":{"type":"back","now":4},"expect":{"effects":[{"type":"send","message":{"v":1,"now":4,"type":"device","change":"back"}}]}},
         {"input":{"type":"reply","generation":1,"now":5,"reply":{"v":1}},"expect":{"effects":[]}},
         {"input":{"type":"back","now":6},"expect":{"effects":[{"type":"send","message":{"v":1,"now":6,"type":"device","change":"back"}}]}},
-        {"input":{"type":"reply","generation":1,"now":7,"reply":{"v":1,"canBack":false}},"expect":{"effects":[]}},
+        {"input":{"type":"reply","generation":1,"now":7,"reply":{"v":1,"canBack":false}},"expect":{"effects":[{"type":"back-goes-to","to":"platform"}]}},
         {"input":{"type":"back","now":8},"expect":{"effects":[{"type":"platform-back"}]}},
         {"input":{"type":"message","message":{"v":1,"now":9,"type":"device","change":"network","value":"offline"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":9,"type":"device","change":"network","value":"offline"}}]}},
         {"input":{"type":"reply","generation":1,"now":10,"reply":{"v":1,"canBack":"yes"}},"expect":{"effects":[{"type":"report"}]}},
         {"input":{"type":"back","now":11},"expect":{"effects":[{"type":"platform-back"}]}},
         {"input":{"type":"message","message":{"v":1,"now":12,"type":"device","change":"network","value":"online"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":12,"type":"device","change":"network","value":"online"}}]}},
         {"input":{"type":"reply","generation":1,"now":13,"reply":{"v":1,"canBack":true,"tree":{"id":"bad"}}},"expect":{"effects":[{"type":"report"}]}},
-        {"input":{"type":"back","now":14},"expect":{"effects":[{"type":"platform-back"}]}}
+        {"input":{"type":"back","now":14},"expect":{"effects":[{"type":"platform-back"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":15,"type":"device","change":"network","value":"offline"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":15,"type":"device","change":"network","value":"offline"}}]}},
+        {"input":{"type":"reply","generation":1,"now":16,"reply":{"v":1,"canBack":true,"tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"One recipe"},"children":[]}]}}},"expect":{"effects":[{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"One recipe"},"children":[]}]}},{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"back","now":17},"expect":{"effects":[{"type":"send","message":{"v":1,"now":17,"type":"device","change":"back"}}]}},
+        {"input":{"type":"reply","generation":1,"now":18,"reply":{"v":1,"canBack":"no"}},"expect":{"effects":[{"type":"report"}]}},
+        {"input":{"type":"back","now":19},"expect":{"effects":[{"type":"send","message":{"v":1,"now":19,"type":"device","change":"back"}}]}},
+        {"input":{"type":"reply","generation":1,"now":20,"reply":{"v":1,"canBack":false,"tree":{"id":"bad"}}},"expect":{"effects":[{"type":"report"}]}},
+        {"input":{"type":"back","now":21},"expect":{"effects":[{"type":"send","message":{"v":1,"now":21,"type":"device","change":"back"}}]}},
+        {"input":{"type":"reply","generation":1,"now":22,"reply":{"v":1,"canBack":false,"tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Recipes"},"children":[]}]}}},"expect":{"effects":[{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Recipes"},"children":[]}]}},{"type":"back-goes-to","to":"platform"}]}},
+        {"input":{"type":"back","now":23},"expect":{"effects":[{"type":"platform-back"}]}}
       ]
     },
     {
       "id": "back-already-waiting",
-      "description": "A back that was asked for while the brain had it is still sent in its turn, even if the reply before it gives back to the platform.",
+      "description": "A back waits its turn behind what came before it. It is still sent if a reply gives back to the platform meanwhile, because the brain had it when the person pressed.",
       "covers": ["back-capability"],
       "steps": [
         {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
-        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"back-goes-to","to":"brain"}]}},
         {"input":{"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}},
-        {"input":{"type":"back","now":4},"expect":{"effects":[]}},
-        {"input":{"type":"reply","generation":1,"now":5,"reply":{"v":1,"canBack":false}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":4,"type":"device","change":"back"}}]}},
-        {"input":{"type":"back","now":6},"expect":{"effects":[{"type":"platform-back"}]}}
+        {"input":{"type":"message","message":{"v":1,"now":4,"type":"device","change":"network","value":"online"}},"expect":{"effects":[]}},
+        {"input":{"type":"back","now":5},"expect":{"effects":[]}},
+        {"input":{"type":"reply","generation":1,"now":6,"reply":{"v":1}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":4,"type":"device","change":"network","value":"online"}}]}},
+        {"input":{"type":"reply","generation":1,"now":7,"reply":{"v":1,"canBack":false}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":5,"type":"device","change":"back"}},{"type":"back-goes-to","to":"platform"}]}},
+        {"input":{"type":"back","now":8},"expect":{"effects":[{"type":"platform-back"}]}}
       ]
     },
     {
       "id": "back-on-the-store-in-use-page",
-      "description": "While another tab has the store, back belongs to the platform, whatever the brain said for its own screen. The brain has it again when the app does, unless the store changed and a new brain started.",
+      "description": "While another tab has the store, back is the platform's, whatever the brain said for its own screen. The brain has it again when the app does, unless the store changed and a new brain started.",
       "covers": ["back-capability"],
       "steps": [
         {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
-        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"back-goes-to","to":"brain"}]}},
         {"input":{"type":"takeover-asked","now":3},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}},
-        {"input":{"type":"reply","generation":1,"now":4,"reply":{"v":1}},"expect":{"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}},
+        {"input":{"type":"reply","generation":1,"now":4,"reply":{"v":1}},"expect":{"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"},{"type":"back-goes-to","to":"platform"}]}},
         {"input":{"type":"back","now":5},"expect":{"effects":[{"type":"platform-back"}]}},
         {"input":{"type":"carry-on","now":6},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"ask-takeover"}]}},
         {"input":{"type":"back","now":7},"expect":{"effects":[{"type":"platform-back"}]}},
-        {"input":{"type":"lock-acquired","now":8,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":8,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":6,"type":"life","state":"foreground"}}]}},
+        {"input":{"type":"lock-acquired","now":8,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":6,"type":"life","state":"foreground"}},{"type":"back-goes-to","to":"brain"}]}},
         {"input":{"type":"reply","generation":1,"now":9,"reply":{"v":1}},"expect":{"effects":[]}},
         {"input":{"type":"back","now":10},"expect":{"effects":[{"type":"send","message":{"v":1,"now":10,"type":"device","change":"back"}}]}},
         {"input":{"type":"reply","generation":1,"now":11,"reply":{"v":1}},"expect":{"effects":[]}},
         {"input":{"type":"takeover-asked","now":12},"expect":{"effects":[{"type":"send","message":{"v":1,"now":12,"type":"life","state":"background"}}]}},
-        {"input":{"type":"reply","generation":1,"now":13,"reply":{"v":1}},"expect":{"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}},
+        {"input":{"type":"reply","generation":1,"now":13,"reply":{"v":1}},"expect":{"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"},{"type":"back-goes-to","to":"platform"}]}},
         {"input":{"type":"carry-on","now":14},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"ask-takeover"}]}},
-        {"input":{"type":"lock-acquired","now":15,"store":{"revision":2,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":15,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"},{"type":"send","message":{"v":1,"now":15,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"lock-acquired","now":15,"store":{"revision":2,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"},{"type":"send","message":{"v":1,"now":15,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
         {"input":{"type":"back","now":16},"expect":{"effects":[{"type":"platform-back"}]}}
       ]
     },
     {
-      "id": "back-while-closing",
-      "description": "An app that is closing leaves back to the platform.",
+      "id": "back-said-under-the-store-in-use-page",
+      "description": "A reply that comes while the page for store-in-use is up gives back to the brain. The platform hears so when the app has its screen again.",
       "covers": ["back-capability"],
       "steps": [
         {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
-        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
-        {"input":{"type":"message","message":{"v":1,"now":3,"type":"life","state":"closing"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"closing"}}]}},
-        {"input":{"type":"reply","generation":1,"now":4,"reply":{"v":1}},"expect":{"effects":[]}},
-        {"input":{"type":"back","now":5},"expect":{"effects":[{"type":"platform-back"}]}}
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"takeover-asked","now":3},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}},
+        {"input":{"type":"message","message":{"v":1,"now":4,"type":"device","change":"network","value":"offline"}},"expect":{"effects":[]}},
+        {"input":{"type":"reply","generation":1,"now":5,"reply":{"v":1,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}},{"type":"send","message":{"v":1,"now":4,"type":"device","change":"network","value":"offline"}}]}},
+        {"input":{"type":"clock","now":2003,"ran":1998,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save"},{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}},
+        {"input":{"type":"reply","generation":1,"now":2004,"reply":{"v":1,"canBack":true,"tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"One recipe"},"children":[]}]}}},"expect":{"effects":[]}},
+        {"input":{"type":"back","now":2005},"expect":{"effects":[{"type":"platform-back"}]}},
+        {"input":{"type":"carry-on","now":2006},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"ask-takeover"}]}},
+        {"input":{"type":"lock-acquired","now":2007,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"One recipe"},"children":[]}]}},{"type":"send","message":{"v":1,"now":2003,"type":"answer","id":"save","result":{"ok":false,"error":"cancelled"}}},{"type":"back-goes-to","to":"brain"}]}}
+      ]
+    },
+    {
+      "id": "back-pressed-during-a-takeover",
+      "description": "A back is still waiting when the host has to let go. It is the platform's then, once. Carrying on here much later doesn't bring it back.",
+      "covers": ["back-capability"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"takeover-asked","now":3},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}},
+        {"input":{"type":"back","now":4},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2003,"ran":2000,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"},{"type":"back-goes-to","to":"platform"},{"type":"platform-back"}]}},
+        {"input":{"type":"reply","generation":1,"now":2004,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"carry-on","now":900000},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"ask-takeover"}]}},
+        {"input":{"type":"lock-acquired","now":900001,"store":{"revision":2,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"},{"type":"send","message":{"v":1,"now":900001,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":2,"now":900002,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":900000,"type":"life","state":"foreground"}},{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"back","now":900003},"expect":{"effects":[]}}
+      ]
+    },
+    {
+      "id": "back-waiting-when-the-brain-stops",
+      "description": "A brain stops with a back waiting. The platform hears that back is its own, and then gets that one. The new brain never does, and has to say for itself that it wants back.",
+      "covers": ["back-capability"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}},
+        {"input":{"type":"back","now":4},"expect":{"effects":[]}},
+        {"input":{"type":"brain-fault","generation":1,"now":5,"start":{"v":1,"now":5,"type":"start","capabilities":[],"link":null,"seed":"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"},{"type":"send","message":{"v":1,"now":5,"type":"start","capabilities":[],"link":null,"seed":"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},{"type":"back-goes-to","to":"platform"},{"type":"platform-back"}]}},
+        {"input":{"type":"back","now":6},"expect":{"effects":[{"type":"platform-back"}]}},
+        {"input":{"type":"reply","generation":2,"now":7,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"back","now":8},"expect":{"effects":[{"type":"platform-back"}]}}
+      ]
+    },
+    {
+      "id": "back-on-a-fallback",
+      "description": "A phone's brain stops with a back waiting, and its fallback shows. That back and every later one are the platform's, so a person can always leave.",
+      "covers": ["back-capability"],
+      "steps": [
+        {"input":{"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}},
+        {"input":{"type":"back","now":4},"expect":{"effects":[]}},
+        {"input":{"type":"brain-fault","generation":1,"now":5,"start":{"v":1,"now":5,"type":"start","capabilities":[],"link":null,"seed":"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"},{"type":"fallback","reason":"brain-stopped"},{"type":"lock","action":"release"},{"type":"back-goes-to","to":"platform"},{"type":"platform-back"}]}},
+        {"input":{"type":"back","now":6},"expect":{"effects":[{"type":"platform-back"}]}}
+      ]
+    },
+    {
+      "id": "back-while-closing",
+      "description": "From the moment the app is told to close, back is the platform's, also before the brain has heard. One that came earlier is still the brain's.",
+      "covers": ["back-capability"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}},
+        {"input":{"type":"back","now":4},"expect":{"effects":[]}},
+        {"input":{"type":"message","message":{"v":1,"now":5,"type":"life","state":"closing"}},"expect":{"effects":[{"type":"back-goes-to","to":"platform"}]}},
+        {"input":{"type":"back","now":6},"expect":{"effects":[{"type":"platform-back"}]}},
+        {"input":{"type":"reply","generation":1,"now":7,"reply":{"v":1}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":4,"type":"device","change":"back"}}]}},
+        {"input":{"type":"reply","generation":1,"now":8,"reply":{"v":1}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":5,"type":"life","state":"closing"}}]}},
+        {"input":{"type":"back","now":9},"expect":{"effects":[{"type":"platform-back"}]}},
+        {"input":{"type":"reply","generation":1,"now":10,"reply":{"v":1,"jobs":[{"id":"last","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"last","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
+        {"input":{"type":"back","now":11},"expect":{"effects":[{"type":"platform-back"}]}}
+      ]
+    },
+    {
+      "id": "back-while-waiting-for-the-lock",
+      "description": "An app comes to the front and asks for the lock again. A back pressed meanwhile goes to the same brain if the store is as it was. If another process changed the store, a new brain starts, and the back is the platform's.",
+      "covers": ["back-capability"],
+      "steps": [
+        {"input":{"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":3,"type":"life","state":"background"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}},
+        {"input":{"type":"reply","generation":1,"now":4,"reply":{"v":1}},"expect":{"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":5,"type":"life","state":"foreground"}},"expect":{"effects":[{"type":"lock","action":"acquire"}]}},
+        {"input":{"type":"back","now":6},"expect":{"effects":[]}},
+        {"input":{"type":"lock-acquired","now":7,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":5,"type":"life","state":"foreground"}}]}},
+        {"input":{"type":"reply","generation":1,"now":8,"reply":{"v":1}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":6,"type":"device","change":"back"}}]}},
+        {"input":{"type":"reply","generation":1,"now":9,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"message","message":{"v":1,"now":10,"type":"life","state":"background"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":10,"type":"life","state":"background"}}]}},
+        {"input":{"type":"reply","generation":1,"now":11,"reply":{"v":1}},"expect":{"effects":[{"type":"lock","action":"release"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":12,"type":"life","state":"foreground"}},"expect":{"effects":[{"type":"lock","action":"acquire"}]}},
+        {"input":{"type":"back","now":13},"expect":{"effects":[]}},
+        {"input":{"type":"lock-acquired","now":14,"store":{"revision":2,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":14,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},{"type":"back-goes-to","to":"platform"},{"type":"platform-back"}]}}
+      ]
+    },
+    {
+      "id": "back-when-another-tab-has-the-store",
+      "description": "An app comes to the front, a back waits for the lock, and after a second another tab still has it. The page for store-in-use shows, and the back is the platform's.",
+      "covers": ["back-capability"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":3,"type":"life","state":"background"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}},
+        {"input":{"type":"reply","generation":1,"now":4,"reply":{"v":1}},"expect":{"effects":[{"type":"lock","action":"release"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":5,"type":"life","state":"foreground"}},"expect":{"effects":[{"type":"lock","action":"acquire"}]}},
+        {"input":{"type":"back","now":6},"expect":{"effects":[]}},
+        {"input":{"type":"lock-busy","now":1005},"expect":{"effects":[{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"},{"type":"back-goes-to","to":"platform"},{"type":"platform-back"}]}},
+        {"input":{"type":"lock-acquired","now":1006,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":5,"type":"life","state":"foreground"}},{"type":"back-goes-to","to":"brain"}]}}
+      ]
+    },
+    {
+      "id": "back-at-time-up",
+      "description": "The app goes to sleep with a back waiting. It is the platform's then, and doesn't wait for whoever wakes the app.",
+      "covers": ["back-capability"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"canBack":true}},"expect":{"effects":[{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}},
+        {"input":{"type":"back","now":4},"expect":{"effects":[]}},
+        {"input":{"type":"message","message":{"v":1,"now":5,"type":"life","state":"background"}},"expect":{"effects":[]}},
+        {"input":{"type":"time-up","now":6},"expect":{"effects":[{"type":"lock","action":"release"},{"type":"platform-back"}]}},
+        {"input":{"type":"reply","generation":1,"now":7,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"message","message":{"v":1,"now":8,"type":"life","state":"foreground"}},"expect":{"effects":[{"type":"lock","action":"acquire"}]}},
+        {"input":{"type":"lock-acquired","now":9,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":5,"type":"life","state":"background"}}]}}
       ]
     },
     {
@@ -91,25 +219,19 @@
       "description": "Releasing before the deadline cancels it.",
       "covers": ["takeover-deadline"],
       "steps": [
-        {
-          "input": {"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
-          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}
-        },
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
         {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1}},"expect":{"effects":[]}},
         {"input":{"type":"takeover-asked","now":10},"expect":{"effects":[{"type":"send","message":{"v":1,"now":10,"type":"life","state":"background"}}]}},
         {"input":{"type":"reply","generation":1,"now":11,"reply":{"v":1}},"expect":{"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}},
-        {"input":{"type":"clock","now":2010,"ran":0,"start":{"v":1,"now":2010,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}}
+        {"input":{"type":"clock","now":2010,"ran":0,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}}
       ]
     },
     {
       "id": "takeover-deadline",
       "description": "Repeated takeover requests do not extend the two seconds, even when each answer starts another save and the app has come to the front again. The time a brain has had its message still counts.",
-      "covers": ["takeover-deadline"],
+      "covers": ["takeover-deadline", "take-over-when-asked"],
       "steps": [
-        {
-          "input": {"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
-          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}
-        },
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
         {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"jobs":[{"id":"save1","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save1","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
         {"input":{"type":"takeover-asked","now":10},"expect":{"effects":[{"type":"send","message":{"v":1,"now":10,"type":"life","state":"background"}}]}},
         {"input":{"type":"reply","generation":1,"now":11,"reply":{"v":1,"jobs":[{"id":"save2","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save2","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
@@ -117,10 +239,142 @@
         {"input":{"type":"reply","generation":1,"now":13,"reply":{"v":1,"jobs":[{"id":"save3","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save3","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
         {"input":{"type":"takeover-asked","now":1000},"expect":{"effects":[]}},
         {"input":{"type":"message","message":{"v":1,"now":1001,"type":"life","state":"foreground"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":1001,"type":"life","state":"foreground"}}]}},
-        {"input":{"type":"clock","now":2009,"ran":1008,"start":{"v":1,"now":2009,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
-        {"input":{"type":"clock","now":2010,"ran":1,"start":{"v":1,"now":2010,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save2"},{"type":"cancel-job","id":"save3"},{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}],"state":{"lock":"released","inForeground":true}}},
-        {"input":{"type":"clock","now":11000,"ran":8990,"start":{"v":1,"now":11000,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
-        {"input":{"type":"clock","now":11001,"ran":1,"start":{"v":1,"now":11001,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"}]}}
+        {"input":{"type":"clock","now":2009,"ran":1008,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2010,"ran":1,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save2"},{"type":"cancel-job","id":"save3"},{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"},{"type":"lock","action":"acquire"}]}},
+        {"input":{"type":"clock","now":11000,"ran":8990,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":11001,"ran":1,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"}]}}
+      ]
+    },
+    {
+      "id": "takeover-deadline-keeps-links",
+      "description": "At the limit a browser puts the push its brain has and the link that waits in the inbox, first. Only the save stops: a request that began in front carries on, and the brain hears of both when the app is back.",
+      "covers": ["takeover-deadline"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}},{"id":"news","kind":"request","input":{"url":"https://example.com/news","method":"GET","headers":{},"retryable":false}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}},{"type":"start-job","job":{"id":"news","kind":"request","input":{"url":"https://example.com/news","method":"GET","headers":{},"retryable":false}}}]}},
+        {"input":{"type":"message","message":{"v":1,"now":3,"type":"device","change":"push","value":"new"},"keepAs":"push-1"},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"push","value":"new"}}]}},
+        {"input":{"type":"message","message":{"v":1,"now":4,"type":"device","change":"link","value":"app:recipe"},"keepAs":"link-1"},"expect":{"effects":[]}},
+        {"input":{"type":"takeover-asked","now":5},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2004,"ran":2001,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2005,"ran":1,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save"},{"type":"inbox","action":"append","entry":{"id":"push-1","value":{"push":"new"}}},{"type":"inbox","action":"append","entry":{"id":"link-1","value":{"link":"app:recipe"}}},{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}},
+        {"input":{"type":"job-result","id":"news","generation":1,"answer":{"ok":true,"value":{"status":200,"headers":{},"body":""}},"now":2006},"expect":{"effects":[]}},
+        {"input":{"type":"reply","generation":1,"now":2007,"reply":{"v":1}},"expect":{"effects":[]}}
+      ]
+    },
+    {
+      "id": "takeover-deadline-in-the-back",
+      "description": "The limit is the same for a phone working in the back. Everything it was asked for there holds the lock, so it all stops. The start was a good one.",
+      "covers": ["takeover-deadline"],
+      "steps": [
+        {"input":{"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"inBack":true},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":1,"type":"life","state":"background"}}]}},
+        {"input":{"type":"reply","generation":1,"now":3,"reply":{"v":1,"jobs":[{"id":"news","kind":"request","input":{"url":"https://example.com/news","method":"GET","headers":{},"retryable":false}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"news","kind":"request","input":{"url":"https://example.com/news","method":"GET","headers":{},"retryable":false}}}]}},
+        {"input":{"type":"takeover-asked","now":4},"expect":{"effects":[{"type":"send","message":{"v":1,"now":4,"type":"life","state":"background"}}]}},
+        {"input":{"type":"reply","generation":1,"now":5,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2003,"ran":1998,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2004,"ran":1,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"news"},{"type":"persist-starts","count":0},{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}}
+      ]
+    },
+    {
+      "id": "takeover-deadline-with-no-brain",
+      "description": "A brain has stopped, and a new one waits for the old one's save to end. At the limit that save stops and the lock goes, and no brain starts.",
+      "covers": ["takeover-deadline"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
+        {"input":{"type":"brain-fault","generation":1,"now":3,"start":{"v":1,"now":5,"type":"start","capabilities":[],"link":null,"seed":"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"}]}},
+        {"input":{"type":"takeover-asked","now":4},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2003,"ran":1999,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2004,"ran":1,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save"},{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}},
+        {"input":{"type":"carry-on","now":2005},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"ask-takeover"}]}},
+        {"input":{"type":"lock-acquired","now":2006,"store":{"revision":2,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":2006,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}}
+      ]
+    },
+    {
+      "id": "takeover-deadline-before-closing-is-answered",
+      "description": "A tab is told to close, and its brain doesn't answer. Whoever carries on elsewhere still waits two seconds at most. A tab that closes shows no page.",
+      "covers": ["takeover-deadline"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
+        {"input":{"type":"message","message":{"v":1,"now":3,"type":"life","state":"closing"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"closing"}}]}},
+        {"input":{"type":"takeover-asked","now":4},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2003,"ran":2000,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2004,"ran":1,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save"},{"type":"drop-brain"},{"type":"lock","action":"release"}]}}
+      ]
+    },
+    {
+      "id": "takeover-deadline-while-closing",
+      "description": "The brain has answered closing, and its last save doesn't end. At the limit the save stops and the lock goes. Asking again gave it no longer.",
+      "covers": ["takeover-deadline"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"message","message":{"v":1,"now":3,"type":"life","state":"closing"}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"closing"}}]}},
+        {"input":{"type":"reply","generation":1,"now":4,"reply":{"v":1,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
+        {"input":{"type":"takeover-asked","now":5},"expect":{"effects":[]}},
+        {"input":{"type":"takeover-asked","now":1000},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2004,"ran":2000,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2005,"ran":1,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save"},{"type":"drop-brain"},{"type":"lock","action":"release"}]}}
+      ]
+    },
+    {
+      "id": "takeover-deadline-on-a-fallback",
+      "description": "A phone shows its fallback while a save runs on. At the limit the save stops and the lock goes, and the fallback stays up.",
+      "covers": ["takeover-deadline"],
+      "steps": [
+        {"input":{"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
+        {"input":{"type":"brain-fault","generation":1,"now":3,"start":{"v":1,"now":5,"type":"start","capabilities":[],"link":null,"seed":"BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"},{"type":"fallback","reason":"brain-stopped"}]}},
+        {"input":{"type":"takeover-asked","now":4},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2003,"ran":1999,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2004,"ran":1,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save"},{"type":"lock","action":"release"}]}}
+      ]
+    },
+    {
+      "id": "takeover-deadline-and-a-wake",
+      "description": "A wake falls due at the limit. Letting go comes first, and the next clock gives the wake.",
+      "covers": ["takeover-deadline"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
+        {"input":{"type":"takeover-asked","now":3},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}},
+        {"input":{"type":"reply","generation":1,"now":4,"reply":{"v":1,"wakeAt":2003}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":2003,"ran":1999,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save"},{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}},
+        {"input":{"type":"clock","now":2003,"ran":0,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"}]}}
+      ]
+    },
+    {
+      "id": "takeover-deadline-clock-set-back",
+      "description": "The device's clock is set back during a takeover. Nobody can tell how long it has been, so the host lets go.",
+      "covers": ["takeover-deadline"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"jobs":[{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}]}},"expect":{"effects":[{"type":"start-job","job":{"id":"save","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}},
+        {"input":{"type":"takeover-asked","now":5000},"expect":{"effects":[{"type":"send","message":{"v":1,"now":5000,"type":"life","state":"background"}}]}},
+        {"input":{"type":"reply","generation":1,"now":5001,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":6999,"ran":1998,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[]}},
+        {"input":{"type":"clock","now":4000,"ran":1,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"cancel-job","id":"save"},{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}}
+      ]
+    },
+    {
+      "id": "takeover-seen-again",
+      "description": "A person comes back to the tab before it has let go, or after. Either way it waits for the lock without asking for it, so it carries on by itself once the other tab closes.",
+      "covers": ["take-over-when-asked"],
+      "steps": [
+        {"input":{"type":"open","platform":"web","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":1,"now":2,"reply":{"v":1,"tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Recipes"},"children":[]}]}}},"expect":{"effects":[{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Recipes"},"children":[]}]}}]}},
+        {"input":{"type":"takeover-asked","now":3},"expect":{"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}},
+        {"input":{"type":"message","message":{"v":1,"now":4,"type":"life","state":"foreground"}},"expect":{"effects":[]}},
+        {"input":{"type":"reply","generation":1,"now":5,"reply":{"v":1}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":4,"type":"life","state":"foreground"}}]}},
+        {"input":{"type":"reply","generation":1,"now":6,"reply":{"v":1}},"expect":{"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"},{"type":"lock","action":"acquire"}]}},
+        {"input":{"type":"lock-busy","now":1006},"expect":{"effects":[]}},
+        {"input":{"type":"lock-acquired","now":1007,"store":{"revision":2,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"drop-brain"},{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Recipes"},"children":[]}]}},{"type":"send","message":{"v":1,"now":1007,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}]}},
+        {"input":{"type":"reply","generation":2,"now":1008,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"takeover-asked","now":1009},"expect":{"effects":[{"type":"send","message":{"v":1,"now":1009,"type":"life","state":"background"}}]}},
+        {"input":{"type":"reply","generation":2,"now":1010,"reply":{"v":1}},"expect":{"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}},
+        {"input":{"type":"message","message":{"v":1,"now":1011,"type":"life","state":"foreground"}},"expect":{"effects":[{"type":"lock","action":"acquire"}]}},
+        {"input":{"type":"lock-acquired","now":1012,"store":{"revision":2,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Recipes"},"children":[]}]}},{"type":"send","message":{"v":1,"now":1011,"type":"life","state":"foreground"}}]}}
       ]
     },
     {
@@ -172,7 +426,7 @@
           "expect": {"effects":[{"type":"lock","action":"wait"},{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:recipe"}}},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}],"state":{"phase":"waiting","lock":"waiting"}}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":2,"type":"device","change":"back"}},
+          "input": {"type":"message","message":{"v":1,"now":2,"type":"device","change":"network","value":"offline"}},
           "expect": {"effects":[]}
         },
         {
@@ -181,7 +435,7 @@
         },
         {
           "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":2,"type":"device","change":"back"}}]}
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":2,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"reply","generation":1,"now":5,"reply":{"v":1}},
@@ -813,12 +1067,12 @@
           "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":2,"type":"device","change":"back"}},
+          "input": {"type":"message","message":{"v":1,"now":2,"type":"device","change":"network","value":"offline"}},
           "expect": {"effects":[]}
         },
         {
           "input": {"type":"reply","generation":1,"now":3,"reply":{"v":1,"jobs":[{"id":"a","kind":"file-read","input":{"path":"/log"}},{"id":"b","kind":"file-read","input":{"path":"/log"}},{"id":"c","kind":"file-read","input":{"path":"/log"}}]}},
-          "expect": {"effects":[{"type":"start-job","job":{"id":"a","kind":"file-read","input":{"path":"/log"}}},{"type":"start-job","job":{"id":"b","kind":"file-read","input":{"path":"/log"}}},{"type":"start-job","job":{"id":"c","kind":"file-read","input":{"path":"/log"}}},{"type":"send","message":{"v":1,"now":2,"type":"device","change":"back"}}]}
+          "expect": {"effects":[{"type":"start-job","job":{"id":"a","kind":"file-read","input":{"path":"/log"}}},{"type":"start-job","job":{"id":"b","kind":"file-read","input":{"path":"/log"}}},{"type":"start-job","job":{"id":"c","kind":"file-read","input":{"path":"/log"}}},{"type":"send","message":{"v":1,"now":2,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"job-result","id":"a","generation":1,"answer":{"ok":true,"value":"e30="},"now":4},
@@ -965,8 +1219,8 @@
           "expect": {"effects":[],"state":{"wakeAt":500}}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1,"wakeAt":900}},
@@ -977,8 +1231,8 @@
           "expect": {"effects":[]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":601,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":601,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":601,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":601,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"reply","generation":1,"now":602,"reply":{"v":1}},
@@ -1004,8 +1258,8 @@
           "expect": {"effects":[],"state":{"wakeAt":10}}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"clock","now":10,"ran":0,"start":{"v":1,"now":10,"type":"start","capabilities":[],"link":null,"seed":"CgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
@@ -1035,8 +1289,8 @@
           "expect": {"effects":[],"state":{"wakeAt":10}}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"clock","now":10,"ran":0,"start":{"v":1,"now":10,"type":"start","capabilities":[],"link":null,"seed":"CgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
@@ -1109,8 +1363,8 @@
           "expect": {"effects":[{"type":"start-job","job":{"id":"sync","kind":"request","input":{"url":"https://example.com/sync","method":"GET","headers":{},"retryable":false}}},{"type":"start-job","job":{"id":"before","kind":"file-write","input":{"path":"/draft","bytes":"e30="}}}]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"message","message":{"v":1,"now":4,"type":"life","state":"closing"}},
@@ -1330,7 +1584,7 @@
           "expect": {"effects":[{"type":"drop-brain"},{"type":"cancel-job","id":"a"}]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":4,"type":"device","change":"back"}},
+          "input": {"type":"message","message":{"v":1,"now":4,"type":"device","change":"network","value":"offline"}},
           "expect": {"effects":[]}
         },
         {
@@ -1343,7 +1597,7 @@
         },
         {
           "input": {"type":"reply","generation":2,"now":7,"reply":{"v":1,"jobs":[{"id":"a","kind":"file-read","input":{"path":"/log"}}]}},
-          "expect": {"effects":[{"type":"start-job","job":{"id":"a","kind":"file-read","input":{"path":"/log"}}},{"type":"send","message":{"v":1,"now":4,"type":"device","change":"back"}}]}
+          "expect": {"effects":[{"type":"start-job","job":{"id":"a","kind":"file-read","input":{"path":"/log"}}},{"type":"send","message":{"v":1,"now":4,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"reply","generation":2,"now":8,"reply":{"v":1}},
@@ -1506,7 +1760,7 @@
           "expect": {"effects":[{"type":"refuse-event","id":"add","event":"press"}]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"back"}},
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"network","value":"offline"}},
           "expect": {"effects":[]}
         },
         {
@@ -1529,8 +1783,8 @@
           "expect": {"effects":[]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"clock","now":9000,"ran":9000,"start":{"v":1,"now":9000,"type":"start","capabilities":[],"link":null,"seed":"19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19c=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
@@ -1656,8 +1910,8 @@
           "expect": {"effects":[]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"clock","now":5000,"ran":4999,"start":{"v":1,"now":5000,"type":"start","capabilities":[],"link":null,"seed":"5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+c=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
@@ -1699,8 +1953,8 @@
           "expect": {"effects":[]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"clock","now":4000,"ran":3996,"start":{"v":1,"now":4000,"type":"start","capabilities":[],"link":null,"seed":"6+vr6+vr6+vr6+vr6+vr6+vr6+vr6+vr6+vr6+vr6+s=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
@@ -1715,8 +1969,8 @@
           "expect": {"effects":[]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":3604002,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3604002,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":3604002,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3604002,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"clock","now":3611000,"ran":6900,"start":{"v":1,"now":3611000,"type":"start","capabilities":[],"link":null,"seed":"cnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnI=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
@@ -2166,8 +2420,8 @@
           "expect": {"effects":[{"type":"report"}]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":5,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":5,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"reply","generation":1,"now":6,"reply":{"v":1,"jobs":[{"id":"b","kind":"file-write","input":{"path":"/log","bytes":"e30="}}],"errandsDone":["push-1"]}},
@@ -2213,8 +2467,8 @@
           "expect": {"effects":[{"type":"start-job","job":{"id":"b","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":7,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":7,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":7,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":7,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"job-result","id":"b","generation":1,"answer":{"ok":false,"error":"damaged"},"now":8},
@@ -2279,8 +2533,8 @@
           "expect": {"effects":[]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"reply","generation":1,"now":4,"reply":{"v":1}},
@@ -2814,7 +3068,7 @@
         },
         {
           "input": {"type":"reply","generation":1,"now":6,"reply":{"v":1}},
-          "expect": {"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}],"state":{"phase":"background","lock":"released"}}
+          "expect": {"effects":[{"type":"lock","action":"release"},{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"},{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
         }
       ]
     },
@@ -3209,8 +3463,8 @@
           "expect": {"effects":[{"type":"start-job","job":{"id":"a","kind":"file-write","input":{"path":"/log","bytes":"e30="}}}]}
         },
         {
-          "input": {"type":"message","message":{"v":1,"now":4,"type":"device","change":"back"}},
-          "expect": {"effects":[{"type":"send","message":{"v":1,"now":4,"type":"device","change":"back"}}]}
+          "input": {"type":"message","message":{"v":1,"now":4,"type":"device","change":"network","value":"offline"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":4,"type":"device","change":"network","value":"offline"}}]}
         },
         {
           "input": {"type":"reply","generation":1,"now":5,"reply":{"v":1,"jobs":[{"id":"b","kind":"file-write","input":{"path":"/index","bytes":"e30="}}],"errandsDone":["push-1"]}},
