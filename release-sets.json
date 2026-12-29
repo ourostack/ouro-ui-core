@@ -17,15 +17,15 @@
       }
     },
     "windows": {
-      "tag": "v0.20.4",
+      "tag": "v0.20.5",
       "core": {
-        "core": "v1.17.24"
+        "core": "v1.17.25"
       }
     },
     "android": {
-      "tag": "v0.17.4",
+      "tag": "v0.17.5",
       "core": {
-        "core": "v1.17.24"
+        "core": "v1.17.25"
       }
     }
   },
@@ -34,8 +34,8 @@
     "kits": {
       "web": "v1.3.1439",
       "apple": "v1.26.0",
-      "windows": "v0.20.4",
-      "android": "v0.17.4"
+      "windows": "v0.20.5",
+      "android": "v0.17.5"
     }
   },
   "behind": []
