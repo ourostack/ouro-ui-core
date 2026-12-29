@@ -87,6 +87,22 @@ test("unknown action and nested field options name the nearest option", () => {
   assert.throws(() => defineAction({ ...base, input: { n: field.integer({ label: "N", description: "n", optinal: true } as never) } }), /input "n": optinal is not an option\. Fix: did you mean optional\?/);
   assert.throws(() => defineAction({ ...base, input: { n: field.integer({ label: "N", description: "n", maximum: 4 } as never) } }), /maximum is not an option\. Fix: did you mean max\?/);
   assert.throws(() => defineAction({ ...base, input: { group: field.group({ label: "Group", description: "g", protocolOnly: true, fields: { n: field.integer({ label: "N", description: "n", maximum: 4 } as never) } }) } }), /maximum is not an option/);
+  assert.throws(() => defineAction({ ...base, title: "Pin" } as never), /title is not an option\. Fix: drop title, or use one of id, /);
+  assert.throws(() => defineAction({ ...base, errors: [{ code: "gone", means: "It is gone.", fix: "List them.", hint: "x" }] } as never), /error "gone": hint is not an option/);
+  assert.throws(() => defineActions("pins", [], { tol: "pins" } as never), /tol is not an option\. Fix: did you mean tool\?/);
+});
+
+test("an option on a kind of field that doesn't take it is refused, wherever the field sits", () => {
+  const n = field.integer({ label: "N", description: "n", maxLength: 4 } as never);
+  assert.throws(() => defineAction({ ...base, input: { n } }), /input "n": maxLength is only for a string field, and this is an integer\. Fix: drop maxLength\./);
+  assert.throws(() => defineAction({ ...base, input: { list: field.list({ label: "List", description: "l", protocolOnly: true, of: n }) } }), /maxLength is only for a string field/);
+  assert.throws(() => defineAction({ ...base, input: { s: field.string({ label: "S", description: "s", max: 4 } as never) } }), /max is only for a number or integer field/);
+});
+
+test("a person-only how that starts a new sentence is refused, showing how the refusal would read", () => {
+  const pay = (how: string) => defineAction({ ...base, id: "pay_fine", consent: "person-only", personOnly: { reason: "Paying is the person's to do.", how } });
+  assert.throws(() => pay("Open Account and press Pay fine."), /"Ask the person, who does it Open Account and press Pay fine"\. Fix: .*with Pay in Account/);
+  assert.match(refusal(pay("with Pay fine in Account.")).summary, /who does it with Pay fine in Account\.$/);
 });
 
 test("defineActions refuses two actions that collide on any surface, naming both", () => {

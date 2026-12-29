@@ -59,11 +59,12 @@ if ("problems" in lowered) throw new Error(lowered.problems.map((p) => `${p.path
 ## Run it
 
 ```ts
-let run = startRun(lowered.fluid);                       // or carryRun(lowered.fluid, keptRun)
-const shown = renderFluid(lowered.fluid, data, run, Date.now()); // { tree, data, wakeAt? } or { problems }
+const { fluid } = lowered;
+let run = startRun(fluid);                               // or carryRun(fluid, keptRun)
+const shown = renderFluid(fluid, data, run, Date.now()); // { tree, data, wakeAt? } or { problems }
 // Draw shown.tree with your composed renderer and shown.data as its fields' data model.
 // A ViewButton press:      run = pressFluid(fluid, data, run, { on, value, from, anchor }, Date.now()).run
-// The platform's own back:  pressFluid(fluid, data, run, { on: "$back" }, Date.now())
+// The platform's own back:  run = pressFluid(fluid, data, run, { on: "$back" }, Date.now()).run
 // A field's answer at /@/…: run = writeFluid(fluid, run, pointer, value).run
 // Re-render at shown.wakeAt while a timer runs.
 ```

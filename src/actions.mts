@@ -178,7 +178,12 @@ export const field = Object.freeze({
 });
 const KINDS = Object.freeze(["string", "number", "integer", "boolean", "enum", "list", "group", "one-of"]);
 const STRUCTURED = Object.freeze(["list", "group", "one-of"]);
-const FIELD_OPTIONS = ["kind", "label", "description", "optional", "ask", "protocolOnly", "returned", "flag", "nullable", "wire", "arg", "maxLength", "pattern", "format", "entity", "multiline", "shownAs", "default", "min", "exclusiveMinimum", "max", "const", "values", "of", "minItems", "maxItems", "fields", "options", "combinator"];
+/** The options only some kinds take; `checkField` says where the rest belong, with a reason of their own. */
+const KIND_OPTIONS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  maxLength: ["string"], pattern: ["string"], format: ["string"], min: ["number", "integer"], max: ["number", "integer"], const: ["boolean"], values: ["enum"],
+  of: ["list"], minItems: ["list"], maxItems: ["list"], fields: ["group"], options: ["one-of"], combinator: ["one-of"],
+});
+const FIELD_OPTIONS = ["kind", "label", "description", "optional", "ask", "protocolOnly", "returned", "flag", "nullable", "wire", "arg", "entity", "multiline", "shownAs", "default", "exclusiveMinimum", ...Object.keys(KIND_OPTIONS)];
 const ACTION_OPTIONS = ["id", "consent", "label", "description", "agent", "when", "errors", "confirm", "input", "output", "personOnly", "reaches", "source", "cli", "opensApp", "destructive", "idempotent", "openInput", "names", "cliWords"];
 
 function optionDistance(a: string, b: string): number {
@@ -194,11 +199,12 @@ function optionDistance(a: string, b: string): number {
   return rows[a.length]![b.length]!;
 }
 
+/** Refuses an option nothing reads, naming the one it looks like: a misspelled `confirm` would ask the person something else. */
 function checkOptions(at: string, value: object, options: readonly string[]): void {
   for (const key of Object.keys(value)) {
     if (options.includes(key)) continue;
-    const nearest = options.reduce((best, option) => optionDistance(key, option) < optionDistance(key, best) ? option : best);
-    throw new Error(`${at}: ${key} is not an option. Fix: did you mean ${nearest}?`);
+    const near = options.map((option) => ({ option, distance: key.startsWith(option) ? 0 : optionDistance(key, option) })).reduce((best, next) => (next.distance < best.distance ? next : best));
+    throw new Error(`${at}: ${key} is not an option. Fix: ${near.distance <= key.length / 2 ? `did you mean ${near.option}?` : `drop ${key}, or use one of ${options.join(", ")}.`}`);
   }
 }
 const isStructured = (f: Field) => STRUCTURED.includes(f.kind);
@@ -233,7 +239,10 @@ export interface ActionError {
   fix: string;
 }
 
-/** Why only the person does it, said to the agent, and how the person does it. One line each. */
+/**
+ * Why only the person does it, said to the agent, and how the person does it. One line each. `how` finishes the words
+ * "Ask the person, who does it", so it starts in lower case: `with Pay in Account`.
+ */
 export interface PersonOnly {
   reason: string;
   how: string;
@@ -527,6 +536,9 @@ function checkDefault(at: string, f: Field, input: boolean): void {
 function checkField(at: string, f: Field, input: boolean, top: boolean): void {
   if (!KINDS.includes(f?.kind)) throw new Error(`${at}: has no kind. Fix: build it with field.string, field.number, field.integer, field.boolean, field.enum, field.list, field.group or field.oneOf.`);
   checkOptions(at, f, FIELD_OPTIONS);
+  for (const [key, kinds] of Object.entries(KIND_OPTIONS)) {
+    if ((f as unknown as Record<string, unknown>)[key] !== undefined && !kinds.includes(f.kind)) throw new Error(`${at}: ${key} is only for a ${kinds.join(" or ")} field, and this is ${f.kind === "integer" || f.kind === "enum" ? "an" : "a"} ${f.kind}. Fix: drop ${key}.`);
+  }
   if (!oneLine(f.label)) throw new Error(`${at}: label is empty or more than one line. Fix: the person's word for it, such as "Quantity".`);
   // A field's label names its input on every door a person meets: the form, the App Intent's parameter, the confirm sheet.
   const fieldNameFault = nameFault(f.label);
@@ -692,6 +704,7 @@ function checkErrors(at: string, errors: unknown): void {
     if (code === "person-only") throw new Error(`${at}: error code "person-only" is the person-only refusal's own, which core writes. Fix: another code, or consent "person-only".`);
     if (seen.has(code)) throw new Error(`${at}: error code "${code}" is listed twice. Fix: list each code once.`);
     seen.add(code);
+    checkOptions(`${at}: error "${code}"`, e, ["code", "means", "fix"]);
     for (const key of ["means", "fix"]) if (!oneLine(e[key])) throw new Error(`${at}: error "${code}": ${key} is empty or more than one line. Fix: write it in one line.`);
   }
 }
@@ -718,6 +731,8 @@ export function defineAction<const I extends Fields, const O extends Fields>(def
     if (!def.personOnly || !oneLine(def.personOnly.reason) || !oneLine(def.personOnly.how)) {
       throw new Error(`${at}: a person-only action needs personOnly, its reason and how, one line each. Fix: how completes "who does it", such as "with Pay in Account".`);
     }
+    checkOptions(`${at} personOnly`, def.personOnly, ["reason", "how"]);
+    if (/^\p{Lu}/u.test(def.personOnly.how.trim())) throw new Error(`${at}: personOnly's how starts a new sentence, and the agent is told "Ask the person, who does it ${sentence(def.personOnly.how)}". Fix: finish those words, such as "with Pay in Account".`);
   } else {
     if (def.personOnly !== undefined) throw new Error(`${at}: personOnly is only for consent "person-only". Fix: drop personOnly, or make the consent "person-only".`);
     if (def.reaches !== undefined && def.consent !== "write") throw new Error(`${at}: reaches is only for consent "write" or "person-only"; a consequential action reaches others already and a read reaches nobody. Fix: drop reaches.`);
@@ -748,6 +763,7 @@ export function defineAction<const I extends Fields, const O extends Fields>(def
 /** The set an app generates from. Ids, CLI words and derived names must be unique, so no two surfaces collide. */
 export function defineActions(name: string, actions: readonly Action[], options: { tool?: string } = {}): ActionSet {
   if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`action set ${JSON.stringify(name)}: the set name is lowercase words joined by -. Fix: such as "shopping".`);
+  checkOptions(`action set "${name}"`, options, ["tool"]);
   const tool = options.tool ?? name;
   if (!/^[a-z][a-z0-9-]*$/.test(tool)) throw new Error(`action set "${name}": tool is ${JSON.stringify(tool)}. Fix: the CLI's name, such as "shop".`);
   const seen = new Map<string, string>();

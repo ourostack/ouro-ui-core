@@ -94,10 +94,11 @@ import { readFileSync } from "node:fs";
 import { mcpAppResource, mcpAppToolMeta, mcpAppToolResult } from "../tools/ouro-actions/ouro-a2ui.mts";
 
 const ouroMcpAppHtml = readFileSync("a2ui/view.html", "utf8");
+const catalog = JSON.parse(readFileSync("a2ui/catalog.json", "utf8"));
 
 const card = mcpAppResource({ uri: "ui://kitchen/card", name: "Recipe card", html: ouroMcpAppHtml });  // listing + contents
 server.registerTool("show_recipe", { /* ... */ _meta: mcpAppToolMeta("ui://kitchen/card") }, async ({ recipe }) =>
-  mcpAppToolResult({ text: `Here is ${name}.`, catalog, messages }));       // validates, then puts the stream in structuredContent.a2ui
+  mcpAppToolResult({ text: `Here is ${recipe}.`, catalog, messages }));     // validates, then puts the stream in structuredContent.a2ui
 ```
 
 The view renders `structuredContent.a2ui` with Ouro HX. A server that builds Ouro's composed tree itself, with no A2UI, returns `mcpAppTreeResult({ text, catalog: loadCatalog(catalog), tree })` from `ouro-mcp-app.mts` instead, and the view draws `structuredContent.ouro` the same way (web's `OuroMcpApp` from the release after core 0.11.0). Either way, and when the person presses a button it calls that action's own MCP tool through the host (after they confirm, for a consequential one). If your cards show images from your own site, add that origin to the contents: `{ ...card.contents, _meta: { ui: { csp: { resourceDomains: ["https://kitchen.example.com"] } } } }`. Web's [`OuroMcpApp` docs](https://ui.ouroboros.bot/docs/ouro-mcp-app/) have the rest.
@@ -107,8 +108,11 @@ The view renders `structuredContent.a2ui` with Ouro HX. A server that builds Our
 When an agent prepares a consequential action in a chat, it asks with the same card every surface draws. Vendor `ouro-chat-approval.mts` beside `ouro-composed.mts` ([decision](../decisions/2026-11-22-chat-approval-cards.md)):
 
 ```ts
+import { readFileSync } from "node:fs";
+import { loadCatalog } from "./ouro-a2ui.mts";
 import { approvalCard, readApproval, telegramApproval } from "./ouro-chat-approval.mts";
 
+const catalog = loadCatalog(JSON.parse(readFileSync("a2ui/catalog.json", "utf8")));
 const card = approvalCard(catalog, "share_shopping_list", prepared, { id: approvalId });
 await bot.sendMessage(chatId, telegramApproval(card)); // or teamsApproval(card), or textApproval(card) for iMessage and SMS
 

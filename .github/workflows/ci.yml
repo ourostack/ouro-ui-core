@@ -75,8 +75,10 @@ jobs:
       - run: pnpm test
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - name: Run guide examples on the release they download
-        run: pnpm guides:check
+      - run: pnpm tokens
+      # By hand it also builds web's view from ouro-ui's newest release, as release.yml does after a release.
+      - name: The guides' commands and examples work on the files this commit builds
+        run: pnpm guides:check ${{ github.event_name == 'workflow_dispatch' && '--web' || '' }}
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Every projection of the fixture's actions matches its declaration
