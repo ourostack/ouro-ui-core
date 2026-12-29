@@ -21,7 +21,8 @@ export interface ComponentSpec {
   role: "control" | "label" | "group";
   properties: SpecProperty[];
   slots: { name: string; description: string; decorative?: boolean }[];
-  events: { name: string; description: string }[];
+  /** `value` holds the fields sent with it, when it sends any. */
+  events: { name: string; description: string; value?: Record<string, { type: "string" | "strings" | "boolean" | "number"; description: string }> }[];
   states: { name: string; description: string }[];
   tokens: Record<string, string>;
   metrics: Record<string, number>;

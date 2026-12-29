@@ -49,8 +49,7 @@ export function mcpAppTreeResult(args: { text: string; catalog: Catalog; tree: C
  * `applyTreeUpdate`, which also checks each id against the tree it draws and validates the tree it gives.
  */
 export function mcpAppTreeUpdateResult(args: { text: string; catalog: Catalog; update: TreeUpdate }) {
-  const catalogProblems = agentCatalogProblems(args.catalog);
-  const problems = catalogProblems.length ? catalogProblems : treeUpdateProblems(args.catalog, args.update);
+  const problems = treeUpdateProblems(args.catalog, args.update);
   if (problems.length) throw new Error(`the tree update doesn't validate: ${problems.map((p) => `${p.path} ${p.message}`).join("; ")}`);
   return {
     content: [{ type: "text" as const, text: args.text }],

@@ -40,6 +40,30 @@ export const components = {
 
 The catalog lists it, validation checks an agent's use of it as it checks HX's, and the app draws it with a renderer it registers. A local component's props are string, strings, boolean, enum, level, terms and children. It can't hold an action, an input or a path, because those carry consent and data, and it can't take HX's name or `ActionButton`. A catalog that names any other component is refused.
 
+### Your app's own screens
+
+This part is a preview: it can change without notice.
+
+A card is written by an agent, so it can hold only what a catalog lists. Your app's own code can draw its own screens from the same tree with `ouro-screen.mts`, vendored beside `ouro-composed.mts`. There a press goes to your code as an event, instead of to an action.
+
+```ts
+import { screenCatalog, screenEventProblems, screenTreeProblems } from "./ouro-screen.mts";
+
+const catalog = screenCatalog({
+  "App.Wheel": {
+    description: "A wheel that stops at one of its options.",
+    namedBy: "name",
+    props: {
+      name: { description: "What it picks.", required: true, type: { kind: "string" } },
+      options: { description: "The ids it can stop at.", required: true, type: { kind: "strings" } },
+    },
+    events: { pick: { description: "It came to rest.", value: { option: { description: "Where it stopped.", type: "string", names: "options" } } } },
+  },
+});
+```
+
+Your own parts are named `App.` and Ouro's `Screen.`. Neither can be in an agent's catalog, so a card can't draw a part of your app. Draw a tree only when `screenTreeProblems(catalog, tree)` is empty. Give your code an event only when `screenEventProblems(catalog, tree, event, pressed)` is empty; call it when the event's turn comes, with the newest tree. It refuses a press on something that has gone, is disabled, or is behind an open sheet, and one on an `exact` button that has changed since it was pressed. The rules are in [the decision](../decisions/2026-12-29-screen-components.md), and the cases a kit passes are in `standard/hx/composed/screens/`.
+
 ## 3. Validate what the agent wrote, before anything renders
 
 ```sh

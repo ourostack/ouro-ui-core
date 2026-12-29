@@ -216,8 +216,11 @@ export interface Catalog {
   actions: Record<string, CatalogAction>;
 }
 
-/** Screen parts are for an app's own screens, never an agent's card. */
-export function agentCatalogProblems(cat: Catalog): TreeProblem[] {
+/**
+ * The components an agent's catalog may never hold: a dot in a name means a part of an app's own screens
+ * (src/screen.mts), which a card could use to pretend to be the app. Whatever takes an agent's catalog checks it.
+ */
+export function agentCatalogProblems(cat: Pick<Catalog, "components">): TreeProblem[] {
   return Object.keys(cat.components)
     .filter((name) => name.includes("."))
     .map((name) => ({ path: `/components/${name}`, message: `${name} is a screen part, not for an agent's catalog. Fix: remove it from the agent's catalog.` }));
@@ -899,8 +902,6 @@ const replaceNode = (n: ComposedNode, by: ComposedNode): ComposedNode => (n.id =
  * object with them.
  */
 export function applyTreeUpdate(cat: Catalog, tree: ComposedNode, data: Json | undefined, update: unknown): { tree: ComposedNode; data: Json | undefined } | { problems: TreeProblem[] } {
-  const catalogProblems = agentCatalogProblems(cat);
-  if (catalogProblems.length) return { problems: catalogProblems };
   const shape = treeUpdateProblems(cat, update);
   if (shape.length) return { problems: shape };
   const given = validateTree(cat, tree);

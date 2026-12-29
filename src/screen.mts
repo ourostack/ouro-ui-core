@@ -1,0 +1,259 @@
+export const SCREEN_VERSION = 0;
+
+// Ouro's screen parts: what an app's own code may put on its own screen, and what each part tells the app a person did.
+// SCREEN_VERSION above is 0 while this is a preview: it can change without notice until an app has shipped with it on
+// iPhone, Android and the web. Decision: docs/decisions/2026-12-29-screen-components.md.
+//
+// Every name here has a dot: `Screen.` for Ouro's, `App.` for an app's own. No agent's catalog may hold one
+// (`agentCatalogProblems` in composed.mts), so an agent's card can never draw a part of the app around it.
+//
+// It imports only composed.mts. Apps vendor it from a release as `ouro-screen.mts`, beside `ouro-composed.mts`.
+
+import { COMPONENTS, INPUT_COMPONENTS, isObj, localComponentProblems, nameFault, own, PRESS_ORIGINS, tooNestedAt, validateTree, type ComponentSpec, type ComposedNode, type PressOrigin, type TreeProblem } from "./composed.mts";
+
+// ---------------------------------------------------------------------------------------------------------------
+// The parts
+// ---------------------------------------------------------------------------------------------------------------
+
+/** One field an event sends with it. */
+export interface ScreenEventField {
+  description: string;
+  type: "string" | "strings" | "boolean" | "number";
+  /** Its text names something on the screen now: "children" for the ids of the part's own children, or one of the part's `strings` props. */
+  names?: string;
+  /** With `names`, for `strings`: every one of them exactly once, as a new order is. */
+  all?: boolean;
+}
+
+export interface ScreenEvent {
+  description: string;
+  /** Every field it sends, all of them each time. Left out, it sends none. */
+  value?: Readonly<Record<string, ScreenEventField>>;
+}
+
+export interface ScreenPart extends ComponentSpec {
+  /** What a person can do to it, by name. Left out, it only shows things. */
+  events?: Readonly<Record<string, ScreenEvent>>;
+  /** The `string` prop a screen reader speaks for it, unless the node has an `@label`. A part with events has one. */
+  namedBy?: string;
+  /** While it is in the tree, everything outside it is behind it, as behind a sheet. The last one in the tree is on top. */
+  covers?: boolean;
+  /** Its events count only while it is just as the person saw it, as for a confirm question. A node's own `exact` prop asks for the same. */
+  exact?: boolean;
+}
+
+/** Ouro's own screen parts. One joins when web, Apple and Android all draw it; until then it is a preview. */
+export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.freeze({
+  "Screen.Button": {
+    description: "A control a person presses to do one thing, such as Add to list or Send.",
+    namedBy: "label",
+    props: {
+      label: { description: "The words on it, which are also its spoken name.", required: true, type: { kind: "string" } },
+      tone: { description: "The colour role, from the theme.", type: { kind: "enum", values: ["primary", "secondary", "destructive", "success", "warning"], default: "primary" } },
+      variant: { description: "Visual weight: solid fills with the tone, soft tints, outline draws the edge, plain draws text only.", type: { kind: "enum", values: ["solid", "soft", "outline", "plain"], default: "solid" } },
+      size: { description: "Height. Every size keeps a 44-point target on touch.", type: { kind: "enum", values: ["sm", "md", "lg"], default: "md" } },
+      disabled: { description: "Can't be pressed, and says so to assistive technology.", type: { kind: "boolean", default: false } },
+      busy: { description: "What it started is still running: it keeps its width and can't be pressed again.", type: { kind: "boolean", default: false } },
+      exact: { description: "A press counts only if the button hasn't changed since the person pressed it, such as Delete 3 photos.", type: { kind: "boolean", default: false } },
+    },
+    events: { press: { description: "A person pressed it." } },
+  },
+});
+
+/** Why an app's own screen parts can't join its screens, or an empty list when they can. */
+export function screenPartProblems(parts: unknown): string[] {
+  if (!isObj(parts)) return ["parts is an object of { name: spec }."];
+  const problems: string[] = [];
+  for (const [name, spec] of Object.entries(parts)) {
+    const at = `component ${name}`;
+    if (!/^App\.[A-Z][A-Za-z0-9]*$/.test(name)) problems.push(`${at}: a screen part of your own is named App. and then a capital letter, letters and digits, such as App.Wheel.`);
+    // The same rules an app's own card components follow, for everything but the name.
+    problems.push(...localComponentProblems({ AppPart: spec }).map((p) => p.replace("component AppPart", at)));
+    if (!isObj(spec) || !isObj(spec.props)) continue;
+    const props = spec.props;
+    const kindOf = (key: unknown): unknown => {
+      const prop = typeof key === "string" ? own(props, key) : undefined;
+      return isObj(prop) && isObj(prop.type) ? prop.type.kind : undefined;
+    };
+    for (const flag of ["covers", "exact"]) if (spec[flag] !== undefined && typeof spec[flag] !== "boolean") problems.push(`${at}: ${flag} is true or false.`);
+    if (spec.namedBy !== undefined && kindOf(spec.namedBy) !== "string") problems.push(`${at}: namedBy is one of its string props.`);
+    if (spec.events === undefined) continue;
+    if (!isObj(spec.events)) {
+      problems.push(`${at}: events is an object of { name: { description, value? } }.`);
+      continue;
+    }
+    if (spec.namedBy === undefined && Object.keys(spec.events).length) problems.push(`${at}: a person can use it, so namedBy says which prop a screen reader speaks.`);
+    for (const [event, e] of Object.entries(spec.events)) {
+      const there = `${at}: event ${event}`;
+      if (!/^[a-z][a-zA-Z]*$/.test(event) || event in Object.prototype) problems.push(`${there} starts with a lower-case letter, holds letters, and isn't a built-in such as constructor or toString.`);
+      if (!isObj(e) || typeof e.description !== "string" || !e.description) problems.push(`${there} is { description, value? }.`);
+      else if (e.value !== undefined && (!isObj(e.value) || !Object.keys(e.value).length)) problems.push(`${there}'s value is an object of { field: { description, type } }; leave it out when it sends nothing.`);
+      else for (const [key, f] of Object.entries(e.value ?? {})) {
+        const field = `${there}'s ${key}`;
+        if (!/^[a-z][a-zA-Z]*$/.test(key) || key in Object.prototype) problems.push(`${field} starts with a lower-case letter, holds letters, and isn't a built-in such as constructor or toString.`);
+        if (!isObj(f) || typeof f.description !== "string" || !f.description || !["string", "strings", "boolean", "number"].includes(f.type as string)) problems.push(`${field} is { description, type }, and its type is string, strings, boolean or number.`);
+        else {
+          if (f.names !== undefined && !((f.type === "string" || f.type === "strings") && kindOf(f.names) === (f.names === "children" ? "children" : "strings"))) problems.push(`${field} names children or one of its strings props, and is text or a list of text.`);
+          if (f.all !== undefined && (typeof f.all !== "boolean" || (f.all && (f.type !== "strings" || f.names === undefined)))) problems.push(`${field} can say all only for a list of text with names.`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+/** What a renderer needs to draw an app's own screens. It isn't a `Catalog`, so nothing that takes an agent's catalog takes it. */
+export interface ScreenCatalog {
+  screen: typeof SCREEN_VERSION;
+  components: Readonly<Record<string, ScreenPart>>;
+}
+
+/**
+ * HX's components that only show things, Ouro's screen parts, and the app's own `parts`. TextField, Checkbox and Select
+ * write to a card's data, which a screen doesn't have. It throws, naming every problem, when a part is wrong.
+ */
+export function screenCatalog(parts: Readonly<Record<string, ScreenPart>> = {}): ScreenCatalog {
+  const problems = screenPartProblems(parts);
+  if (problems.length) throw new Error(problems.join(" "));
+  const shown = Object.entries(COMPONENTS).filter(([name]) => !INPUT_COMPONENTS.includes(name));
+  return { screen: SCREEN_VERSION, components: Object.freeze({ ...Object.fromEntries(shown), ...SCREEN_COMPONENTS, ...parts }) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The tree
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Every problem in a screen's tree: what `validateTree` finds, an id used twice, and a part without a well-formed name.
+ * An empty list means it renders.
+ */
+export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeProblem[] {
+  // A screen has no actions: a press goes to the app's own code as an event.
+  const problems = validateTree({ catalogId: "screen", components: catalog.components, actions: {} }, tree);
+  // validateTree has said so; the walk below would exhaust the stack.
+  if (tooNestedAt(tree) !== undefined) return problems;
+  const seen = new Set<string>();
+  const visit = (n: unknown, at: string): void => {
+    // validateTree has said what is wrong with one that isn't a node.
+    if (!isObj(n) || typeof n.id !== "string" || typeof n.component !== "string" || !isObj(n.props) || !Array.isArray(n.children)) return;
+    if (seen.has(n.id)) problems.push({ path: `${at}/id`, message: `${JSON.stringify(n.id)} is another node's id. Fix: give each its own, and never one that meant something else.` });
+    seen.add(n.id);
+    const part = own(catalog.components, n.component);
+    if (part?.namedBy !== undefined) {
+      const words = own(n.props, part.namedBy);
+      const label = own(n.props, "@label");
+      if (typeof label === "string") {
+        // validateTree has checked the label itself. What it can't know is which words this part shows.
+        const fault = n.component.startsWith("Screen.") && typeof words === "string" && nameFault(label) === undefined ? nameFault(label, words) : undefined;
+        if (fault) problems.push({ path: `${at}/props/@label`, message: `@label ${fault}` });
+      } else if (typeof words === "string") {
+        const fault = nameFault(words);
+        if (fault) problems.push({ path: `${at}/props/${part.namedBy}`, message: `${part.namedBy} ${fault}` });
+      } else if (words === undefined && !part.props[part.namedBy]!.required) problems.push({ path: `${at}/props/${part.namedBy}`, message: `${n.component} needs ${part.namedBy} or an @label: a screen reader speaks it.` });
+    }
+    n.children.forEach((c, i) => visit(c, `${at}/children/${i}`));
+  };
+  visit(tree, "");
+  return problems;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The events
+// ---------------------------------------------------------------------------------------------------------------
+
+/** What a kit tells the app a person did. */
+export interface ScreenEventMessage {
+  /** The node's id. */
+  id: string;
+  event: string;
+  value?: Readonly<Record<string, string | readonly string[] | boolean | number>>;
+  /** How it arrived, for the app's record only. A program can send any of them, so it proves nothing. */
+  origin?: PressOrigin;
+}
+
+/** The nodes from the root to the one with this id, itself last. */
+function pathTo(node: ComposedNode, id: string): ComposedNode[] | undefined {
+  if (node.id === id) return [node];
+  for (const c of node.children) {
+    const rest = pathTo(c, id);
+    if (rest) return [node, ...rest];
+  }
+  return undefined;
+}
+
+/** The covering part on top: the last one in the tree, as the last drawn is above the rest. */
+function topCover(catalog: ScreenCatalog, node: ComposedNode): ComposedNode | undefined {
+  for (const c of [...node.children].reverse()) {
+    const found = topCover(catalog, c);
+    if (found) return found;
+  }
+  return own(catalog.components, node.component)?.covers ? node : undefined;
+}
+
+/** Whether two JSON values are the same, whatever order their keys are in. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => same(v, b[i]));
+  if (!isObj(a) || !isObj(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && same(a[k], b[k]));
+}
+
+/** Why a field's value is wrong for this node, or undefined. */
+function fieldFault(field: ScreenEventField, node: ComposedNode, v: unknown): string | undefined {
+  const texts = field.type === "string" ? [v] : v;
+  if (field.type === "boolean") return typeof v === "boolean" ? undefined : "is true or false.";
+  if (field.type === "number") return typeof v === "number" && Number.isFinite(v) ? undefined : "is a finite number.";
+  if (!Array.isArray(texts) || !texts.every((t) => typeof t === "string")) return field.type === "string" ? "is text." : "is a list of text.";
+  if (field.names === undefined) return undefined;
+  const given = field.names === "children" ? node.children.map((c) => c.id) : own(node.props, field.names);
+  const now = Array.isArray(given) ? given : [];
+  const gone = texts.find((t) => !now.includes(t));
+  if (gone !== undefined) return `names ${JSON.stringify(gone)}, which isn't there now.`;
+  if (field.all && (texts.length !== now.length || new Set(texts).size !== texts.length)) return "holds each one that is there now, once.";
+  return undefined;
+}
+
+/**
+ * Why an event doesn't count, or an empty list when it does. `tree` is the newest one that passed `screenTreeProblems`,
+ * read when the event's turn comes, after the app answered the one before. `pressed` is the node as it was drawn when
+ * the person acted; only an `exact` one needs it.
+ *
+ * A `change` counts on a field that is disabled or covered by now: those are words the person typed before it was. For
+ * the last `change` of a field that has gone, pass the last tree that held it.
+ */
+export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, event: unknown, pressed?: ComposedNode): TreeProblem[] {
+  const no = (path: string, message: string): TreeProblem[] => [{ path, message }];
+  if (!isObj(event) || typeof event.id !== "string" || typeof event.event !== "string") return no("", "An event is { id, event, value?, origin? }.");
+  const extra = Object.keys(event).find((k) => !["id", "event", "value", "origin"].includes(k));
+  if (extra !== undefined) return no(`/${extra}`, `An event has no ${extra}.`);
+  if (event.origin !== undefined && !(PRESS_ORIGINS as readonly unknown[]).includes(event.origin)) return no("/origin", `origin is one of ${PRESS_ORIGINS.join(", ")}.`);
+  const node = pathTo(tree, event.id)?.at(-1);
+  if (!node) return no("/id", `${JSON.stringify(event.id)} is no longer on the screen.`);
+  const part = own(catalog.components, node.component)!;
+  const declared = own(part.events ?? {}, event.event);
+  if (!declared) return no("/event", `${node.component} has no event ${JSON.stringify(event.event)}.`);
+
+  if (event.event !== "change") {
+    if (node.props.disabled === true) return no("/id", `${JSON.stringify(event.id)} is disabled.`);
+    if (node.component === "Screen.Button" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
+    const cover = topCover(catalog, tree);
+    if (cover && !pathTo(cover, node.id)) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
+  }
+
+  const fields = declared.value ?? {};
+  const value = event.value ?? {};
+  if (!isObj(value)) return no("/value", "value is an object of the event's fields.");
+  const stray = Object.keys(value).find((k) => own(fields, k) === undefined);
+  if (stray !== undefined) return no(`/value/${stray}`, `${event.event} has no ${stray}.`);
+  for (const [key, field] of Object.entries(fields)) {
+    const fault = fieldFault(field, node, own(value, key));
+    if (fault) return no(`/value/${key}`, `${key} ${fault}`);
+  }
+
+  if (part.exact || node.props.exact === true || pressed?.props.exact === true) {
+    if (!pressed) return no("/id", `${JSON.stringify(event.id)} is exact, so the kit says what the person pressed.`);
+    if (!same(pressed, node)) return no("/id", `${JSON.stringify(event.id)} changed after the person pressed it.`);
+  }
+  return [];
+}
