@@ -379,7 +379,8 @@ const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   if (host.lock === "held") for (const entry of host.inbox) {
     if (host.counted.includes(entry.id) && !(host.active?.type === "errand" && host.active.id === entry.id)) count(entry, -1, effects);
   }
-  host.counted = [];
+  // The errand it's still busy with keeps its count until the brain answers, so one brain never counts twice.
+  host.counted = host.counted.filter((id) => host.active?.type === "errand" && host.active.id === id);
   // Letting go also takes back a request that hasn't been met.
   if (host.lock !== "released") effects.push({ type: "lock", action: "release" });
   host.lock = "released";
@@ -697,7 +698,8 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
       const before = host.tree;
       host.lastWords = Object.fromEntries(Object.entries(host.lastWords).filter(([id]) => !holds(reply.tree!, id) || (before !== null && holds(before, id))));
       host.tree = clone(reply.tree);
-      effects.push({ type: "draw", tree: clone(reply.tree) });
+      // While the page for `store-in-use` is up, the screen waits for the lock.
+      if (!host.inUsePage) effects.push({ type: "draw", tree: clone(reply.tree) });
     }
     if (reply.focus !== undefined) {
       if (host.tree !== null && holds(host.tree, reply.focus)) effects.push({ type: "focus", id: reply.focus });

@@ -190,6 +190,8 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["errands-wait-after-a-bad-start", ` && !(host.active?.type === "errand" && host.active.id === entry.id)`, ""],
   ["links-kept-when-nobody-can-take-them", "host.activeCall.keepAs, 1)", "host.activeCall.keepAs)"],
   ["links-kept-when-nobody-can-take-them", `host.openedWith.tries++;`, "{}"],
+  ["errands-wait-after-a-bad-start", `host.counted = host.counted.filter((id) => host.active?.type === "errand" && host.active.id === id);`, "host.counted = [];"],
+  ["take-over-when-asked", `if (!host.inUsePage) effects.push({ type: "draw", tree: clone(reply.tree) });`, `effects.push({ type: "draw", tree: clone(reply.tree) });`],
 ];
 
 test("breaking any rule in the reference host fails a case that covers it", async () => {

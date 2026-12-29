@@ -2790,6 +2790,131 @@
       ]
     },
     {
+      "id": "try-given-back-later",
+      "description": "Time ran out while the brain was busy with an errand, so the try counted. The app comes back, and the brain answers: it can't finish yet. The app then lets go in good order, so the try is given back.",
+      "covers": ["errands-wait-after-a-bad-start","time-up-lets-go"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[{"id":"push-1","value":{}}]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"inBack":true},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":1,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":3,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"inbox","action":"count","entry":{"id":"push-1","value":{},"tries":1}},{"type":"send","message":{"v":1,"now":3,"type":"errand","id":"push-1","value":{}}}]}
+        },
+        {
+          "input": {"type":"time-up","now":4},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"life","state":"foreground"}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":6,"store":{"revision":1,"unprovedStarts":0,"inbox":[{"id":"push-1","value":{},"tries":1}]},"start":{"v":1,"now":6,"type":"start","capabilities":[],"link":null,"seed":"BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":7,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":5,"type":"life","state":"foreground"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":8,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":9,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":9,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":10,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"inbox","action":"count","entry":{"id":"push-1","value":{},"tries":0}},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        }
+      ]
+    },
+    {
+      "id": "one-brain-counts-once",
+      "description": "Time ran out while the brain was busy with an errand, so the try counted. The app comes back, and the same brain stops. That's still one brain.",
+      "covers": ["errands-wait-after-a-bad-start","time-up-lets-go"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[{"id":"push-1","value":{}}]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}},"inBack":true},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":1,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":3,"reply":{"v":1}},
+          "expect": {"effects":[{"type":"inbox","action":"count","entry":{"id":"push-1","value":{},"tries":1}},{"type":"send","message":{"v":1,"now":3,"type":"errand","id":"push-1","value":{}}}]}
+        },
+        {
+          "input": {"type":"time-up","now":4},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"life","state":"foreground"}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":6,"store":{"revision":1,"unprovedStarts":0,"inbox":[{"id":"push-1","value":{},"tries":1}]},"start":{"v":1,"now":6,"type":"start","capabilities":[],"link":null,"seed":"BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"brain-fault","generation":1,"now":7,"start":{"v":1,"now":7,"type":"start","capabilities":[],"link":null,"seed":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"drop-brain"},{"type":"fallback","reason":"brain-stopped"},{"type":"lock","action":"release"}],"state":{"phase":"fallback","lock":"released"}}
+        }
+      ]
+    },
+    {
+      "id": "late-screen-waits-behind-the-page",
+      "description": "Time ran out before the brain answered. The app comes back while another process has the lock, so the page says so. The late answer's screen waits, because presses would do nothing, and it shows when the lock comes.",
+      "covers": ["take-over-when-asked","time-up-lets-go"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":1,"now":1,"type":"start","capabilities":[],"link":null,"seed":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":1,"tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Add"},"children":[]}]}}},
+          "expect": {"effects":[{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Add"},"children":[]}]}}]}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":3,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":1,"now":3,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"time-up","now":4},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":1,"now":5,"type":"life","state":"foreground"}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-busy","now":6},
+          "expect": {"effects":[{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":7,"reply":{"v":1,"tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Add"},"children":[]},{"id":"clear","component":"Screen.Button","props":{"label":"Clear"},"children":[]}]}}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"lock-acquired","now":8,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":8,"type":"start","capabilities":[],"link":null,"seed":"CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"draw","tree":{"id":"root","component":"Stack","props":{},"children":[{"id":"add","component":"Screen.Button","props":{"label":"Add"},"children":[]},{"id":"clear","component":"Screen.Button","props":{"label":"Clear"},"children":[]}]}},{"type":"send","message":{"v":1,"now":5,"type":"life","state":"foreground"}}],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":9,"reply":{"v":1}},
+          "expect": {"effects":[]}
+        }
+      ]
+    },
+    {
       "id": "taken-over-tab-says-so-again",
       "description": "A tab let go for another one. Its wake comes, the other tab closes, and it does its work in the back. Then it lets go again and still says where the app is.",
       "covers": ["take-over-when-asked"],
