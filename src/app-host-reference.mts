@@ -43,6 +43,7 @@ export const REFERENCE_RULES = [
   "phone-fault-fallback",
   "persistent-failure-count",
   "foreground-only-watchdog",
+  "lossless-timestamps",
 ] as const;
 export type ReferenceRule = (typeof REFERENCE_RULES)[number];
 export type ReferencePlatform = "web" | "phone";

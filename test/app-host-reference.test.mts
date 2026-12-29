@@ -5,8 +5,12 @@ import {
   checkReferenceCases,
   createReferenceHost,
   createStart,
+  REFERENCE_RULES,
   replayReferenceCases,
   stepReferenceHost,
+  type ReferenceInput,
+  type ReferenceRule,
+  type ReferenceStep,
   type ReferenceCases,
 } from "../src/app-host-reference.mts";
 import { parseAppHostJson } from "../src/app-host.mts";
@@ -29,8 +33,125 @@ test("reference case checking detects changed expectations and missing coverage"
   assert.ok(checkReferenceCases(changed).some((problem) => problem.includes("serialized-message-order[0].effects")));
 
   const uncovered = structuredClone(cases);
-  uncovered.cases[0]!.covers = [];
+  for (const c of uncovered.cases) c.covers = c.covers.filter((rule) => rule !== "serialized-messages");
   assert.ok(checkReferenceCases(uncovered).some((problem) => problem === "coverage: no case covers serialized-messages"));
+});
+
+test("every reference rule has a case killed by a rule-specific regression", () => {
+  for (const rule of REFERENCE_RULES) {
+    const c = cases.cases.find((entry) => entry.covers.includes(rule));
+    assert.ok(c, `no case covers ${rule}`);
+    const transition = (host: Parameters<typeof stepReferenceHost>[0], input: ReferenceInput): ReferenceStep => {
+      let previous = structuredClone(host);
+      let testInput = structuredClone(input);
+      if (rule === "queued-message-order" && testInput.type === "reply" && previous.queue.length > 1) {
+        previous.queue.reverse();
+      }
+      if (rule === "persistent-failure-count" && testInput.type === "open" && testInput.failureHistory?.length) {
+        testInput.failureHistory = [];
+      }
+      if (rule === "persistent-failure-count" && testInput.type === "open") previous.failures = [];
+      if (rule === "foreground-only-watchdog" && testInput.type === "clock" && previous.active !== null && testInput.start) {
+        testInput.start = undefined;
+      }
+      if (rule === "wake-after-sleep" && testInput.type === "clock" && previous.phase === "background") {
+        previous.wakeAt = null;
+      }
+      if (rule === "lossless-timestamps" && testInput.type === "clock" && typeof testInput.now === "bigint") {
+        testInput.now--;
+      }
+
+      const result = structuredClone(stepReferenceHost(previous, testInput));
+      const send = result.effects.find((effect) => effect.type === "send");
+      switch (rule) {
+        case "serialized-messages":
+          if (send?.type === "send") send.message.v++;
+          break;
+        case "store-lock-conflict":
+          if (testInput.type === "open" && testInput.lock === "busy") {
+            result.effects = result.effects.filter((effect) => effect.type !== "offer-takeover");
+          }
+          break;
+        case "wait-and-resume-unchanged":
+          if (testInput.type === "lock-acquired" && host.loadedRevision === testInput.revision && send?.type === "send") {
+            send.message = { ...send.message, type: "wake" } as typeof send.message;
+          }
+          break;
+        case "restart-after-store-change":
+          if (testInput.type === "lock-acquired" && host.loadedRevision !== testInput.revision) result.host.generation--;
+          break;
+        case "inbox-write-before-delete":
+          if (testInput.type === "job-result") result.effects = result.effects.filter((effect) => !(effect.type === "inbox" && effect.action === "delete"));
+          break;
+        case "job-answer-once":
+          if (testInput.type === "job-result" && host.jobs.some((job) => job.job.id === testInput.id && job.state === "complete")) {
+            result.effects.push({
+              type: "send",
+              message: { v: 1, now: testInput.now, type: "answer", id: testInput.id, result: testInput.answer },
+              generation: host.generation,
+            });
+          }
+          break;
+        case "cancel-waiting-answer":
+          if (testInput.type === "reply" && !("unsupportedVersion" in testInput.reply) && testInput.reply.cancel?.length &&
+              send?.type === "send" && send.message.type === "answer") {
+            send.message.result = { ok: false, error: "timed-out" };
+          }
+          break;
+        case "timeout-drops-late-result":
+          if (testInput.type === "job-result" && host.jobs.some((job) => job.job.id === testInput.id &&
+              job.answer && !job.answer.ok && (job.answer.error === "cancelled" || job.answer.error === "timed-out"))) {
+            result.effects.push({
+              type: "send",
+              message: { v: 1, now: testInput.now, type: "answer", id: testInput.id, result: testInput.answer },
+              generation: host.generation,
+            });
+          }
+          break;
+        case "unknown-job-unsupported":
+          if (testInput.type === "reply" && !("unsupportedVersion" in testInput.reply) &&
+              testInput.reply.jobs?.some((job) => job.kind === "future.kind")) {
+            result.effects = result.effects.filter((effect) => !(effect.type === "send" && effect.message.type === "answer" &&
+              !effect.message.result.ok && effect.message.result.error === "unsupported"));
+          }
+          break;
+        case "wake-replaced":
+          if (testInput.type === "reply" && !("unsupportedVersion" in testInput.reply) &&
+              testInput.reply.wakeAt !== undefined && host.wakeAt !== null) result.host.wakeAt = host.wakeAt;
+          break;
+        case "wake-cleared":
+          if (testInput.type === "reply" && !("unsupportedVersion" in testInput.reply) &&
+              testInput.reply.wakeAt === undefined && host.wakeAt !== null) result.host.wakeAt = host.wakeAt;
+          break;
+        case "closing-writes-and-finish":
+          if (testInput.type === "reply" && result.host.phase === "closing") result.effects = result.effects.filter((effect) => effect.type !== "start-job");
+          break;
+        case "closing-cancels-open-jobs":
+          if (testInput.type === "reply" && result.host.phase === "closing") result.effects = result.effects.filter((effect) => effect.type !== "cancel-job");
+          break;
+        case "version-update-required":
+          if (testInput.type === "version-mismatch" || testInput.type === "reply") result.effects = result.effects.filter((effect) => effect.type !== "fallback");
+          break;
+        case "web-brain-restart-generation":
+          if (testInput.type === "brain-fault" && host.platform === "web") result.host.generation--;
+          break;
+        case "phone-fault-fallback":
+          if (testInput.type === "brain-fault" && host.platform === "phone") result.effects = result.effects.filter((effect) => effect.type !== "fallback");
+          break;
+        case "foreground-only-watchdog":
+        case "persistent-failure-count":
+        case "wake-after-sleep":
+        case "lossless-timestamps":
+        case "queued-message-order":
+          break;
+      }
+      return result;
+    };
+    const failures = checkReferenceCases(cases, transition);
+    const coveredIds = cases.cases.filter((entry) => entry.covers.includes(rule)).map((entry) => entry.id);
+    assert.ok(failures.some((failure) => coveredIds.some((id) => failure.startsWith(`${id}[`))),
+      `${rule} was not detected in ${coveredIds.join(", ")}: ${failures.join("\n")}`);
+  }
 });
 
 test("only a stopped start counts toward the repeated-start fallback", () => {

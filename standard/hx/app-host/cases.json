@@ -320,12 +320,27 @@
     {
       "id": "lossless-64-bit-timestamps",
       "description": "Timestamps immediately beyond JavaScript's safe-integer boundary remain exact on the wire and when a wake deadline is reached.",
-      "covers": ["wake-replaced"],
+      "covers": ["lossless-timestamps"],
       "initial": { "platform": "web" },
       "steps": [
         { "input": { "type": "open", "platform": "web", "now": 9007199254740993, "lock": "acquired", "revision": 1, "start": { "v": 1, "now": 9007199254740993, "type": "start", "capabilities": [], "link": null, "seed": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }, "expect": { "effects": [{ "type": "lock", "action": "acquire" }, { "type": "send", "message": { "v": 1, "now": 9007199254740993, "type": "start", "capabilities": [], "link": null, "seed": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }] } },
         { "input": { "type": "reply", "now": 9007199254740994, "reply": { "v": 1, "wakeAt": 9007199254740995 } }, "expect": { "effects": [], "state": { "wakeAt": 9007199254740995 } } },
         { "input": { "type": "clock", "now": 9007199254740995 }, "expect": { "effects": [{ "type": "send", "message": { "v": 1, "now": 9007199254740995, "type": "wake" } }], "state": { "wakeAt": null } } }
+      ]
+    },
+    {
+      "id": "event-waits-behind-job-answer",
+      "description": "A job answer already queued is delivered before a later device event, with only one message in flight.",
+      "covers": ["serialized-messages", "queued-message-order"],
+      "initial": { "platform": "web" },
+      "steps": [
+        { "input": { "type": "open", "platform": "web", "now": 1, "lock": "acquired", "revision": 1, "start": { "v": 1, "now": 1, "type": "start", "capabilities": [], "link": null, "seed": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }, "expect": { "effects": [{ "type": "lock", "action": "acquire" }, { "type": "send", "message": { "v": 1, "now": 1, "type": "start", "capabilities": [], "link": null, "seed": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }] } },
+        { "input": { "type": "reply", "now": 2, "reply": { "v": 1, "jobs": [{ "id": "read-a", "kind": "file-read", "input": { "path": "log" } }] } }, "expect": { "effects": [{ "type": "start-job", "job": { "id": "read-a", "kind": "file-read", "input": { "path": "log" } } }] } },
+        { "input": { "type": "message", "message": { "v": 1, "now": 3, "type": "device", "change": "network", "value": "offline" } }, "expect": { "effects": [{ "type": "send", "message": { "v": 1, "now": 3, "type": "device", "change": "network", "value": "offline" } }] } },
+        { "input": { "type": "job-result", "id": "read-a", "generation": 1, "answer": { "ok": true, "value": "e30=" }, "now": 4 }, "expect": { "effects": [] } },
+        { "input": { "type": "message", "message": { "v": 1, "now": 5, "type": "device", "change": "back" } }, "expect": { "effects": [] } },
+        { "input": { "type": "reply", "now": 6, "reply": { "v": 1 } }, "expect": { "effects": [{ "type": "send", "message": { "v": 1, "now": 4, "type": "answer", "id": "read-a", "result": { "ok": true, "value": "e30=" } } }] } },
+        { "input": { "type": "reply", "now": 7, "reply": { "v": 1 } }, "expect": { "effects": [{ "type": "send", "message": { "v": 1, "now": 5, "type": "device", "change": "back" } }] } }
       ]
     }
   ]

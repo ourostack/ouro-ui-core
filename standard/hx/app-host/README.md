@@ -1,6 +1,6 @@
 # App-host reference
 
-`cases.json` is a portable driver transcript: each case supplies inputs to the pure reference step and lists the effects and selected host state expected after each input. `checkReferenceCases` in `src/app-host-reference.mts` checks that the declared rule labels appear and replays every step; `test/app-host-reference.test.mts` checks the vector and detects expectation drift. The labels are not proof of rule-level sensitivity: there is no mutation test showing that breaking each individual rule fails its corresponding case.
+`cases.json` is a portable driver transcript: each case supplies inputs to the pure reference step and lists the effects and selected host state expected after each input. `checkReferenceCases` in `src/app-host-reference.mts` replays every step and checks that each rule has a case. `test/app-host-reference.test.mts` tests expectation drift and injects one regression per rule, requiring a covered case to fail each mutant.
 
 ## Boundaries and assumptions
 
