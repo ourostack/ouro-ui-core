@@ -203,8 +203,10 @@ function optionDistance(a: string, b: string): number {
 function checkOptions(at: string, value: object, options: readonly string[]): void {
   for (const key of Object.keys(value)) {
     if (options.includes(key)) continue;
-    const near = options.map((option) => ({ option, distance: key.startsWith(option) ? 0 : optionDistance(key, option) })).reduce((best, next) => (next.distance < best.distance ? next : best));
-    throw new Error(`${at}: ${key} is not an option. Fix: ${near.distance <= key.length / 2 ? `did you mean ${near.option}?` : `drop ${key}, or use one of ${options.join(", ")}.`}`);
+    const nearest = options.map((option) => ({ option, distance: optionDistance(key, option) })).reduce((best, next) => (next.distance < best.distance ? next : best));
+    // A longer word for an option, such as maximum for max, is too far to count as a misspelling.
+    const near = nearest.distance <= key.length / 2 ? nearest.option : options.find((option) => key.startsWith(option));
+    throw new Error(`${at}: ${key} is not an option. Fix: ${near ? `did you mean ${near}?` : `drop ${key}, or use one of ${options.join(", ")}.`}`);
   }
 }
 const isStructured = (f: Field) => STRUCTURED.includes(f.kind);

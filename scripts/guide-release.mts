@@ -64,7 +64,7 @@ const runExample = (path: string, before: string, example: string, after: string
 };
 
 /** Runs a `gh release download`, or copies the files it names from this build. */
-function download(line: string): void {
+function download(line: string, dir = TOOLS): void {
   if (options.released) {
     sh(`${line} --clobber`);
     const { version } = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"));
@@ -72,14 +72,14 @@ function download(line: string): void {
     return;
   }
   const patterns = [...line.matchAll(/--pattern '?([^' ]+)'?/g)].map((m) => m[1]!);
-  assert.ok(patterns.length && line.endsWith(`--dir ${TOOLS}`), `can't read the download command: ${line}`);
-  mkdirSync(at(TOOLS), { recursive: true });
+  assert.ok(patterns.length && line.endsWith(`--dir ${dir}`), `can't read the download command: ${line}`);
+  mkdirSync(at(dir), { recursive: true });
   const assets = Object.entries(readReleaseAssets());
   for (const pattern of patterns) {
     const matches = new RegExp(`^${pattern.replaceAll(".", "\\.").replaceAll("*", ".*")}$`);
     const found = assets.filter(([, name]) => matches.test(name));
     assert.ok(found.length, `no release file matches ${pattern}`);
-    for (const [path, name] of found) copyFileSync(join(repo, path), at(`${TOOLS}/${name}`));
+    for (const [path, name] of found) copyFileSync(join(repo, path), at(`${dir}/${name}`));
   }
 }
 
@@ -192,7 +192,10 @@ function followFluid(): void {
     assert.ok(call, `fluid.md no longer shows ${what}`);
     return call;
   };
-  runExample(`${TOOLS}/fluid-example.mts`, `
+  // In a folder of its own, with only the files this page names.
+  const names = [...new Set(guide.text.match(/ouro-[a-z0-9-]+\.mts/g))];
+  download(`gh release download --repo ourostack/ouro-ui-core ${names.map((name) => `--pattern ${name}`).join(" ")} --dir tools/fluid`, "tools/fluid");
+  runExample("tools/fluid/fluid-example.mts", `
     import { carryRun, patchFluid, pressFluid, renderFluid, startRun, writeFluid } from "./ouro-fluid.mts";
     const program = ${guide.example('"start": "cook"', "json")};
     const data = ${JSON.stringify(data)}, newBlock = { text: "Now: {/recipe/steps/@step/text}", id: "instruction" };

@@ -76,7 +76,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - run: pnpm tokens
-      # By hand it also builds web's view from ouro-ui's newest release, as release.yml does after a release.
+      # By hand it also builds web's view from ouro-ui's newest release.
       - name: The guides' commands and examples work on the files this commit builds
         run: pnpm guides:check ${{ github.event_name == 'workflow_dispatch' && '--web' || '' }}
         env:
@@ -158,6 +158,28 @@ jobs:
       - name: Type-check OuroTokens.swift in Swift 6 mode and check named tokens
         run: pnpm apple:check
 
+  guides:
+    # The newest release's own guides, on what their commands download. Not in Release: by then the release is out, so a failure there would be reported as a release that didn't go out.
+    name: guides on the newest release
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - id: newest
+        run: echo "tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.newest.outputs.tag }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm guides:check --released --web
+
   spec-kits:
     # Another repository's merge can make a note wrong; repair it on main's schedule, never on a pull request or a push.
     name: spec notes on the kits
@@ -189,7 +211,7 @@ jobs:
         run: node scripts/spec-kits.mts --check
 
   red-main:
-    needs: [attribution, parity, test, rust-ax-core, rust-advisories, apple, spec-kits]
+    needs: [attribution, parity, test, rust-ax-core, rust-advisories, apple, guides, spec-kits]
     if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5

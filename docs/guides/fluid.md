@@ -54,7 +54,7 @@ const lowered = compileFluid(catalog, program);
 if ("problems" in lowered) throw new Error(lowered.problems.map((p) => `${p.path} ${p.message}`).join("\n"));
 ```
 
-`loadCatalog` reads the A2UI guide's catalog JSON into the catalog `compileFluid` takes; vendor `ouro-a2ui.mts` beside `ouro-fluid.mts` and `ouro-composed.mts`. `compileFluid` refuses an unloaded catalog and anything it can't run, with its path: a block, modifier or component the catalog lacks, an action you didn't declare, a field an action doesn't take, a view, state or event the program lacks. Nothing is skipped quietly (checked by `test/fluid.test.mts`).
+`loadCatalog` reads the A2UI guide's catalog JSON into the catalog `compileFluid` takes; vendor `ouro-a2ui.mts` and `ouro-mcp-app.mts`, which it imports, beside `ouro-fluid.mts` and `ouro-composed.mts`. `compileFluid` refuses an unloaded catalog and anything it can't run, with its path: a block, modifier or component the catalog lacks, an action you didn't declare, a field an action doesn't take, a view, state or event the program lacks. Nothing is skipped quietly (checked by `test/fluid.test.mts`).
 
 ## Run it
 
