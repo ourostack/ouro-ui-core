@@ -60,6 +60,7 @@ import { renderSwatches } from "../src/swatches.mts";
 import { renderWindowsCs, renderWindowsXaml } from "../src/windows.mts";
 import { renderWeb } from "../src/web.mts";
 import { nameRuleCopies } from "./hx-names.mts";
+import { readReleaseAssets, releaseAssetProblems } from "./release-assets.mts";
 import { fluidSchema, fluidScript, readCases as readFluidCases, replayCase } from "./fluid-conformance.mts";
 
 const root = new URL("../", import.meta.url);
@@ -215,6 +216,9 @@ const manifest = {
   files: Object.fromEntries([...files].sort(([a], [b]) => a.localeCompare(b)).map(([path, text]) => [`dist/${path}`, createHash("sha256").update(text).digest("hex")])),
 };
 files.set("dist-manifest.json", JSON.stringify(manifest, null, 2) + "\n");
+// Every file built here is a download of its own, or in the zip on purpose, so a new one can't be left out of a release.
+const unreleased = releaseAssetProblems([...files.keys()].map((path) => `dist/${path}`), readReleaseAssets());
+if (unreleased.length) throw new Error(unreleased.join("\n"));
 
 for (const [path, text] of files) {
   const url = new URL(`dist/${path}`, root);

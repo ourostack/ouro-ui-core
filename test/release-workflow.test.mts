@@ -1,55 +1,64 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { readReleaseAssets, releaseAssetProblems, zipOnly } from "../scripts/release-assets.mts";
 
 const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-const assets = JSON.parse(readFileSync(new URL("../release-assets.json", import.meta.url), "utf8")) as Record<string, string>;
-const script = fileURLToPath(new URL("../scripts/release-assets.mjs", import.meta.url));
+const assets = readReleaseAssets();
+const built = [...Object.keys(assets), "dist/hx/components/button.spec.json", "dist/standard/hx/turn.md", "dist/web/presets.json"];
+const script = fileURLToPath(new URL("../scripts/release-assets.mts", import.meta.url));
 
+/** The files the README names anywhere, in its tables or its lists, that a release has only in its zip by mistake. */
 function missingReadmeFiles(text: string, files: Record<string, string>): string[] {
-  const section = text.split("`pnpm tokens` writes:\n")[1]?.split("\n## ")[0];
-  assert.ok(section, "README lists the files pnpm tokens writes");
-  const paths = [...section.matchAll(/`(dist\/[a-zA-Z0-9._/-]+\.(?:mts|json|js|css|swift|kt|cs|xaml|html))`/g)]
-    .map((match) => match[1]!);
-  assert.ok(paths.length > 0, "README lists individual dist files");
-  return [...new Set(paths.filter((path) => !(path in files)))];
+  const paths = [...text.matchAll(/\bdist\/[\w./-]+\.(?:mts|json|js|css|swift|kt|cs|xaml|html)\b/g)].map((match) => match[0]);
+  assert.ok(paths.length > 0, "README names individual dist files");
+  return [...new Set(paths.filter((path) => !(path in files) && !zipOnly(path)))];
 }
 
-test("every individual dist file in the README is a release asset", () => {
-  assert.deepEqual(missingReadmeFiles(readme, assets), []);
-  const names = Object.values(assets);
-  assert.equal(new Set(names).size, names.length, "release asset names must be unique");
-  assert.ok(Object.keys(assets).every((path) => /^dist\/[\w./-]+$/.test(path) && !path.split("/").includes("..")));
-  assert.ok(names.every((name) => /^[\w.-]+$/.test(name) && name !== "." && name !== ".."));
-});
+const attestsWhatItUploads = (text: string): boolean =>
+  /uses: actions\/attest-build-provenance@[0-9a-f]{40} # v\S+\n\s+with:\n\s+subject-path: release-assets\/\*\n/.test(text) &&
+  /gh release create [^\n]*\n\s+release-assets\/\*\n/.test(text);
 
-test("the README check catches either missing Turn file and a newly documented rule", () => {
-  for (const path of ["dist/hx/ouro-turn.mts", "dist/hx/turn.cases.json"]) {
-    const without = { ...assets };
-    delete without[path];
+test("every dist file the README names is a release asset", () => {
+  assert.deepEqual(missingReadmeFiles(readme, assets), []);
+  for (const path of ["dist/hx/ouro-turn.mts", "dist/hx/turn.cases.json", "dist/actions/ouro-actions-android.mts"]) {
+    const { [path]: _, ...without } = assets;
     assert.deepEqual(missingReadmeFiles(readme, without), [path]);
   }
-  assert.deepEqual(missingReadmeFiles(readme.replace("\n## What the components promise", "\n- `dist/hx/ouro-new.mts`\n\n## What the components promise"), assets), ["dist/hx/ouro-new.mts"]);
+  assert.deepEqual(missingReadmeFiles(`${readme}\n| A kit | \`dist/hx/ouro-new.mts\` |\n`, assets), ["dist/hx/ouro-new.mts"]);
+});
+
+test("the build refuses a release that leaves out, misplaces or renames any download", () => {
+  assert.deepEqual(releaseAssetProblems(built, assets), []);
+  for (const path of Object.keys(assets)) {
+    const { [path]: _, ...without } = assets;
+    assert.equal(releaseAssetProblems(built, without).length, 1, `${path} can be left out`);
+    assert.equal(releaseAssetProblems(built.filter((p) => p !== path), assets).length, 1, `${path} can go unbuilt`);
+    assert.equal(releaseAssetProblems(built, { ...assets, [path]: `new-${assets[path]}` }).length, 1, `${path} can be renamed`);
+  }
+  assert.equal(releaseAssetProblems([...built, "dist/hx/ouro-new.mts"], assets).length, 1);
+  assert.match(readFileSync(new URL("../scripts/build.mts", import.meta.url), "utf8"), /releaseAssetProblems\(\[\.\.\.files\.keys\(\)\]/);
 });
 
 test("the release stages, attests and uploads the same files, including the zip", () => {
-  assert.match(workflow, /rm -rf release-assets\n\s+mkdir release-assets\n\s+\(cd dist && zip -qr "\.\.\/release-assets\/ouro-ui-core-\$GITHUB_REF_NAME-dist\.zip" \.\)\n\s+node scripts\/release-assets\.mjs/);
-  assert.match(workflow, /uses: actions\/attest-build-provenance@[0-9a-f]{40} # v\S+\n\s+with:\n\s+subject-path: release-assets\/\*/);
-  assert.match(workflow, /gh release create [^\n]*\n\s+release-assets\/\*\n/);
+  assert.match(workflow, /rm -rf release-assets\n\s+mkdir release-assets\n\s+\(cd dist && zip -qr "\.\.\/release-assets\/ouro-ui-core-\$GITHUB_REF_NAME-dist\.zip" \.\)\n\s+node scripts\/release-assets\.mts\n/);
+  assert.ok(attestsWhatItUploads(workflow));
+  for (const narrower of ["release-assets/*.mts", "release-assets/*.json"]) {
+    assert.ok(!attestsWhatItUploads(workflow.replace("subject-path: release-assets/*", `subject-path: ${narrower}`)), narrower);
+  }
   assert.ok(workflow.indexOf("attest-build-provenance") < workflow.indexOf("gh release create"));
   assert.match(workflow, /^permissions:\n(?: {2}.*\n)*? {2}id-token: write\n/m);
   assert.match(workflow, /^permissions:\n(?: {2}.*\n)*? {2}attestations: write\n/m);
 });
 
-test("the staging script copies each manifest entry under its release name and fails for a missing source", () => {
+test("staging copies each file under its download name, and fails for a missing one", () => {
   const root = mkdtempSync(join(tmpdir(), "ouro-release-"));
   try {
-    copyFileSync(new URL("../release-assets.json", import.meta.url), join(root, "release-assets.json"));
     for (const source of Object.keys(assets)) {
       mkdirSync(dirname(join(root, source)), { recursive: true });
       writeFileSync(join(root, source), source);

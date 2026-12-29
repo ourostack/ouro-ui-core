@@ -37,7 +37,7 @@ jobs:
           rm -rf release-assets
           mkdir release-assets
           (cd dist && zip -qr "../release-assets/ouro-ui-core-$GITHUB_REF_NAME-dist.zip" .)
-          node scripts/release-assets.mjs
+          node scripts/release-assets.mts
       - name: Attest the release's files
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
