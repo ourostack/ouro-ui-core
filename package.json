@@ -32,6 +32,7 @@
     "a2ui:check": "node scripts/a2ui-conformance.mts --check",
     "fluid:generate": "node scripts/fluid-conformance.mts",
     "fluid:check": "node scripts/fluid-conformance.mts --check",
+    "guides:check": "node scripts/guide-release.mts",
     "fluid:sizes": "node scripts/fluid-conformance.mts --sizes"
   },
   "devDependencies": {

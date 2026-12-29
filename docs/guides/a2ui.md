@@ -8,10 +8,10 @@ Your agent writes [A2UI v1.0](https://github.com/a2ui-project/a2ui/blob/main/spe
 
 ## 1. Vendor the files
 
-From a [core release](https://github.com/ourostack/ouro-ui-core/releases) (0.7.0 or later), copy `ouro-composed.mts`, `ouro-mcp-app.mts`, `ouro-a2ui.mts`, `ouro-a2ui-catalog.mts` and `ouro-actions.mts` into one folder, and record the tag and each file's SHA-256 from `dist-manifest.json`. Never edit the copies. `ouro-composed.mts` imports nothing; the others import each other by those names. (Before 0.11.0, `ouro-a2ui.mts` stood alone.)
+From the latest [core release](https://github.com/ourostack/ouro-ui-core/releases), copy `ouro-composed.mts`, `ouro-mcp-app.mts`, `ouro-a2ui.mts`, `ouro-a2ui-catalog.mts` and `ouro-actions.mts` into one folder, and record the tag and each file's SHA-256 from `dist-manifest.json`. Never edit the copies. `ouro-composed.mts` imports nothing; the others import each other by those names.
 
 ```sh
-gh release download v0.11.0 --repo ourostack/ouro-ui-core --pattern 'ouro-a2ui*.mts' --pattern ouro-composed.mts --pattern ouro-mcp-app.mts --pattern ouro-actions.mts --pattern dist-manifest.json --dir tools/ouro-actions
+gh release download --repo ourostack/ouro-ui-core --pattern 'ouro-a2ui*.mts' --pattern ouro-composed.mts --pattern ouro-mcp-app.mts --pattern ouro-actions.mts --pattern dist-manifest.json --dir tools/ouro-actions
 ```
 
 ## 2. Generate your catalog from your actions

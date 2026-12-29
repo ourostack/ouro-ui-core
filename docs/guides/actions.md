@@ -6,10 +6,10 @@ You declare each action once in TypeScript. `ouro-actions.mts generate` writes i
 
 ## 1. Vendor the generator
 
-Take `ouro-actions.mts` and `actions.claims.json` from a [core release](https://github.com/ourostack/ouro-ui-core/releases) (0.6.1 or later; 0.6.0 lacks the intent options below), the way platforms take the Apple claims: copy them into your repository and record the release tag and each file's SHA-256 from the release's `dist-manifest.json` (`dist/actions/ouro-actions.mts`, `dist/ax/actions.claims.json`). Never edit the copies. It needs Node 22.18 or later and nothing else.
+Take `ouro-actions.mts` and `actions.claims.json` from the latest [core release](https://github.com/ourostack/ouro-ui-core/releases), the way platforms take the Apple claims: copy them into your repository and record the release tag and each file's SHA-256 from the release's `dist-manifest.json` (`dist/actions/ouro-actions.mts`, `dist/ax/actions.claims.json`). Never edit the copies. It needs Node 22.18 or later and nothing else.
 
 ```sh
-gh release download v0.6.1 --repo ourostack/ouro-ui-core --pattern ouro-actions.mts --pattern actions.claims.json --pattern dist-manifest.json --dir tools/ouro-actions
+gh release download --repo ourostack/ouro-ui-core --pattern ouro-actions.mts --pattern ouro-actions-tools.mts --pattern actions.claims.json --pattern dist-manifest.json --dir tools/ouro-actions
 ```
 
 ## 2. Declare
@@ -34,7 +34,15 @@ export const addShoppingListItem = defineAction({
   cli: "list add",                // optional; defaults to the id in kebab case
 });
 
-export default defineActions("shopping", [addShoppingListItem /* , ... */], { tool: "spoonjoy" });
+export const shareShoppingList = defineAction({
+  id: "share_shopping_list", consent: "consequential", label: "Share list",
+  description: "Share your shopping list.", agent: "Prepare sharing the shopping list.",
+  confirm: "Share your shopping list?", source: "https://example.com/sharing",
+  input: { recipient: field.string({ label: "Recipient", description: "Who to share with.", optional: true, arg: true, default: "family" }) },
+  output: {},
+});
+
+export default defineActions("shopping", [addShoppingListItem, shareShoppingList], { tool: "spoonjoy" });
 ```
 
 Choosing the consent class:
