@@ -222,7 +222,9 @@
         {"input":{"type":"message","message":{"v":1,"now":5,"type":"life","state":"foreground"}},"expect":{"effects":[{"type":"lock","action":"acquire"}]}},
         {"input":{"type":"back","now":6},"expect":{"effects":[]}},
         {"input":{"type":"lock-busy","now":1005},"expect":{"effects":[{"type":"fallback","reason":"store-in-use"},{"type":"offer-takeover"},{"type":"back-goes-to","to":"platform"}]}},
-        {"input":{"type":"lock-acquired","now":1006,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":5,"type":"life","state":"foreground"}},{"type":"back-goes-to","to":"brain"}]}}
+        {"input":{"type":"lock-acquired","now":1006,"store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":1,"now":9,"type":"start","capabilities":[],"link":null,"seed":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=","device":{"timeZone":"UTC","language":"en","network":"online","textSize":1,"reducedMotion":false}}},"expect":{"effects":[{"type":"send","message":{"v":1,"now":5,"type":"life","state":"foreground"}},{"type":"back-goes-to","to":"brain"}]}},
+        {"input":{"type":"reply","generation":1,"now":1007,"reply":{"v":1}},"expect":{"effects":[]}},
+        {"input":{"type":"back","now":1008},"expect":{"effects":[{"type":"send","message":{"v":1,"now":1008,"type":"device","change":"back"}}]}}
       ]
     },
     {
