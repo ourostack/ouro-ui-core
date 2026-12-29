@@ -26,8 +26,12 @@ export function parseAppHostJson(text: string): unknown {
   });
 }
 
-/** Serialize protocol JSON, emitting bigint values as exact JSON integer literals. */
+/** Serialize protocol JSON, emitting bigint values as exact JSON integer literals. Bytes throw: only `packAppHost` sends those. */
 export function stringifyAppHostJson(value: Json): string {
+  return stringify(value);
+}
+
+function stringify(value: unknown, bytesAs?: (bytes: Uint8Array) => string): string {
   const active = new Set<object>();
   const encode = (current: unknown, depth: number, inArray = false): string => {
     if (depth > 100) throw new TypeError("JSON exceeds 100 levels");
@@ -46,6 +50,7 @@ export function stringifyAppHostJson(value: Json): string {
       }
       return JSON.stringify(current);
     }
+    if (bytesAs && current instanceof Uint8Array) return bytesAs(current);
     if (active.has(current)) throw new TypeError("JSON contains a cycle");
     active.add(current);
     try {
@@ -58,6 +63,62 @@ export function stringifyAppHostJson(value: Json): string {
     }
   };
   return encode(value, 0);
+}
+
+/**
+ * A message or a reply on its way between a host and its brain. Bytes never go through the JSON: a field that holds them
+ * has their place in `bytes` instead, counted from 0. Move the arrays or copy them once, but never turn them into text.
+ */
+export interface AppHostPacket { json: string; bytes: Uint8Array[] }
+
+/** Packs a checked message or reply. Its bytes are listed in the order their fields come. */
+export function packAppHost(value: Message | Reply): AppHostPacket {
+  const bytes: Uint8Array[] = [];
+  return { json: stringify(value, (one) => String(bytes.push(one) - 1)), bytes };
+}
+
+const BYTE_FIELDS: Record<string, string> = { request: "body", "file-write": "bytes", "key-write": "bytes" };
+const BYTE_RESULTS = ["file-read", "key-read", "random"];
+// A place that isn't in the list stays a number, and the checks below refuse it as they do any wrong value.
+const fill = (holder: unknown, field: string, bytes: readonly Uint8Array[]): void => {
+  if (object(holder) && Object.hasOwn(holder, field) && typeof holder[field] === "number" && bytes[holder[field]]) holder[field] = bytes[holder[field]];
+};
+
+/** Reads a reply. What comes back is untrusted: give it to `replyProblems`. Throws when the text isn't JSON. */
+export function unpackAppHostReply({ json, bytes }: AppHostPacket): unknown {
+  const reply = parseAppHostJson(json);
+  if (object(reply) && Array.isArray(reply.jobs)) for (const one of reply.jobs) {
+    if (object(one) && typeof one.kind === "string" && Object.hasOwn(BYTE_FIELDS, one.kind)) fill(one.input, BYTE_FIELDS[one.kind]!, bytes);
+  }
+  return reply;
+}
+
+/** Reads a message, for a brain in JavaScript. An answer's bytes are found by the kind of the job it answers. */
+export function unpackAppHostMessage({ json, bytes }: AppHostPacket, answeredKind?: string): unknown {
+  const message = parseAppHostJson(json);
+  if (!object(message)) return message;
+  if (message.type === "start") fill(message, "seed", bytes);
+  if (message.type === "answer" && object(message.result)) {
+    if (answeredKind === "request") fill(message.result.value, "body", bytes);
+    else if (BYTE_RESULTS.includes(answeredKind ?? "")) fill(message.result, "value", bytes);
+  }
+  return message;
+}
+
+/** Reads a file of cases, where bytes are written `{"$bytes": "<base64>"}`. No message holds that: it's only for the cases. */
+export function parseAppHostCases(text: string): unknown {
+  const read = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(read);
+    if (!object(value)) return value;
+    if (typeof value.$bytes === "string") return Uint8Array.from(atob(value.$bytes), (c) => c.charCodeAt(0));
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, read(inner)]));
+  };
+  return read(parseAppHostJson(text));
+}
+
+/** Writes a value as the cases do. */
+export function stringifyAppHostCase(value: unknown): string {
+  return stringify(value, (bytes) => `{"$bytes":${JSON.stringify(btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join("")))}}`);
 }
 
 export interface DeviceState {
@@ -79,25 +140,25 @@ export type DeviceChange =
 
 type Envelope = { v: typeof APP_HOST_VERSION; now: Timestamp };
 export type Message =
-  | (Envelope & { type: "start"; capabilities: string[]; link: string | null; seed: string; device: DeviceState })
+  | (Envelope & { type: "start"; capabilities: string[]; link: string | null; seed: Uint8Array; device: DeviceState })
   // What a person did, once `screenEventProblems` has found nothing wrong with it. The host checks it when its turn comes.
   | (Envelope & { type: "event" } & ScreenEventMessage)
-  | (Envelope & { type: "answer"; id: string; result: { ok: true; value: Json } | { ok: false; error: JobError } })
+  | (Envelope & { type: "answer"; id: string; result: { ok: true; value: Json | Uint8Array | JobResults["request"] } | { ok: false; error: JobError } })
   | (Envelope & { type: "wake" })
   | (Envelope & { type: "errand"; id: string; value: Json })
   | (Envelope & { type: "life"; state: "foreground" | "background" | "closing" })
   | (Envelope & { type: "device" } & DeviceChange);
 
 export interface JobInputs {
-  request: { url: string; method: string; headers: Record<string, string>; body?: string } &
+  request: { url: string; method: string; headers: Record<string, string>; body?: Uint8Array } &
     ({ retryable: true; idempotencyKey: string } | { retryable: false; idempotencyKey?: string });
   "file-read": { path: string };
-  "file-write": { path: string; bytes: string };
+  "file-write": { path: string; bytes: Uint8Array };
   "file-delete": { path: string };
   "setting-read": { key: string };
   "setting-write": { key: string; value: Json };
   "key-read": { key: string };
-  "key-write": { key: string; bytes: string };
+  "key-write": { key: string; bytes: Uint8Array };
   random: { count: number };
   action: { name: string; input: Json };
 }
@@ -117,15 +178,15 @@ export const JOB_ERRORS_BY_KIND = {
 export const STORE_JOBS = ["file-write", "file-delete", "setting-write", "key-write"] as const satisfies readonly (keyof JobInputs)[];
 // The job id relates an answer to its kind; these are the successful values for each kind.
 export interface JobResults {
-  request: { status: number; headers: Record<string, string>; body: string };
-  "file-read": string;
+  request: { status: number; headers: Record<string, string>; body: Uint8Array };
+  "file-read": Uint8Array;
   "file-write": null;
   "file-delete": null;
   "setting-read": Json;
   "setting-write": null;
-  "key-read": string;
+  "key-read": Uint8Array;
   "key-write": null;
-  random: string;
+  random: Uint8Array;
   action: Json;
 }
 export type JobAnswer<K extends keyof JobResults> = Envelope & {
@@ -178,18 +239,8 @@ const count: Check = (v, p, e) => { if (typeof v !== "number" || !Number.isSafeI
 const oneOf = (...values: readonly unknown[]): Check => (v, p, e) => {
   if (!values.includes(v)) problem(e, p, `expected ${values.map(String).join(" or ")}`);
 };
-const bytes: Check = (v, p, e) => {
-  if (typeof v !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(v) ||
-      (typeof v === "string" && ((v.endsWith("==") && !"AQgw".includes(v[v.length - 3] ?? "")) ||
-        (v.endsWith("=") && !v.endsWith("==") && !"AEIMQUYcgkosw048".includes(v[v.length - 2] ?? ""))))) {
-    problem(e, p, "expected canonical base64");
-  }
-};
-const seed: Check = (v, p, e) => {
-  const before = e.length;
-  bytes(v, p, e);
-  if (e.length === before && (typeof v !== "string" || v.length !== 44 || !v.endsWith("="))) problem(e, p, "expected 32 bytes");
-};
+const bytes: Check = (v, p, e) => { if (!(v instanceof Uint8Array)) problem(e, p, "expected bytes"); };
+const seed: Check = (v, p, e) => { if (!(v instanceof Uint8Array) || v.length !== 32) problem(e, p, "expected 32 bytes"); };
 const array = (check: Check): Check => (v, p, e) => {
   if (!Array.isArray(v)) return problem(e, p, "expected an array");
   v.forEach((item, index) => check(item, `${p}[${index}]`, e));
@@ -205,14 +256,14 @@ const shape = (required: Record<string, Check>, optional: Record<string, Check> 
 };
 
 // Check values before inspecting them: cycles, non-JSON values and excessively deep input must not reach the walks below.
-const json: Check = (root, path, problems) => {
+const jsonWith = (allowsBytes: boolean): Check => (root, path, problems) => {
   const active = new Set<object>();
   const stack: { value: unknown; path: string; depth: number; exit?: boolean }[] = [{ value: root, path, depth: 0 }];
   while (stack.length) {
     const item = stack.pop()!;
     const v = item.value;
     if (item.exit) { active.delete(v as object); continue; }
-    if (v === null || typeof v === "string" || typeof v === "boolean") continue;
+    if (v === null || typeof v === "string" || typeof v === "boolean" || (allowsBytes && v instanceof Uint8Array)) continue;
     if (typeof v === "bigint") {
       if (v < INT64_MIN || v > INT64_MAX) problem(problems, item.path, "expected a signed 64-bit JSON integer");
       continue;
@@ -236,6 +287,10 @@ const json: Check = (root, path, problems) => {
   }
 };
 
+const json = jsonWith(false);
+/** What a whole message may hold before anyone knows its shape. The check on each field then says where bytes belong. */
+const jsonOrBytes = jsonWith(true);
+
 const anObject: Check = (v, p, e) => { if (!object(v)) problem(e, p, "expected an object"); };
 
 const device = shape({ timeZone: text, language: text, network: oneOf("online", "offline"), textSize: positive, reducedMotion: bool });
@@ -246,7 +301,7 @@ const changes: Record<string, Check> = {
 };
 const result: Check = (v, p, e) => {
   if (!object(v)) return problem(e, p, "expected an object");
-  if (v.ok === true) shape({ ok: oneOf(true), value: json })(v, p, e);
+  if (v.ok === true) shape({ ok: oneOf(true), value: jsonOrBytes })(v, p, e);
   else if (v.ok === false) shape({ ok: oneOf(false), error: oneOf(...JOB_ERRORS) })(v, p, e);
   else problem(e, `${p}.ok`, "expected a boolean");
 };
@@ -299,7 +354,7 @@ const unique: Check = (v, p, e) => {
 /** With the originating job, an answer's id and successful value are checked against that job too. */
 export function messageProblems(value: unknown, originatingJob?: Job | UnknownJob): string[] {
   const problems: string[] = [];
-  json(value, "$", problems);
+  jsonOrBytes(value, "$", problems);
   if (problems.length) return problems;
   if (!object(value)) return ["$: expected an object"];
   switch (value.type) {
@@ -312,14 +367,13 @@ export function messageProblems(value: unknown, originatingJob?: Job | UnknownJo
             !(JOB_ERRORS_BY_KIND[originatingJob.kind as keyof JobInputs] as readonly unknown[]).includes(value.result.error)) {
           problem(problems, "$.result.error", "not a failure for this job kind");
         }
-        if (object(value.result) && value.result.ok === true && Object.hasOwn(value.result, "value") &&
-            Object.hasOwn(jobResults, originatingJob.kind)) {
-          jobResults[originatingJob.kind as keyof JobResults](value.result.value, "$.result.value", problems);
-          if (originatingJob.kind === "random" && object(originatingJob.input) &&
-              typeof originatingJob.input.count === "number" && typeof value.result.value === "string") {
-            const encoded = value.result.value;
-            const length = encoded.length / 4 * 3 - (encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0);
-            if (length !== originatingJob.input.count) problem(problems, "$.result.value", "does not match the requested byte count");
+        if (object(value.result) && value.result.ok === true && Object.hasOwn(value.result, "value")) {
+          const got = value.result.value;
+          const check = Object.hasOwn(jobResults, originatingJob.kind) ? jobResults[originatingJob.kind as keyof JobResults] : json;
+          check(got, "$.result.value", problems);
+          if (originatingJob.kind === "random" && object(originatingJob.input) && got instanceof Uint8Array &&
+              typeof originatingJob.input.count === "number" && got.length !== originatingJob.input.count) {
+            problem(problems, "$.result.value", "does not match the requested byte count");
           }
         }
       }
@@ -353,7 +407,7 @@ export function replyProblems(value: unknown): string[] {
     const { tree: _tree, ...rest } = value;
     value = rest;
   }
-  json(value, "$", problems);
+  jsonOrBytes(value, "$", problems);
   if (problems.length) return problems;
   if (object(value) && Object.hasOwn(value, "unsupportedVersion")) {
     shape({ v: oneOf(APP_HOST_VERSION), unsupportedVersion: count })(value, "$", problems);

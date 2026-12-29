@@ -15,9 +15,9 @@ import {
   type ReferenceRule,
   type ReferenceTransition,
 } from "../src/app-host-reference.mts";
-import { parseAppHostJson, stringifyAppHostJson, type Json } from "../src/app-host.mts";
+import { parseAppHostCases, stringifyAppHostCase } from "../src/app-host.mts";
 
-const cases = parseAppHostJson(
+const cases = parseAppHostCases(
   readFileSync(new URL("../standard/hx/app-host.cases.json", import.meta.url), "utf8"),
 ) as unknown as ReferenceCases;
 const source = readFileSync(new URL("../src/app-host-reference.mts", import.meta.url), "utf8");
@@ -237,7 +237,7 @@ test("breaking any rule in the reference host fails a case that covers it", asyn
 });
 
 const run = (...inputs: ReferenceInput[]) => inputs.reduce((step, input) => stepReferenceHost(step.host, input), { host: createReferenceHost(), effects: [] as ReturnType<typeof stepReferenceHost>["effects"] });
-const start = (now: number) => createStart(now, Buffer.alloc(32, now).toString("base64"));
+const start = (now: number) => createStart(now, new Uint8Array(32).fill(now));
 const open: ReferenceInput = { type: "open", platform: "phone", now: 1, lock: "acquired", store: { revision: 1, unprovedStarts: 0, inbox: [] }, start: start(1) };
 const press: ReferenceInput = {
   type: "event", message: { v: 1, now: 9, type: "event", id: "add", event: "press" },
@@ -322,7 +322,7 @@ test("no order of events breaks what must always hold", () => {
     let sent: { call?: string } = {}, had: string[] = [];
     const landed = new Set<string>(), savesOf = new Map<string, string[]>(), history: string[] = [];
     const take = (input: ReferenceInput): void => {
-      history.push(stringifyAppHostJson(input as unknown as Json));
+      history.push(stringifyAppHostCase(input));
       const why = (what: string): string => `seed ${seed}: ${what}\n${history.join("\n")}`;
       const before = host;
       if (input.type === "open") front = !input.inBack;
@@ -394,7 +394,7 @@ test("no order of events breaks what must always hold", () => {
         if (!front) assert.ok(jobs.length > 0, why("an app in the back holds the lock for nothing"));
       }
     };
-    const begin = (): ReturnType<typeof start> => createStart(now, Buffer.alloc(32, now % 251).toString("base64"));
+    const begin = (): ReturnType<typeof start> => createStart(now, new Uint8Array(32).fill(now % 251));
     const calls: string[] = [], where = pick(4) ? {} : { inBack: true };
     // The system ends a phone's app without a word, now and then, and what only it knew is gone.
     const relaunch = (): void => {
@@ -434,13 +434,13 @@ test("no order of events breaks what must always hold", () => {
           if (how === 0) { take({ type: "job-timeout", id: job.id, generation: job.generation, now }); break; }
           jobs.splice(jobs.indexOf(job), 1);
           if (how > 1 && job.save) { store.revision++; landed.add(`${job.generation}/${job.id}`); }
-          take({ type: "job-result", id: job.id, generation: job.generation, now, answer: how === 1 ? { ok: false, error: "refused" } : { ok: true, value: job.save ? null : { status: 200, headers: {}, body: "" } } });
+          take({ type: "job-result", id: job.id, generation: job.generation, now, answer: how === 1 ? { ok: false, error: "refused" } : { ok: true, value: job.save ? null : { status: 200, headers: {}, body: new Uint8Array() } } });
         } break;
         default: if (host.active !== null) {
           if (!pick(12)) { take({ type: "reply", generation: host.generation, now, reply: [7, { v: 1, jobs: 3 }, { v: 2 }][pick(3)] }); break; }
           const ids = Array.from({ length: pick(3) }, () => `job-${next++}`);
           const asked = ids.map((id) => pick(2)
-            ? { id, kind: "file-write", input: { path: "/log", bytes: pick(6) ? "e30=" : "no" } }
+            ? { id, kind: "file-write", input: { path: "/log", bytes: pick(6) ? new Uint8Array(2) : "no" } }
             : { id, kind: "request", input: { url: "https://example.com", method: "GET", headers: {}, retryable: false }, ...(pick(3) ? {} : { finish: true }) });
           const done = host.given.filter(() => pick(2));
           for (const id of [...done, ...(sent.call ? [sent.call] : [])]) {

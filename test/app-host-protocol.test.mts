@@ -10,10 +10,11 @@ import {
 } from "../src/app-host.mts";
 import { screenCatalog } from "../src/screen.mts";
 
+const a = new Uint8Array([97]);
 const envelope = { v: APP_HOST_VERSION, now: 0 };
 const start: Message = {
   ...envelope, type: "start", capabilities: ["request", "file-write"], link: null,
-  seed: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  seed: new Uint8Array(32),
   device: { timeZone: "UTC", language: "en", network: "online", textSize: 1, reducedMotion: false },
 };
 
@@ -41,14 +42,14 @@ test("accepts each concrete job and unknown kinds for unsupported answers", () =
   const reply: Reply = {
     v: APP_HOST_VERSION, wakeAt: 123, focus: "button", say: "Ready", cancel: ["old"],
     jobs: [
-      { id: "1", kind: "request", input: { url: "https://example.test", method: "POST", headers: {}, body: "YQ==", retryable: true, idempotencyKey: "once" } },
+      { id: "1", kind: "request", input: { url: "https://example.test", method: "POST", headers: {}, body: a, retryable: true, idempotencyKey: "once" } },
       { id: "2", kind: "file-read", input: { path: "log" } },
-      { id: "3", kind: "file-write", input: { path: "log", bytes: "YQ==" }, finish: true },
+      { id: "3", kind: "file-write", input: { path: "log", bytes: a }, finish: true },
       { id: "4", kind: "file-delete", input: { path: "log" } },
       { id: "5", kind: "setting-read", input: { key: "theme" } },
       { id: "6", kind: "setting-write", input: { key: "theme", value: "dark" } },
       { id: "7", kind: "key-read", input: { key: "secret" } },
-      { id: "8", kind: "key-write", input: { key: "secret", bytes: "YQ==" } },
+      { id: "8", kind: "key-write", input: { key: "secret", bytes: a } },
       { id: "9", kind: "random", input: { count: 32 } },
       { id: "10", kind: "action", input: { name: "save", input: {} } },
       { id: "11", kind: "App.custom", input: { value: 3 } },
@@ -61,7 +62,7 @@ test("accepts each concrete job and unknown kinds for unsupported answers", () =
 test("rejects malformed envelopes, seeds, answers, and screen shapes", () => {
   for (const input of [
     { ...start, v: 2 }, { ...start, now: 0.5 }, { ...start, now: Number.MAX_SAFE_INTEGER + 1 },
-    { ...start, seed: "YQ==" }, { ...start, seed: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB=" },
+    { ...start, seed: new Uint8Array(31) }, { ...start, seed: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" },
     { ...start, device: { ...start.device, textSize: 0 } },
     { ...envelope, type: "answer", id: "j", result: { ok: true } },
     { ...envelope, type: "answer", id: "j", result: { ok: false, error: "other" } },
@@ -91,11 +92,12 @@ test("parses and serializes signed 64-bit timestamps without rounding", () => {
   assert.ok(replyProblems({ v: 1, wakeAt: INT64_MAX + 1n }).length > 0);
   assert.ok(messageProblems(JSON.parse(raw)).length > 0);
   assert.throws(() => stringifyAppHostJson({ now: Number.MAX_SAFE_INTEGER + 1 } as never));
+  assert.throws(() => stringifyAppHostJson({ bytes: a } as never));
 });
 
 test("rejects invalid job inputs, duplicate ids and invalid JSON", () => {
   const invalid = [
-    { jobs: [{ id: "a", kind: "file-write", input: { path: "log", bytes: "YR==" } }] },
+    { jobs: [{ id: "a", kind: "file-write", input: { path: "log", bytes: "YQ==" } }] },
     { jobs: [{ id: "a", kind: "file-write", input: { path: "log" } }] },
     { jobs: [{ id: "a", kind: "random", input: { count: 0 } }] },
     { jobs: [{ id: "a", kind: "request", input: { url: "x", method: "GET", headers: { h: 1 }, retryable: false } }] },
@@ -116,14 +118,14 @@ test("rejects invalid job inputs, duplicate ids and invalid JSON", () => {
 test("checks successful answer values against their originating jobs", () => {
   const answer = (value: unknown) => ({ ...envelope, type: "answer", id: "a", result: { ok: true, value } });
   const checks = [
-    [{ id: "a", kind: "request", input: {} }, { status: 200, headers: {}, body: "YQ==" }, { status: 700, headers: {}, body: "" }],
-    [{ id: "a", kind: "file-read", input: {} }, "YQ==", "YR=="],
-    [{ id: "a", kind: "key-read", input: {} }, "YQ==", 1],
+    [{ id: "a", kind: "request", input: {} }, { status: 200, headers: {}, body: a }, { status: 200, headers: {}, body: "YQ==" }],
+    [{ id: "a", kind: "file-read", input: {} }, a, "YQ=="],
+    [{ id: "a", kind: "key-read", input: {} }, a, 1],
     [{ id: "a", kind: "file-write", input: {} }, null, true],
     [{ id: "a", kind: "file-delete", input: {} }, null, false],
     [{ id: "a", kind: "setting-write", input: {} }, null, {}],
     [{ id: "a", kind: "key-write", input: {} }, null, ""],
-    [{ id: "a", kind: "random", input: { count: 1 } }, "YQ==", "YWI="],
+    [{ id: "a", kind: "random", input: { count: 1 } }, a, new Uint8Array(2)],
   ] as const;
   for (const [job, good, bad] of checks) {
     assert.deepEqual(messageProblems(answer(good), job), [], job.kind);
@@ -131,6 +133,7 @@ test("checks successful answer values against their originating jobs", () => {
     assert.notDeepEqual(messageProblems({ ...answer(good), id: "other" }, job), [], job.kind);
   }
   assert.deepEqual(messageProblems(answer({ arbitrary: true }), { id: "a", kind: "App.custom", input: null }), []);
+  assert.notDeepEqual(messageProblems(answer(a), { id: "a", kind: "App.custom", input: null }), [], "an app's own job is plain JSON");
 });
 
 test("checks each job's allowed failures when its kind is known", () => {

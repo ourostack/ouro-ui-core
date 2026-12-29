@@ -9,7 +9,8 @@
 - `parts`, at the top of the file, is the app's own screen parts. Give them to `screenCatalog` before the first case.
 - `input` is what happened. `expect.effects` is everything the host does about it, in order. An empty list means it does nothing yet.
 - `expect.state` lists what else changed in that step. `phase`, `revision` and `generation` are the reference's own names, so a kit may skip it; the effects are what count.
-- Read and write the file with `parseAppHostJson` and `stringifyAppHostJson` from `src/app-host.mts`. Times are signed 64-bit whole numbers (§4), and `JSON.parse` rounds some of them.
+- Read the file with `parseAppHostCases` from `src/app-host.mts`, or do what it does. Times are signed 64-bit whole numbers (§4), and `JSON.parse` rounds some of them. Bytes are written `{"$bytes": "<base64>"}`, only in this file: turn each into your language's own bytes as you read it.
+- `packets` says how messages and replies travel (§4). `value` is the whole thing, `json` and `bytes` are the two halves, and `bytes` is in base64. Reading the halves gives `value`, and packing `value` gives the halves. With `"only": "reads"`, just the reading counts. With `"only": "refused"`, what was read then has to fail its check. `answers` is the kind of the job an answer is for, because that says which field holds bytes.
 
 | Input | What happened |
 |---|---|
