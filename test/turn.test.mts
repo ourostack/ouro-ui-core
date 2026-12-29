@@ -20,7 +20,7 @@ test("a comparison that finds nothing wrong can still find something wrong", () 
 });
 
 /** The shipped wheel steps the coast every 8 ms before taking the nearest stop. */
-function shipped(rotation: number, speed: number, count: number): number {
+function shipped(rotation: number, speed: number): number {
   const dt = 0.008;
   let v = Math.max(-2400, Math.min(2400, speed));
   while (Math.abs(v) > 40) {
@@ -37,7 +37,7 @@ test("the exact coast stays within half a step of the shipped wheel, and agrees 
       const from = (speed * 7) % 360;
       const { rest, stopsAt } = release({ rotation: from, speed, angle: 0, at: 0 }, 0, count);
       const step = 360 / count;
-      const stepped = shipped(from, speed, count);
+      const stepped = shipped(from, speed);
       const bound = Math.min(Math.abs(speed), 2400) * 0.008 / 2 + 0.2;
       assert.ok(Math.abs(stopsAt - stepped) <= bound, `${count} stops, ${speed} degrees a second`);
       const fromLine = Math.abs(stopsAt / step - Math.floor(stopsAt / step) - 0.5) * step;
