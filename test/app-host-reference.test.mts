@@ -106,11 +106,21 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["saves-outlive-a-stopped-brain", `item.state === "running" && isSave(item.job)) item.state = "finishing";`, "false) ;"],
   ["saves-outlive-a-stopped-brain", ` || running.some((item) => item.state === "finishing")) return;`, ") return;"],
   ["links-outlive-a-stopped-brain", `item.type === "queued-event" || item.type === "queued-call" ||`, `item.type === "queued-event" ||`],
-  ["phone-calls-survive-a-crash", "        keepOnPhone(host, message, input.keepAs!, effects);", ""],
+  ["phone-calls-survive-a-crash", `if (isCall(message) && host.platform === "phone") keepOnArrival(host, message, input.keepAs!, effects);`, ""],
+  ["phone-calls-survive-a-crash", `keepOnArrival(host, { change: "link", value: input.start.link }, input.keepAs!, effects);`, `host.inbox.push(keep({ change: "link", value: input.start.link }, input.keepAs!).entry);`],
   ["phone-calls-survive-a-crash", "      count(entry, 1, effects);\n    }\n    if (next.type", "    }\n    if (next.type"],
   ["phone-calls-survive-a-crash", "  const kept = host.keptInFlight === null ? [] : [host.keptInFlight];", "  const kept: string[] = [];"],
+  ["phone-calls-survive-a-crash", "host.inbox.some((entry) => entry.id === item.keepAs && mayGive(entry))", "true"],
+  ["phone-calls-survive-a-crash", "host.inbox.some((entry) => entry.id === item.keepAs && mayGive(entry))", "host.inbox.some((entry) => entry.id === item.keepAs)"],
+  ["phone-calls-survive-a-crash", "  if (!stopped) takeBackTries(host, effects);\n", ""],
+  ["phone-calls-survive-a-crash", `  if (reason === "version") host.keptInFlight = null;\n`, ""],
+  ["phone-calls-survive-a-crash", `  if (host.platform === "phone") {\n    host.activeCall = null;`, "  if (false) {\n    host.activeCall = null;"],
+  ["phone-calls-survive-a-crash", `  if (host.platform === "web") {\n    if (host.openedWith`, "  if (true) {\n    if (host.openedWith"],
+  ["phone-calls-survive-a-crash", `if (isCall(message) && host.platform === "web") effects.push(`, "if (isCall(message)) effects.push("],
+  ["phone-calls-survive-a-crash", `if (host.platform === "web") effects.push(keep(message, input.keepAs!));\n        break;`, "effects.push(keep(message, input.keepAs!));\n        break;"],
+  ["phone-calls-survive-a-crash", `host.activeCall !== null && host.platform === "web"`, "host.activeCall !== null"],
   ["links-kept-when-nobody-can-take-them", "  keepWaitingCalls(host, effects);\n  host.queue = [];\n  host.phase = \"fallback\";", "  host.queue = [];\n  host.phase = \"fallback\";"],
-  ["links-kept-when-nobody-can-take-them", "if (isCall(message)) effects.push(keep(message, input.keepAs!));", ""],
+  ["links-kept-when-nobody-can-take-them", `if (isCall(message) && host.platform === "web") effects.push(keep(message, input.keepAs!));`, ""],
   ["links-kept-when-nobody-can-take-them", "      keepWaitingCalls(host, effects);\n      startedWell", "      startedWell"],
   ["old-work-never-reaches-a-new-brain", "input.generation !== host.generation || host.loadedRevision === null", "host.loadedRevision === null"],
   ["old-work-never-reaches-a-new-brain", "      if (input.generation !== host.generation) break;\n", ""],
@@ -190,10 +200,11 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["errands-wait-after-a-bad-start", "          count(errand, 1, effects);\n", ""],
   ["errands-wait-after-a-bad-start", " && !host.counted.includes(entry.id)) count(entry, 1, effects);", ") count(entry, 1, effects);"],
   ["errands-wait-after-a-bad-start", "count(entry, -1, effects);", "{}"],
-  ["errands-wait-after-a-bad-start", ` && !(host.active?.type === "errand" && host.active.id === entry.id)`, ""],
+  ["errands-wait-after-a-bad-start", `host.active?.type === "errand" && host.active.id === id || `, ""],
+  ["phone-calls-survive-a-crash", " || host.keptInFlight === id;", ";"],
   ["links-kept-when-nobody-can-take-them", "host.activeCall.keepAs, 1)", "host.activeCall.keepAs)"],
   ["links-kept-when-nobody-can-take-them", `host.openedWith.tries++;`, "{}"],
-  ["errands-wait-after-a-bad-start", `host.counted = host.counted.filter((id) => host.active?.type === "errand" && host.active.id === id);`, "host.counted = [];"],
+  ["errands-wait-after-a-bad-start", `host.counted = host.counted.filter((id) => busyWith(host, id));`, "host.counted = [];"],
   ["take-over-when-asked", `if (!host.inUsePage) effects.push({ type: "draw", tree: clone(reply.tree) });`, `effects.push({ type: "draw", tree: clone(reply.tree) });`],
 ];
 
@@ -329,7 +340,7 @@ test("no order of events breaks what must always hold", () => {
           assert.ok(held, why("counted a try without the lock"));
           store.inbox = store.inbox.map((e) => e.id === effect.entry.id ? effect.entry : e);
         }
-        if (effect.type === "lock" && effect.action === "release") had = had.filter((id) => host.active?.type === "errand" && host.active.id === id);
+        if (effect.type === "lock" && effect.action === "release") had = had.filter((id) => host.active?.type === "errand" && host.active.id === id || host.keptInFlight === id);
         if (effect.type === "inbox" && effect.action === "delete") {
           assert.ok(held, why("cleared the inbox without the lock"));
           assert.ok(said.has(effect.entry.id) || taken.has(effect.entry.id), why("an errand went that no brain was done with"));
@@ -352,9 +363,11 @@ test("no order of events breaks what must always hold", () => {
           const { message } = effect;
           sent = message.type === "start" && message.link !== null ? { call: "opened" }
             : message.type === "device" && message.change === "push" ? { call: String(message.value) } : {};
-          if (message.type === "errand") {
-            assert.ok((stops.get(message.id) ?? 0) < 2, why("an errand that stopped two brains came again"));
-            had.push(message.id);
+          // A phone's link or push is an entry from the start, so its tries count like an errand's.
+          const entry = message.type === "errand" ? message.id : platform === "phone" ? sent.call : undefined;
+          if (entry !== undefined) {
+            assert.ok((stops.get(entry) ?? 0) < 2, why("an entry that stopped two brains came again"));
+            had.push(entry);
           }
           assert.ok(held, why("spoke to the brain without the lock"));
           assert.equal(effect.generation, host.generation, why("spoke to an old brain"));
@@ -368,6 +381,8 @@ test("no order of events breaks what must always hold", () => {
       assert.ok(step.effects.filter((e) => e.type === "send").length <= (before.active === null || input.type !== "event" ? 1 : 0), why("two messages at once"));
       const gone = host.phase === "stopped" || host.phase === "fallback";
       if (input.type === "time-up") assert.ok(!held && host.lock === "released", why("slept with the lock"));
+      // A phone can be ended at any step, so only the inbox can be counted on.
+      if (platform === "phone") for (const id of calls) assert.ok(taken.has(id) || store.inbox.some((e) => e.id === id), why(`${id} was not written down`));
       // Once the app is asleep or done for, only the inbox can bring these back.
       if (gone || (input.type === "time-up" && !front)) for (const id of calls) assert.ok(taken.has(id) || store.inbox.some((e) => e.id === id), why(`${id} was lost`));
       if (gone && jobs.length === 0) assert.ok(!held, why("kept the lock with nothing left to do"));
@@ -383,7 +398,7 @@ test("no order of events breaks what must always hold", () => {
     const calls: string[] = [], where = pick(4) ? {} : { inBack: true };
     // The system ends a phone's app without a word, now and then, and what only it knew is gone.
     const relaunch = (): void => {
-      for (const id of calls) if (!store.inbox.some((e) => e.id === id)) taken.add(id);
+      for (const id of had) stops.set(id, (stops.get(id) ?? 0) + 1);
       host = createReferenceHost();
       [held, sent, had] = [true, {}, []];
       jobs.length = 0;
