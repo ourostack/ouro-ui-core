@@ -33,6 +33,8 @@
 //   dist/composed/ouro-chat-choice.mts    the chat adapter for choice cards of 1 to 5 options (Telegram, Teams, text) and their reader, byte for byte from src/chat-choice.mts
 //   dist/composed/ouro-fluid.mts     Ouro Fluid, a surface's behaviour as data lowered to the composed tree, from src/fluid.mts with its imports renamed
 //   dist/composed/ouro-fluid.js      the same with the composed module and its MCP Apps and A2UI adapters, as one plain script setting globalThis.OuroFluid
+//   dist/composed/ouro-screen.mts    the parts of an app's own screens and their events (a preview), from src/screen.mts with its imports renamed
+//   dist/hx/screens.cases.json       their cases, byte for byte from standard/hx/composed/screens/
 //   dist/hx/fluid/                   Ouro Fluid's program schema and conformance cases, byte for byte from standard/hx/fluid/
 //   dist/a2ui/ouro-a2ui.mts       the A2UI adapter, from src/a2ui.mts with its imports renamed to the vendored files
 //   dist/a2ui/ouro-a2ui-catalog.mts  the catalog generator, from src/a2ui-catalog.mts with its imports renamed to the vendored files
@@ -50,6 +52,7 @@ import { nameProblems } from "../src/accessible-name.mts";
 import { loadHxClaimSet } from "../src/hx-claims.mts";
 import { checkSpec, type ComponentSpec } from "../src/hx-specs.mts";
 import { replayDifferences, type BehaviourStep, type ReplayDifference, type StepObservation } from "../src/replay.mts";
+import { readScreenCases, screenResults } from "./screen-conformance.mts";
 import { turnCaseDifferences, type TurnCases } from "../src/turn.mts";
 import { checkReferenceCases, type ReferenceCases } from "../src/app-host-reference.mts";
 import { parseAppHostJson } from "../src/app-host.mts";
@@ -115,6 +118,13 @@ files.set("composed/ouro-chat-choice.mts", await vendored("src/chat-choice.mts",
 // the reference runtime replays every one of them to its expect, so a kit that ports it tests against what core passes.
 files.set("composed/ouro-fluid.mts", await vendored("src/fluid.mts", ["composed"]));
 files.set("composed/ouro-fluid.js", fluidScript(tag));
+// Ouro's screen parts import only the composed module too, and their cases ship only when the rules give every one.
+files.set("composed/ouro-screen.mts", await vendored("src/screen.mts", ["composed"]));
+const screens = await readScreenCases();
+for (const { why, expected, got } of screenResults(screens.cases)) {
+  if (JSON.stringify(got) !== JSON.stringify(expected)) throw new Error(`standard/hx/composed/screens/screens.cases.json: the rules don't give the case "${why}" its problems. Fix: the rule or the case.`);
+}
+files.set("hx/screens.cases.json", screens.text);
 const fluidSchemaText = await readFile(new URL("standard/hx/fluid/program.schema.json", root), "utf8");
 if (fluidSchemaText.replace(/\r\n/g, "\n") !== `${JSON.stringify(fluidSchema(), null, 2)}\n`) throw new Error("standard/hx/fluid/program.schema.json differs from what src/fluid.mts's tables give. Fix: pnpm fluid:generate.");
 files.set("hx/fluid/program.schema.json", fluidSchemaText);
