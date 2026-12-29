@@ -23,7 +23,7 @@ test("accepts every non-screen message and device change", () => {
     { ...envelope, type: "answer", id: "job", result: { ok: true, value: { count: 1 } } },
     ...JOB_ERRORS.map((error): Message => ({ ...envelope, type: "answer", id: "job", result: { ok: false, error } })),
     { ...envelope, type: "wake" },
-    { ...envelope, type: "errand", value: { link: "app:open" } },
+    { ...envelope, type: "errand", id: "entry-1", value: { link: "app:open" } },
     ...(["foreground", "background", "closing"] as const).map((state): Message => ({ ...envelope, type: "life", state })),
     { ...envelope, type: "device", change: "link", value: "app:open" },
     { ...envelope, type: "device", change: "push", value: { message: "hello" } },
@@ -109,8 +109,8 @@ test("rejects invalid job inputs, duplicate ids and invalid JSON", () => {
   for (const fields of invalid) assert.notDeepEqual(replyProblems({ v: APP_HOST_VERSION, ...fields }), []);
   const cyclic: { self?: unknown } = {};
   cyclic.self = cyclic;
-  assert.notDeepEqual(messageProblems({ ...envelope, type: "errand", value: cyclic }), []);
-  assert.notDeepEqual(messageProblems({ ...envelope, type: "errand", value: [undefined] }), []);
+  assert.notDeepEqual(messageProblems({ ...envelope, type: "errand", id: "entry-1", value: cyclic }), []);
+  assert.notDeepEqual(messageProblems({ ...envelope, type: "errand", id: "entry-1", value: [undefined] }), []);
 });
 
 test("checks successful answer values against their originating jobs", () => {
@@ -186,5 +186,17 @@ test("a tree that can't be drawn leaves the rest of its reply good", () => {
     assert.deepEqual(replyProblems(reply), []);
     assert.ok(replyTreeProblems(catalog, reply as unknown as Parameters<typeof replyTreeProblems>[1]).length > 0);
   }
+  // A whole number that parseAppHostJson had to keep as a bigint can't be in a screen, and mustn't make the check throw.
+  const huge = parseAppHostJson('{"v":1,"tree":{"id":"root","component":"Stack","props":{"gap":9007199254740993},"children":[]}}');
+  assert.deepEqual(replyTreeProblems(catalog, huge as unknown as Parameters<typeof replyTreeProblems>[1]).map((p) => p.path), ["/props/gap"]);
+  for (const reply of [null, 7, "reply", []]) assert.deepEqual(replyTreeProblems(catalog, reply as unknown as Parameters<typeof replyTreeProblems>[1]), []);
   assert.ok(replyProblems({ v: APP_HOST_VERSION, unsupportedVersion: 2, tree: add }).length > 0);
+});
+
+test("an errand has an id, and a reply says which are done", () => {
+  const errand = { v: APP_HOST_VERSION, now: 1, type: "errand", value: {} };
+  assert.deepEqual(messageProblems({ ...errand, id: "push-1" }), []);
+  assert.deepEqual(messageProblems(errand), ["$.id: required"]);
+  assert.deepEqual(replyProblems({ v: APP_HOST_VERSION, errandsDone: ["push-1", "push-2"] }), []);
+  assert.deepEqual(replyProblems({ v: APP_HOST_VERSION, errandsDone: ["push-1", "push-1"] }), ["$.errandsDone: duplicate id"]);
 });

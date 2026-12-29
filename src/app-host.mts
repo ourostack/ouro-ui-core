@@ -2,7 +2,7 @@
 // A preview: it can change without notice until an app has shipped with it on iPhone, Android and the web.
 // It imports only composed.mts and screen.mts, whose checks say what an event and a tree may hold.
 
-import { PRESS_ORIGINS, type ComposedNode, type TreeProblem } from "./composed.mts";
+import { PRESS_ORIGINS, tooNestedAt, type ComposedNode, type TreeProblem } from "./composed.mts";
 import { screenTreeProblems, type ScreenCatalog, type ScreenEventMessage } from "./screen.mts";
 
 export const APP_HOST_VERSION = 1 as const;
@@ -84,7 +84,7 @@ export type Message =
   | (Envelope & { type: "event" } & ScreenEventMessage)
   | (Envelope & { type: "answer"; id: string; result: { ok: true; value: Json } | { ok: false; error: JobError } })
   | (Envelope & { type: "wake" })
-  | (Envelope & { type: "errand"; value: Json })
+  | (Envelope & { type: "errand"; id: string; value: Json })
   | (Envelope & { type: "life"; state: "foreground" | "background" | "closing" })
   | (Envelope & { type: "device" } & DeviceChange);
 
@@ -113,6 +113,8 @@ export const JOB_ERRORS_BY_KIND = {
   random: ["refused", "timed-out", "cancelled", "unsupported"],
   action: ["missing", "damaged", "locked", "offline", "refused", "timed-out", "cancelled", "unsupported"],
 } as const satisfies Record<keyof JobInputs, readonly JobError[]>;
+/** The jobs that change the store. The host keeps the lock while one runs, and one that lands moves the store on. */
+export const STORE_JOBS = ["file-write", "file-delete", "setting-write", "key-write"] as const satisfies readonly (keyof JobInputs)[];
 // The job id relates an answer to its kind; these are the successful values for each kind.
 export interface JobResults {
   request: { status: number; headers: Record<string, string>; body: string };
@@ -144,6 +146,8 @@ export interface NormalReply {
   jobs?: Job[];
   cancel?: string[];
   wakeAt?: Timestamp;
+  /** Errands it has finished with. Name one in the reply that holds its last save, or later: its inbox entry goes once that reply's saves have landed. */
+  errandsDone?: string[];
   focus?: string;
   say?: string;
 }
@@ -325,7 +329,7 @@ export function messageProblems(value: unknown, originatingJob?: Job | UnknownJo
       shape({ ...envelope, type: oneOf("event"), id: text, event: text }, { value: anObject, origin: oneOf(...PRESS_ORIGINS) })(value, "$", problems);
       break;
     case "wake": shape({ ...envelope, type: oneOf("wake") })(value, "$", problems); break;
-    case "errand": shape({ ...envelope, type: oneOf("errand"), value: json })(value, "$", problems); break;
+    case "errand": shape({ ...envelope, type: oneOf("errand"), id: text, value: json })(value, "$", problems); break;
     case "life": shape({ ...envelope, type: oneOf("life"), state: oneOf("foreground", "background", "closing") })(value, "$", problems); break;
     case "device": {
       const change = value.change;
@@ -355,7 +359,7 @@ export function replyProblems(value: unknown): string[] {
     shape({ v: oneOf(APP_HOST_VERSION), unsupportedVersion: count })(value, "$", problems);
     return problems;
   }
-  shape({ v: oneOf(APP_HOST_VERSION) }, { jobs: array(job), cancel: unique, wakeAt: time, focus: text, say: text })(value, "$", problems);
+  shape({ v: oneOf(APP_HOST_VERSION) }, { jobs: array(job), cancel: unique, wakeAt: time, errandsDone: unique, focus: text, say: text })(value, "$", problems);
   if (object(value) && Array.isArray(value.jobs)) {
     const ids = value.jobs.filter(object).map((entry) => entry.id).filter((id): id is string => typeof id === "string");
     if (new Set(ids).size !== ids.length) problem(problems, "$.jobs", "duplicate job id");
@@ -363,7 +367,21 @@ export function replyProblems(value: unknown): string[] {
   return problems;
 }
 
+const bigintAt = (value: unknown, path: string): string | undefined => {
+  if (typeof value === "bigint") return path;
+  if (value === null || typeof value !== "object") return undefined;
+  for (const [key, inner] of Object.entries(value)) {
+    const found = bigintAt(inner, `${path}/${key}`);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+};
+
 /** Why a reply's screen can't be drawn, empty when it can or the reply has none. The last good screen stays when it can't. */
 export function replyTreeProblems(catalog: ScreenCatalog, reply: NormalReply): TreeProblem[] {
-  return Object.hasOwn(reply, "tree") ? screenTreeProblems(catalog, reply.tree) : [];
+  if (!object(reply) || !Object.hasOwn(reply, "tree")) return [];
+  // parseAppHostJson reads a whole number too large for a plain one as a bigint. No prop holds one, and the walk below can't print it.
+  const large = tooNestedAt(reply.tree) === undefined ? bigintAt(reply.tree, "") : undefined;
+  if (large !== undefined) return [{ path: large, message: "A screen holds no whole number this large. Fix: send it as text." }];
+  return screenTreeProblems(catalog, reply.tree);
 }
