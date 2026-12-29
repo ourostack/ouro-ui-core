@@ -1,0 +1,198 @@
+import { strict as assert } from "node:assert";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import {
+  APP_HOST_VERSION, INT64_MAX, INT64_MIN, JOB_ERRORS, JOB_ERRORS_BY_KIND,
+  messageProblems, parseAppHostJson, replyProblems, replyTreeProblems, stringifyAppHostJson,
+  type Json, type Message, type Reply,
+} from "../src/app-host.mts";
+import { screenCatalog } from "../src/screen.mts";
+
+const envelope = { v: APP_HOST_VERSION, now: 0 };
+const start: Message = {
+  ...envelope, type: "start", capabilities: ["request", "file-write"], link: null,
+  seed: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  device: { timeZone: "UTC", language: "en", network: "online", textSize: 1, reducedMotion: false },
+};
+
+test("accepts every non-screen message and device change", () => {
+  const messages: Message[] = [
+    start,
+    { ...envelope, type: "answer", id: "job", result: { ok: true, value: { count: 1 } } },
+    ...JOB_ERRORS.map((error): Message => ({ ...envelope, type: "answer", id: "job", result: { ok: false, error } })),
+    { ...envelope, type: "wake" },
+    { ...envelope, type: "errand", id: "entry-1", value: { link: "app:open" } },
+    ...(["foreground", "background", "closing"] as const).map((state): Message => ({ ...envelope, type: "life", state })),
+    { ...envelope, type: "device", change: "link", value: "app:open" },
+    { ...envelope, type: "device", change: "push", value: { message: "hello" } },
+    { ...envelope, type: "device", change: "back" },
+    { ...envelope, type: "device", change: "timeZone", value: "UTC" },
+    { ...envelope, type: "device", change: "language", value: "en" },
+    { ...envelope, type: "device", change: "network", value: "offline" },
+    { ...envelope, type: "device", change: "textSize", value: 1.5 },
+    { ...envelope, type: "device", change: "reducedMotion", value: true },
+  ];
+  for (const message of messages) assert.deepEqual(messageProblems(message), [], JSON.stringify(message));
+});
+
+test("accepts each concrete job and unknown kinds for unsupported answers", () => {
+  const reply: Reply = {
+    v: APP_HOST_VERSION, wakeAt: 123, focus: "button", say: "Ready", cancel: ["old"],
+    jobs: [
+      { id: "1", kind: "request", input: { url: "https://example.test", method: "POST", headers: {}, body: "YQ==", retryable: true, idempotencyKey: "once" } },
+      { id: "2", kind: "file-read", input: { path: "log" } },
+      { id: "3", kind: "file-write", input: { path: "log", bytes: "YQ==" }, finish: true },
+      { id: "4", kind: "file-delete", input: { path: "log" } },
+      { id: "5", kind: "setting-read", input: { key: "theme" } },
+      { id: "6", kind: "setting-write", input: { key: "theme", value: "dark" } },
+      { id: "7", kind: "key-read", input: { key: "secret" } },
+      { id: "8", kind: "key-write", input: { key: "secret", bytes: "YQ==" } },
+      { id: "9", kind: "random", input: { count: 32 } },
+      { id: "10", kind: "action", input: { name: "save", input: {} } },
+      { id: "11", kind: "App.custom", input: { value: 3 } },
+    ],
+  };
+  assert.deepEqual(replyProblems(reply), []);
+  assert.deepEqual(replyProblems({ v: APP_HOST_VERSION, jobs: [{ id: "12", kind: "future.kind", input: null }] }), []);
+});
+
+test("rejects malformed envelopes, seeds, answers, and screen shapes", () => {
+  for (const input of [
+    { ...start, v: 2 }, { ...start, now: 0.5 }, { ...start, now: Number.MAX_SAFE_INTEGER + 1 },
+    { ...start, seed: "YQ==" }, { ...start, seed: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB=" },
+    { ...start, device: { ...start.device, textSize: 0 } },
+    { ...envelope, type: "answer", id: "j", result: { ok: true } },
+    { ...envelope, type: "answer", id: "j", result: { ok: false, error: "other" } },
+    { ...envelope, type: "answer", id: "j", result: { ok: false, error: "offline", value: null } },
+    { ...envelope, type: "device", change: "back", value: null },
+    { ...envelope, type: "event" },
+  ]) assert.notDeepEqual(messageProblems(input), [], JSON.stringify(input));
+});
+
+test("represents a brain's version refusal without accepting work in that reply", () => {
+  const refusal: Reply = { v: APP_HOST_VERSION, unsupportedVersion: 2 };
+  assert.deepEqual(replyProblems(refusal), []);
+  assert.notDeepEqual(replyProblems({ v: APP_HOST_VERSION, unsupportedVersion: 0 }), []);
+  assert.notDeepEqual(replyProblems({ ...refusal, jobs: [] }), []);
+  assert.notDeepEqual(replyProblems({ v: 2 }), []);
+});
+
+test("parses and serializes signed 64-bit timestamps without rounding", () => {
+  const raw = '{"v":1,"now":9007199254740993,"type":"wake"}';
+  const parsed = parseAppHostJson(raw) as Message;
+  assert.equal(parsed.now, 9007199254740993n);
+  assert.deepEqual(messageProblems(parsed), []);
+  assert.equal(stringifyAppHostJson(parsed as unknown as Json), raw);
+  assert.deepEqual(messageProblems({ ...parsed, now: INT64_MIN }), []);
+  assert.deepEqual(replyProblems({ v: 1, wakeAt: INT64_MAX }), []);
+  assert.ok(messageProblems({ ...parsed, now: INT64_MIN - 1n }).length > 0);
+  assert.ok(replyProblems({ v: 1, wakeAt: INT64_MAX + 1n }).length > 0);
+  assert.ok(messageProblems(JSON.parse(raw)).length > 0);
+  assert.throws(() => stringifyAppHostJson({ now: Number.MAX_SAFE_INTEGER + 1 } as never));
+});
+
+test("rejects invalid job inputs, duplicate ids and invalid JSON", () => {
+  const invalid = [
+    { jobs: [{ id: "a", kind: "file-write", input: { path: "log", bytes: "YR==" } }] },
+    { jobs: [{ id: "a", kind: "file-write", input: { path: "log" } }] },
+    { jobs: [{ id: "a", kind: "random", input: { count: 0 } }] },
+    { jobs: [{ id: "a", kind: "request", input: { url: "x", method: "GET", headers: { h: 1 }, retryable: false } }] },
+    { jobs: [{ id: "a", kind: "request", input: { url: "x", method: "POST", headers: {}, retryable: true } }] },
+    { jobs: [{ id: "a", kind: "request", input: { url: "x", method: "GET", headers: {} } }] },
+    { jobs: [{ id: "a", kind: "App.test", input: null }, { id: "a", kind: "App.test", input: null }] },
+    { cancel: ["a", "a"] },
+    { wakeAt: null },
+    { jobs: [{ id: "a", kind: "App.test", input: { n: Infinity } }] },
+  ];
+  for (const fields of invalid) assert.notDeepEqual(replyProblems({ v: APP_HOST_VERSION, ...fields }), []);
+  const cyclic: { self?: unknown } = {};
+  cyclic.self = cyclic;
+  assert.notDeepEqual(messageProblems({ ...envelope, type: "errand", id: "entry-1", value: cyclic }), []);
+  assert.notDeepEqual(messageProblems({ ...envelope, type: "errand", id: "entry-1", value: [undefined] }), []);
+});
+
+test("checks successful answer values against their originating jobs", () => {
+  const answer = (value: unknown) => ({ ...envelope, type: "answer", id: "a", result: { ok: true, value } });
+  const checks = [
+    [{ id: "a", kind: "request", input: {} }, { status: 200, headers: {}, body: "YQ==" }, { status: 700, headers: {}, body: "" }],
+    [{ id: "a", kind: "file-read", input: {} }, "YQ==", "YR=="],
+    [{ id: "a", kind: "key-read", input: {} }, "YQ==", 1],
+    [{ id: "a", kind: "file-write", input: {} }, null, true],
+    [{ id: "a", kind: "file-delete", input: {} }, null, false],
+    [{ id: "a", kind: "setting-write", input: {} }, null, {}],
+    [{ id: "a", kind: "key-write", input: {} }, null, ""],
+    [{ id: "a", kind: "random", input: { count: 1 } }, "YQ==", "YWI="],
+  ] as const;
+  for (const [job, good, bad] of checks) {
+    assert.deepEqual(messageProblems(answer(good), job), [], job.kind);
+    assert.notDeepEqual(messageProblems(answer(bad), job), [], job.kind);
+    assert.notDeepEqual(messageProblems({ ...answer(good), id: "other" }, job), [], job.kind);
+  }
+  assert.deepEqual(messageProblems(answer({ arbitrary: true }), { id: "a", kind: "App.custom", input: null }), []);
+});
+
+test("checks each job's allowed failures when its kind is known", () => {
+  for (const [kind, errors] of Object.entries(JOB_ERRORS_BY_KIND)) {
+    const job = { id: "a", kind, input: null };
+    for (const error of JOB_ERRORS) {
+      const answer = { ...envelope, type: "answer", id: "a", result: { ok: false, error } };
+      assert.equal(messageProblems(answer, job).length === 0, (errors as readonly string[]).includes(error), `${kind}: ${error}`);
+    }
+  }
+  assert.deepEqual(messageProblems({ ...envelope, type: "answer", id: "a", result: { ok: false, error: "unsupported" } }, { id: "a", kind: "future", input: null }), []);
+});
+
+test("the distribution publishes the protocol and cases with their manifest hashes", async () => {
+  execFileSync(process.execPath, ["scripts/build.mts"], { cwd: new URL("../", import.meta.url), stdio: "pipe" });
+  const manifest = JSON.parse(await readFile(new URL("../dist/dist-manifest.json", import.meta.url), "utf8")) as { files: Record<string, string> };
+  const published = await readFile(new URL("../dist/hx/ouro-app-host.mts", import.meta.url));
+  assert.equal(manifest.files["dist/hx/ouro-app-host.mts"], createHash("sha256").update(published).digest("hex"));
+  // Its imports are renamed on the way out, so load it from where a kit gets it.
+  const shipped = await import(new URL("../dist/hx/ouro-app-host.mts", import.meta.url).href) as { replyTreeProblems: typeof replyTreeProblems };
+  assert.equal(shipped.replyTreeProblems(screenCatalog(), { v: APP_HOST_VERSION, tree: null } as unknown as Reply & { tree: never }).length > 0, true);
+  const cases = await readFile(new URL("../standard/hx/app-host.cases.json", import.meta.url));
+  assert.deepEqual(await readFile(new URL("../dist/hx/app-host.cases.json", import.meta.url)), cases);
+  assert.equal(manifest.files["dist/hx/app-host.cases.json"], createHash("sha256").update(cases).digest("hex"));
+});
+
+test("an event message has the screen event's shape", () => {
+  const event = { ...envelope, type: "event", id: "add", event: "press" };
+  assert.deepEqual(messageProblems(event), []);
+  assert.deepEqual(messageProblems({ ...event, event: "change", value: { text: "milk", edit: 2 }, origin: "keyboard" }), []);
+  assert.deepEqual(messageProblems({ ...event, id: "" }), ["$.id: expected a non-empty string"]);
+  assert.deepEqual(messageProblems({ ...event, value: "milk" }), ["$.value: expected an object"]);
+  assert.deepEqual(messageProblems({ ...event, origin: "agent" }), ["$.origin: expected pointer or keyboard or assistive-technology"]);
+  assert.deepEqual(messageProblems({ ...event, drawn: {} }), ["$.drawn: unexpected field"]);
+});
+
+test("a tree that can't be drawn leaves the rest of its reply good", () => {
+  const catalog = screenCatalog();
+  const add = { id: "add", component: "Screen.Button", props: { label: "Add" }, children: [] };
+  const good: Reply = { v: APP_HOST_VERSION, tree: add };
+  assert.deepEqual(replyProblems(good), []);
+  assert.deepEqual(replyTreeProblems(catalog, good), []);
+  assert.deepEqual(replyTreeProblems(catalog, { v: APP_HOST_VERSION }), []);
+
+  const loop: Record<string, unknown> = { ...add, component: "Stack", props: {} };
+  loop.children = [loop];
+  for (const tree of [null, "add", { ...add, component: "Nothing" }, { ...add, component: "Screen.button" }, loop]) {
+    const reply = { v: APP_HOST_VERSION, tree, jobs: [{ id: "1", kind: "file-read", input: { path: "log" } }] };
+    assert.deepEqual(replyProblems(reply), []);
+    assert.ok(replyTreeProblems(catalog, reply as unknown as Parameters<typeof replyTreeProblems>[1]).length > 0);
+  }
+  // A whole number that parseAppHostJson had to keep as a bigint can't be in a screen, and mustn't make the check throw.
+  const huge = parseAppHostJson('{"v":1,"tree":{"id":"root","component":"Stack","props":{"gap":9007199254740993},"children":[]}}');
+  assert.deepEqual(replyTreeProblems(catalog, huge as unknown as Parameters<typeof replyTreeProblems>[1]).map((p) => p.path), ["/props/gap"]);
+  for (const reply of [null, 7, "reply", []]) assert.deepEqual(replyTreeProblems(catalog, reply as unknown as Parameters<typeof replyTreeProblems>[1]), []);
+  assert.ok(replyProblems({ v: APP_HOST_VERSION, unsupportedVersion: 2, tree: add }).length > 0);
+});
+
+test("an errand has an id, and a reply says which are done", () => {
+  const errand = { v: APP_HOST_VERSION, now: 1, type: "errand", value: {} };
+  assert.deepEqual(messageProblems({ ...errand, id: "push-1" }), []);
+  assert.deepEqual(messageProblems(errand), ["$.id: required"]);
+  assert.deepEqual(replyProblems({ v: APP_HOST_VERSION, errandsDone: ["push-1", "push-2"] }), []);
+  assert.deepEqual(replyProblems({ v: APP_HOST_VERSION, errandsDone: ["push-1", "push-1"] }), ["$.errandsDone: duplicate id"]);
+});
