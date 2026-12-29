@@ -9,6 +9,10 @@ test("the actions and A2UI guides download the latest release and CI checks it",
   }
   const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.match(workflow, /run: pnpm guides:check/);
+  const check = await readFile(new URL("../scripts/guide-release.mts", import.meta.url), "utf8");
+  assert.match(check, /ouro-actions-tools\.mts generate/);
+  assert.match(check, /ouro-actions-tools\.mts check/);
+  assert.match(check, /--report/);
 });
 
 test("the guides explain person-only fragments, loaded catalogs and structured fields", async () => {

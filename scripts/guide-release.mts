@@ -37,6 +37,13 @@ try {
       assert.match(await readFile(join(cwd, "actions/generated/actions.json"), "utf8"), /https:\/\/example.com\/sharing/);
       await writeFile(join(cwd, "tools-list.json"), JSON.stringify(mcp));
       run(command(page, "node tools/ouro-actions/ouro-actions.mts compare-mcp "));
+      run(command(page, "node tools/ouro-actions/ouro-actions.mts check actions/shopping.actions.mts actions/generated --report "));
+      run(command(page, "node tools/ouro-actions/ouro-actions-tools.mts generate "));
+      run(command(page, "node tools/ouro-actions/ouro-actions-tools.mts check "));
+      const tools = JSON.parse(await readFile(join(cwd, "actions/generated-tools/tools.json"), "utf8"));
+      const card = tools.tools.find((tool: { function: { name: string } }) => tool.function.name === "share_shopping_list").ax;
+      assert.equal(card.confirm, "Share your shopping list?");
+      assert.equal(card.approvalSource, "https://example.com/sharing");
     } else {
       run(command(page, "node tools/ouro-actions/ouro-a2ui-catalog.mts catalog "));
       run(command(page, "node tools/ouro-actions/ouro-a2ui-catalog.mts check "));

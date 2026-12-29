@@ -25,6 +25,7 @@ export const addShoppingListItem = defineAction({
   label: "Add to list",           // the person's button text
   description: "Add an item to your shopping list.",   // the person's one sentence
   agent: "Add one item to the person's shopping list. Give the name as the person said it; leave quantity and unit out when they gave none.",
+  when: "Pick this to add an item to the list.",
   input: {
     name: field.string({ label: "Item", description: "What to buy, as the person said it.", arg: true }),
     quantity: field.number({ label: "Quantity", description: "How many or how much.", optional: true, exclusiveMinimum: 0 }),
@@ -37,6 +38,7 @@ export const addShoppingListItem = defineAction({
 export const shareShoppingList = defineAction({
   id: "share_shopping_list", consent: "consequential", label: "Share list",
   description: "Share your shopping list.", agent: "Prepare sharing the shopping list.",
+  when: "Pick this to share the list.",
   confirm: "Share your shopping list?", source: "https://example.com/sharing",
   input: { recipient: field.string({ label: "Recipient", description: "Who to share with.", optional: true, arg: true, default: "family" }) },
   output: {},
