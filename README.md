@@ -42,7 +42,7 @@ standard/hx/fewest-taps.md        Ouro HX: an app's main job takes as few taps a
 standard/hx/other-people.md       Ouro HX: who is there now and who did what, in words the other person would use too
 templates/skills/                 reusable Ouro builder skills for motion review and UI stress testing
 standard/hx/components.claims.json  the same claims as data, published as dist/hx/components.claims.json
-standard/hx/behaviour.md          Ouro HX: the behaviour cases each kit replays on its Button, Switch, Select and Dialog, with inputs from a pointer, the keyboard and assistive technology
+standard/hx/behaviour.md          Ouro HX: the behaviour cases each kit replays on its Button, Switch, Select, Dialog and Sheet, with inputs from a pointer, the keyboard and assistive technology
 src/replay.mts                    the comparison of what a kit observes as it replays a case with what the case says, with its cases in standard/hx/replay.cases.json
 standard/hx/turn.md               Ouro HX: the preview rule for a ring that turns to a stop, with its cases in standard/hx/turn.cases.json
 src/turn.mts                      the import-free Turn rule
@@ -104,7 +104,7 @@ docs/decisions/                   decision records, with their history from ouro
 
 [`standard/hx/components.md`](standard/hx/components.md) holds fourteen claims for Ouro HX's components on every platform: 44-point targets, a keyboard that does whatever a pointer does, a tab order each spec case fixes, focus that goes back to what opened a popup, no animated movement under Reduce Motion, names a screen reader speaks, names that are well formed (one line, with a letter or number, including the words shown, and no machine id), text that wraps at the largest sizes, 4.5:1 contrast (7:1 with increased contrast), announcements by urgency, toasts with an action that wait, a close control a screen reader can reach, content that holds still when controls show over it, and the same accessibility tree in every theme, in light and dark and with increased contrast. Each names the tests that prove it on each platform that does.
 
-The specs of Button, Switch, Select and Dialog also hold behaviour cases ([`standard/hx/behaviour.md`](standard/hx/behaviour.md)): a start, inputs from a pointer, the keyboard or assistive technology, and what must follow each, in what an agent reads, what the app hears, where focus lands and what is announced. Each kit replays them on its own components and prints a line per case for the cross-kit grid; the page links each kit's issue.
+The specs of Button, Switch, Select, Dialog and Sheet also hold behaviour cases ([`standard/hx/behaviour.md`](standard/hx/behaviour.md)): a start, inputs from a pointer, the keyboard or assistive technology, and what must follow each, in what an agent reads, what the app hears, where focus lands and what is announced. Each kit replays them on its own components and prints a line per case for the cross-kit grid; the page links each kit's issue.
 
 ## Ouro AX for Apple
 

@@ -87,7 +87,7 @@ test("replayLine is the line each kit prints for the cross-kit grid: pass, or FA
   for (const line of [replayLine("select", "keys-choose-an-option", []), replayLine("select", "keys-choose-an-option", ["One."])]) assert.match(line, /^behaviour ([a-z][a-z-]*)\/([a-z][a-z0-9-]*): (pass|FAIL)\b/);
 });
 
-// A reference model of Button, Switch, Select and Dialog, written from each spec's accessibility.keyboard and the ARIA
+// A reference model of Button, Switch, Select, Dialog and Sheet, written from each spec's accessibility.keyboard and the ARIA
 // Authoring Practices' patterns. It replays a case as a kit does and observes what a kit reads, so every behaviour case
 // replaying clean on it shows the cases agree with the specs and with each other. Kits replay on their own components.
 

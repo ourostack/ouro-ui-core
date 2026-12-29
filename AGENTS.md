@@ -27,9 +27,9 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 
 ## Ouro HX's behaviour cases
 
-- `standard/hx/behaviour.md` is the page: a spec's `behaviour` starts from one of its cases and gives inputs, each from a pointer, the keyboard or assistive technology (the action model's `PRESS_ORIGINS`), and what must follow each: the state an agent reads, the events the app hears, where focus lands and what is announced. Button, Switch, Select and Dialog have them. Decision: `docs/decisions/2026-12-13-behaviour-cases.md`.
+- `standard/hx/behaviour.md` is the page: a spec's `behaviour` starts from one of its cases and gives inputs, each from a pointer, the keyboard or assistive technology (the action model's `PRESS_ORIGINS`), and what must follow each: the state an agent reads, the events the app hears, where focus lands and what is announced. Button, Switch, Select, Dialog and Sheet have them. Decision: `docs/decisions/2026-12-13-behaviour-cases.md`.
 - Each kit replays every case in its own tests and prints `behaviour <spec>/<case id>: pass` or `FAIL` for web's cross-kit grid; the page links each kit's issue. A case lists only what every kit must do alike: on a control with a change event it lists the change and never the press, and it leaves focus out after a pointer or assistive-technology press, where platforms differ.
-- `src/replay.mts` is the comparison, released as `dist/hx/ouro-replay.mts` for kits to vendor or port, so it imports nothing; keep it that way. `standard/hx/replay.cases.json` is its test vector, released beside it; bump its `version` when a case changes. `test/replay.test.mts` replays every behaviour case on a reference model of the four components, so a new case must agree with its spec's `accessibility.keyboard` there too.
+- `src/replay.mts` is the comparison, released as `dist/hx/ouro-replay.mts` for kits to vendor or port, so it imports nothing; keep it that way. `standard/hx/replay.cases.json` is its test vector, released beside it; bump its `version` when a case changes. `test/replay.test.mts` replays every behaviour case on a reference model of the five components, so a new case must agree with its spec's `accessibility.keyboard` there too.
 
 ## Turn
 
