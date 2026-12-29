@@ -9,8 +9,10 @@ import {
   type Message,
   type NormalReply,
   type Reply,
+  type Timestamp,
   type UnknownJob,
   type UnsupportedVersionReply,
+  stringifyAppHostJson,
 } from "./app-host.mts";
 
 // The executable, deliberately small account of the app-host decision. This is a test oracle, not a kit runtime:
@@ -78,7 +80,7 @@ export interface ReferenceHost {
   active: Message | null;
   activeMilliseconds: number;
   jobs: ReferenceOpenJob[];
-  wakeAt: number | null;
+  wakeAt: Timestamp | null;
   inbox: ReferenceInboxEntry[];
   deliveredErrand: string | null;
   errandWrites: string[];
@@ -88,22 +90,22 @@ export interface ReferenceHost {
   closingJobs: string[];
   backgroundJobs: string[];
   generation: number;
-  failures: number[];
-  lastNow: number;
+  failures: Timestamp[];
+  lastNow: Timestamp;
 }
 
 export type ReferenceInput =
-  | { type: "open"; platform: ReferencePlatform; now: number; lock: "acquired" | "busy"; revision: number; start: Extract<Message, { type: "start" }>; errand?: ReferenceInboxEntry; failureHistory?: number[] }
-  | { type: "lock-acquired"; now: number; revision: number; start: Extract<Message, { type: "start" }> }
+  | { type: "open"; platform: ReferencePlatform; now: Timestamp; lock: "acquired" | "busy"; revision: number; start: Extract<Message, { type: "start" }>; errand?: ReferenceInboxEntry; failureHistory?: Timestamp[] }
+  | { type: "lock-acquired"; now: Timestamp; revision: number; start: Extract<Message, { type: "start" }> }
   | { type: "message"; message: Exclude<Message, { type: "start" | "answer" }> }
-  | { type: "person-input"; token: string; now: number }
-  | { type: "reply"; reply: ReferenceReply; now: number }
-  | { type: "version-mismatch"; now: number; otherVersion: number }
-  | { type: "job-result"; id: string; generation: number; answer: ReferenceAnswer; now: number }
-  | { type: "job-timeout"; id: string; generation: number; now: number }
-  | { type: "inbox-arrived"; entry: ReferenceInboxEntry; now: number }
-  | { type: "brain-fault"; now: number; start?: Extract<Message, { type: "start" }> }
-  | { type: "clock"; now: number; start?: Extract<Message, { type: "start" }> };
+  | { type: "person-input"; token: string; now: Timestamp }
+  | { type: "reply"; reply: ReferenceReply; now: Timestamp }
+  | { type: "version-mismatch"; now: Timestamp; otherVersion: number }
+  | { type: "job-result"; id: string; generation: number; answer: ReferenceAnswer; now: Timestamp }
+  | { type: "job-timeout"; id: string; generation: number; now: Timestamp }
+  | { type: "inbox-arrived"; entry: ReferenceInboxEntry; now: Timestamp }
+  | { type: "brain-fault"; now: Timestamp; start?: Extract<Message, { type: "start" }> }
+  | { type: "clock"; now: Timestamp; start?: Extract<Message, { type: "start" }> };
 
 export type ReferenceEffect =
   | { type: "lock"; action: "acquire" | "release" | "wait" }
@@ -116,7 +118,7 @@ export type ReferenceEffect =
   | { type: "offer-takeover"; errand: ReferenceInboxEntry | null; action: "ask-current-host-to-release" }
   | { type: "restart"; generation: number }
   | { type: "drop-brain"; generation: number }
-  | { type: "persist-failures"; failures: number[] }
+  | { type: "persist-failures"; failures: Timestamp[] }
   | { type: "report"; reason: string };
 export type ReferenceVisibleEffect = ReferenceEffect extends infer Effect
   ? Effect extends { generation: number } ? Omit<Effect, "generation"> : Effect
@@ -140,7 +142,7 @@ export interface ReferenceCase {
   id: string;
   description: string;
   covers: ReferenceRule[];
-  initial: { platform: ReferencePlatform; failureHistory?: number[] };
+  initial: { platform: ReferencePlatform; failureHistory?: Timestamp[] };
   steps: ReferenceCaseStep[];
 }
 export interface ReferenceCases {
@@ -152,16 +154,19 @@ export interface ReferenceReplayStep {
   index: number;
   actual: ReferenceStep;
 }
+export type ReferenceTransition = (host: ReferenceHost, input: ReferenceInput) => ReferenceStep;
 
 const clone = <T,>(value: T): T => structuredClone(value);
 const isFileWrite = (job: ReferenceJob): boolean => job.kind === "file-write";
-const nowOf = (input: ReferenceInput): number => {
+const nowOf = (input: ReferenceInput): Timestamp => {
   switch (input.type) {
     case "message": return input.message.now;
     default: return input.now;
   }
 };
-const same = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
+const asBigInt = (value: Timestamp): bigint => typeof value === "bigint" ? value : BigInt(value);
+const same = (left: unknown, right: unknown): boolean =>
+  stringifyAppHostJson(left as Json) === stringifyAppHostJson(right as Json);
 export function referenceVisibleEffects(effects: ReferenceEffect[]): ReferenceVisibleEffect[] {
   return effects.map((effect) => {
     if ("generation" in effect) {
@@ -173,7 +178,7 @@ export function referenceVisibleEffects(effects: ReferenceEffect[]): ReferenceVi
 }
 const findJob = (host: ReferenceHost, id: string, generation?: number) =>
   host.jobs.find((item) => item.job.id === id && (generation === undefined || item.generation === generation));
-const asAnswerMessage = (id: string, result: ReferenceAnswer, now: number): Message => ({
+const asAnswerMessage = (id: string, result: ReferenceAnswer, now: Timestamp): Message => ({
   v: REFERENCE_PROTOCOL_VERSION,
   now,
   type: "answer",
@@ -181,7 +186,7 @@ const asAnswerMessage = (id: string, result: ReferenceAnswer, now: number): Mess
   result,
 });
 
-export function createReferenceHost(platform: ReferencePlatform, failureHistory: number[] = []): ReferenceHost {
+export function createReferenceHost(platform: ReferencePlatform, failureHistory: Timestamp[] = []): ReferenceHost {
   return {
     platform, phase: "new", lock: "released", lockPurpose: null,
     inForeground: true, backgroundWork: false, revision: 0, loadedRevision: null, pendingStart: null,
@@ -225,14 +230,14 @@ export function referenceInputProblems(input: ReferenceInput, host?: ReferenceHo
   }
 }
 
-export function createStart(now: number, seed: string, link: string | null = null): Extract<Message, { type: "start" }> {
+export function createStart(now: Timestamp, seed: string, link: string | null = null): Extract<Message, { type: "start" }> {
   return {
     v: REFERENCE_PROTOCOL_VERSION, now, type: "start", capabilities: [], link, seed,
     device: { timeZone: "UTC", language: "en", network: "online", textSize: 1, reducedMotion: false },
   };
 }
 
-const pushAnswer = (host: ReferenceHost, id: string, result: ReferenceAnswer, now: number): void => {
+const pushAnswer = (host: ReferenceHost, id: string, result: ReferenceAnswer, now: Timestamp): void => {
   host.queue.push(asAnswerMessage(id, result, now));
 };
 
@@ -322,7 +327,7 @@ const pump = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   effects.push({ type: "send", message: next, generation: host.generation });
 };
 
-const cancelJob = (host: ReferenceHost, item: ReferenceOpenJob, now: number, effects: ReferenceEffect[], answerBrain: boolean): void => {
+const cancelJob = (host: ReferenceHost, item: ReferenceOpenJob, now: Timestamp, effects: ReferenceEffect[], answerBrain: boolean): void => {
   if (item.state === "complete" || item.state === "discarded" || item.state === "answer-delivered") return;
   if (item.state === "running") effects.push({ type: "cancel-job", id: item.job.id, generation: item.generation });
   removeQueuedAnswer(host, item.job.id);
@@ -354,13 +359,16 @@ const failVersion = (host: ReferenceHost, effects: ReferenceEffect[]): Reference
 
 const fault = (
   host: ReferenceHost,
-  now: number,
+  now: Timestamp,
   start: Extract<Message, { type: "start" }> | undefined,
   effects: ReferenceEffect[],
 ): ReferenceStep => {
   const failedDuringStart = host.active?.type === "start";
   if (failedDuringStart) {
-    const failures = host.failures.filter((at) => at <= now && now - at <= REPEATED_FAILURE_WINDOW_MS);
+    const failures = host.failures.filter((at) => {
+      const age = asBigInt(now) - asBigInt(at);
+      return age >= 0n && age <= BigInt(REPEATED_FAILURE_WINDOW_MS);
+    });
     failures.push(now);
     host.failures = failures;
     effects.push({ type: "persist-failures", failures: [...failures] });
@@ -424,9 +432,10 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
   const host = clone(previous);
   const effects: ReferenceEffect[] = [];
   const now = nowOf(input);
-  const delta = Math.max(0, now - host.lastNow);
+  const elapsed = asBigInt(now) - asBigInt(host.lastNow);
+  const delta = elapsed <= 0n ? 0 : Number(elapsed > BigInt(BRAIN_REPLY_TIMEOUT_MS) ? BigInt(BRAIN_REPLY_TIMEOUT_MS) : elapsed);
   if ((host.inForeground || host.backgroundWork) && host.active !== null) host.activeMilliseconds += delta;
-  host.lastNow = Math.max(host.lastNow, now);
+  if (asBigInt(now) > asBigInt(host.lastNow)) host.lastNow = now;
 
   if (input.type === "reply" && (input.reply as { v?: unknown }).v !== REFERENCE_PROTOCOL_VERSION) {
     if (host.active?.type === "start") return failVersion(host, effects);
@@ -444,7 +453,10 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       host.platform = input.platform;
       host.revision = input.revision;
       host.lastNow = input.now;
-      host.failures = (input.failureHistory ?? host.failures).filter((at) => at <= input.now && input.now - at <= REPEATED_FAILURE_WINDOW_MS);
+      host.failures = (input.failureHistory ?? host.failures).filter((at) => {
+        const age = asBigInt(input.now) - asBigInt(at);
+        return age >= 0n && age <= BigInt(REPEATED_FAILURE_WINDOW_MS);
+      });
       host.pendingStart = clone(input.start);
       if (input.lock === "busy") {
         host.phase = "waiting";
@@ -531,7 +543,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
         host.lockPurpose = "background";
         effects.push({ type: "lock", action: "acquire" });
       }
-      if (input.message.type === "wake" && host.wakeAt !== null && input.message.now >= host.wakeAt) host.wakeAt = null;
+      if (input.message.type === "wake" && host.wakeAt !== null && asBigInt(input.message.now) >= asBigInt(host.wakeAt)) host.wakeAt = null;
       host.queue.push(clone(input.message));
       pump(host, effects);
       return { host, effects };
@@ -700,7 +712,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       if (host.active !== null && host.activeMilliseconds >= BRAIN_REPLY_TIMEOUT_MS) {
         return fault(host, input.now, input.start, effects);
       }
-      if (host.wakeAt !== null && input.now >= host.wakeAt) {
+      if (host.wakeAt !== null && asBigInt(input.now) >= asBigInt(host.wakeAt)) {
         host.wakeAt = null;
         host.queue.push({ v: REFERENCE_PROTOCOL_VERSION, now: input.now, type: "wake" });
         if (host.phase === "background" && host.lock === "released") {
@@ -732,7 +744,7 @@ export function replayReferenceCases(cases: ReferenceCases): ReferenceReplayStep
 }
 
 /** Mismatches are returned rather than thrown, so build can stop before copying a drifted vector to dist. */
-export function checkReferenceCases(cases: ReferenceCases): string[] {
+export function checkReferenceCases(cases: ReferenceCases, transition: ReferenceTransition = stepReferenceHost): string[] {
   const problems: string[] = [];
   if (cases.version !== APP_HOST_REFERENCE_VERSION) problems.push(`cases.version: expected ${APP_HOST_REFERENCE_VERSION}, got ${cases.version}`);
   const ids = new Set<string>();
@@ -750,14 +762,14 @@ export function checkReferenceCases(cases: ReferenceCases): string[] {
       const at = `${c.id}[${index}]`;
       const malformed = referenceInputProblems(input, host);
       if (malformed.length) problems.push(`${at}.input: ${malformed.join("; ")}`);
-      const actual = stepReferenceHost(host, input);
+      const actual = transition(host, input);
       const visible = referenceVisibleEffects(actual.effects);
       if (!same(visible, expect.effects)) {
-        problems.push(`${at}.effects: got ${JSON.stringify(visible)}, expected ${JSON.stringify(expect.effects)}`);
+        problems.push(`${at}.effects: got ${stringifyAppHostJson(visible as unknown as Json)}, expected ${stringifyAppHostJson(expect.effects as unknown as Json)}`);
       }
       for (const [key, value] of Object.entries(expect.state ?? {})) {
         if (!same((actual.host as unknown as Record<string, unknown>)[key], value)) {
-          problems.push(`${at}.state.${key}: got ${JSON.stringify((actual.host as unknown as Record<string, unknown>)[key])}, expected ${JSON.stringify(value)}`);
+          problems.push(`${at}.state.${key}: got ${stringifyAppHostJson((actual.host as unknown as Record<string, unknown>)[key] as Json)}, expected ${stringifyAppHostJson(value as Json)}`);
         }
       }
       host = actual.host;

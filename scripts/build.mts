@@ -52,6 +52,7 @@ import { checkSpec, type ComponentSpec } from "../src/hx-specs.mts";
 import { replayDifferences, type BehaviourStep, type ReplayDifference, type StepObservation } from "../src/replay.mts";
 import { turnCaseDifferences, type TurnCases } from "../src/turn.mts";
 import { checkReferenceCases, type ReferenceCases } from "../src/app-host-reference.mts";
+import { parseAppHostJson } from "../src/app-host.mts";
 import { SAME_TREE_SETTINGS, caseReadings, treeDifferences, type SameTreeCase } from "../src/same-tree.mts";
 import { BOX_TOLERANCE, compareScreens, journeyProblems, readingProblems, type Journey, type PlatformAllowances, type ScreenSteps } from "../src/same-screen.mts";
 import { renderAndroid } from "../src/android.mts";
@@ -152,7 +153,7 @@ if (/^(?:import|export)\b[^;]*?\bfrom\s+["'](?!\.\.\/composed\/ouro-composed\.mt
 files.set("hx/ouro-app-host.mts", appHost);
 for (const name of (await readdir(new URL("standard/hx/app-host/", root))).filter((n) => n.endsWith(".json")).sort()) {
   const text = await readFile(new URL(`standard/hx/app-host/${name}`, root), "utf8");
-  const problems = checkReferenceCases(JSON.parse(text) as ReferenceCases);
+  const problems = checkReferenceCases(parseAppHostJson(text) as ReferenceCases);
   if (problems.length) throw new Error(`standard/hx/app-host/${name}:\n${problems.join("\n")}`);
   files.set(`hx/app-host/${name}`, text);
 }

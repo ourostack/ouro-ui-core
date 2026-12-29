@@ -9,8 +9,9 @@ import {
   stepReferenceHost,
   type ReferenceCases,
 } from "../src/app-host-reference.mts";
+import { parseAppHostJson } from "../src/app-host.mts";
 
-const cases = JSON.parse(
+const cases = parseAppHostJson(
   readFileSync(new URL("../standard/hx/app-host/cases.json", import.meta.url), "utf8"),
 ) as ReferenceCases;
 

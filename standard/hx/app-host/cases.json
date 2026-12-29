@@ -316,6 +316,17 @@
         { "input": { "type": "open", "platform": "web", "now": 1000, "lock": "acquired", "revision": 1, "start": { "v": 1, "now": 1000, "type": "start", "capabilities": [], "link": null, "seed": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }, "expect": { "effects": [{ "type": "lock", "action": "acquire" }, { "type": "send", "message": { "v": 1, "now": 1000, "type": "start", "capabilities": [], "link": null, "seed": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }] } },
         { "input": { "type": "clock", "now": 11000, "start": { "v": 1, "now": 11000, "type": "start", "capabilities": [], "link": null, "seed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }, "expect": { "effects": [{ "type": "persist-failures", "failures": [11000] }, { "type": "restart" }, { "type": "send", "message": { "v": 1, "now": 11000, "type": "start", "capabilities": [], "link": null, "seed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }], "state": { "generation": 2, "activeMilliseconds": 0 } } }
       ]
+    },
+    {
+      "id": "lossless-64-bit-timestamps",
+      "description": "Timestamps immediately beyond JavaScript's safe-integer boundary remain exact on the wire and when a wake deadline is reached.",
+      "covers": ["wake-replaced"],
+      "initial": { "platform": "web" },
+      "steps": [
+        { "input": { "type": "open", "platform": "web", "now": 9007199254740993, "lock": "acquired", "revision": 1, "start": { "v": 1, "now": 9007199254740993, "type": "start", "capabilities": [], "link": null, "seed": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }, "expect": { "effects": [{ "type": "lock", "action": "acquire" }, { "type": "send", "message": { "v": 1, "now": 9007199254740993, "type": "start", "capabilities": [], "link": null, "seed": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "device": { "timeZone": "UTC", "language": "en", "network": "online", "textSize": 1, "reducedMotion": false } } }] } },
+        { "input": { "type": "reply", "now": 9007199254740994, "reply": { "v": 1, "wakeAt": 9007199254740995 } }, "expect": { "effects": [], "state": { "wakeAt": 9007199254740995 } } },
+        { "input": { "type": "clock", "now": 9007199254740995 }, "expect": { "effects": [{ "type": "send", "message": { "v": 1, "now": 9007199254740995, "type": "wake" } }], "state": { "wakeAt": null } } }
+      ]
     }
   ]
 }

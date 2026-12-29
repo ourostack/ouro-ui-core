@@ -3,7 +3,11 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
-import { APP_HOST_VERSION, JOB_ERRORS, JOB_ERRORS_BY_KIND, messageProblems, replyProblems, type Message, type Reply } from "../src/app-host.mts";
+import {
+  APP_HOST_VERSION, INT64_MAX, INT64_MIN, JOB_ERRORS, JOB_ERRORS_BY_KIND,
+  messageProblems, parseAppHostJson, replyProblems, stringifyAppHostJson,
+  type Json, type Message, type Reply,
+} from "../src/app-host.mts";
 
 const envelope = { v: APP_HOST_VERSION, now: 0 };
 const start: Message = {
@@ -73,6 +77,20 @@ test("represents a brain's version refusal without accepting work in that reply"
   assert.notDeepEqual(replyProblems({ v: APP_HOST_VERSION, unsupportedVersion: 0 }), []);
   assert.notDeepEqual(replyProblems({ ...refusal, jobs: [] }), []);
   assert.notDeepEqual(replyProblems({ v: 2 }), []);
+});
+
+test("parses and serializes signed 64-bit timestamps without rounding", () => {
+  const raw = '{"v":1,"now":9007199254740993,"type":"wake"}';
+  const parsed = parseAppHostJson(raw) as Message;
+  assert.equal(parsed.now, 9007199254740993n);
+  assert.deepEqual(messageProblems(parsed), []);
+  assert.equal(stringifyAppHostJson(parsed as unknown as Json), raw);
+  assert.deepEqual(messageProblems({ ...parsed, now: INT64_MIN }), []);
+  assert.deepEqual(replyProblems({ v: 1, wakeAt: INT64_MAX }), []);
+  assert.ok(messageProblems({ ...parsed, now: INT64_MIN - 1n }).length > 0);
+  assert.ok(replyProblems({ v: 1, wakeAt: INT64_MAX + 1n }).length > 0);
+  assert.ok(messageProblems(JSON.parse(raw)).length > 0);
+  assert.throws(() => stringifyAppHostJson({ now: Number.MAX_SAFE_INTEGER + 1 } as never));
 });
 
 test("rejects invalid job inputs, duplicate ids and invalid JSON", () => {

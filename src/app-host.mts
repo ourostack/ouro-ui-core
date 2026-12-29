@@ -2,9 +2,59 @@
 // Screen events and trees are not part of this protocol until the screen model exists.
 
 export const APP_HOST_VERSION = 1 as const;
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export const INT64_MIN = -(1n << 63n);
+export const INT64_MAX = (1n << 63n) - 1n;
+export type Timestamp = number | bigint;
+export type Json = null | boolean | number | bigint | string | Json[] | { [key: string]: Json };
 export type JobError = "missing" | "damaged" | "locked" | "offline" | "refused" | "timed-out" | "cancelled" | "unsupported";
 export const JOB_ERRORS: readonly JobError[] = ["missing", "damaged", "locked", "offline", "refused", "timed-out", "cancelled", "unsupported"];
+
+type JsonReviverWithSource = (key: string, value: unknown, context?: { source?: string }) => unknown;
+const parseJsonWithSource = JSON.parse as unknown as (text: string, reviver: JsonReviverWithSource) => unknown;
+
+/** Parse JSON without rounding signed 64-bit integer values that JavaScript numbers cannot represent. */
+export function parseAppHostJson(text: string): unknown {
+  return parseJsonWithSource(text, (_key, value, context) => {
+    const source = context?.source;
+    if (typeof value !== "number" || !source || !/^-?(?:0|[1-9]\d*)$/.test(source) || Number.isSafeInteger(value)) return value;
+    const exact = BigInt(source);
+    return exact >= INT64_MIN && exact <= INT64_MAX ? exact : value;
+  });
+}
+
+/** Serialize protocol JSON, emitting bigint values as exact JSON integer literals. */
+export function stringifyAppHostJson(value: Json): string {
+  const active = new Set<object>();
+  const encode = (current: unknown, depth: number, inArray = false): string => {
+    if (depth > 100) throw new TypeError("JSON exceeds 100 levels");
+    if (current === undefined) {
+      if (inArray) return "null";
+      throw new TypeError("root JSON value cannot be undefined");
+    }
+    if (current === null || typeof current === "boolean" || typeof current === "string") return JSON.stringify(current);
+    if (typeof current === "bigint") {
+      if (current < INT64_MIN || current > INT64_MAX) throw new TypeError("integer is outside the signed 64-bit range");
+      return current.toString();
+    }
+    if (typeof current === "number") {
+      if (!Number.isFinite(current) || (Number.isInteger(current) && !Number.isSafeInteger(current))) {
+        throw new TypeError("number must be finite and exactly representable");
+      }
+      return JSON.stringify(current);
+    }
+    if (active.has(current)) throw new TypeError("JSON contains a cycle");
+    active.add(current);
+    try {
+      if (Array.isArray(current)) return `[${current.map((item) => encode(item, depth + 1, true)).join(",")}]`;
+      if (!object(current)) throw new TypeError("JSON objects must be plain objects");
+      return `{${Object.keys(current).filter((key) => current[key] !== undefined)
+        .map((key) => `${JSON.stringify(key)}:${encode(current[key], depth + 1)}`).join(",")}}`;
+    } finally {
+      active.delete(current);
+    }
+  };
+  return encode(value, 0);
+}
 
 export interface DeviceState {
   timeZone: string;
@@ -23,7 +73,7 @@ export type DeviceChange =
   | { change: "textSize"; value: number }
   | { change: "reducedMotion"; value: boolean };
 
-type Envelope = { v: typeof APP_HOST_VERSION; now: number };
+type Envelope = { v: typeof APP_HOST_VERSION; now: Timestamp };
 export type Message =
   | (Envelope & { type: "start"; capabilities: string[]; link: string | null; seed: string; device: DeviceState })
   | (Envelope & { type: "answer"; id: string; result: { ok: true; value: Json } | { ok: false; error: JobError } })
@@ -85,7 +135,7 @@ export interface NormalReply {
   v: typeof APP_HOST_VERSION;
   jobs?: Job[];
   cancel?: string[];
-  wakeAt?: number;
+  wakeAt?: Timestamp;
   focus?: string;
   say?: string;
 }
@@ -104,7 +154,13 @@ const problem = (problems: string[], path: string, expected: string) => { proble
 const text: Check = (v, p, e) => { if (typeof v !== "string" || !v.trim()) problem(e, p, "expected a non-empty string"); };
 const string: Check = (v, p, e) => { if (typeof v !== "string") problem(e, p, "expected a string"); };
 const bool: Check = (v, p, e) => { if (typeof v !== "boolean") problem(e, p, "expected a boolean"); };
-const time: Check = (v, p, e) => { if (!Number.isSafeInteger(v)) problem(e, p, "expected a safe integer in milliseconds"); };
+const time: Check = (v, p, e) => {
+  if (typeof v === "bigint") {
+    if (v < INT64_MIN || v > INT64_MAX) problem(e, p, "expected a signed 64-bit integer in milliseconds");
+  } else if (!Number.isSafeInteger(v)) {
+    problem(e, p, "expected an exactly represented integer in milliseconds; parse raw JSON with parseAppHostJson");
+  }
+};
 const positive: Check = (v, p, e) => { if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) problem(e, p, "expected a positive finite number"); };
 const count: Check = (v, p, e) => { if (typeof v !== "number" || !Number.isSafeInteger(v) || v <= 0) problem(e, p, "expected a positive safe integer"); };
 const oneOf = (...values: readonly unknown[]): Check => (v, p, e) => {
@@ -144,7 +200,15 @@ const json: Check = (root, path, problems) => {
     const item = stack.pop()!;
     const v = item.value;
     if (item.exit) { active.delete(v as object); continue; }
-    if (v === null || typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) continue;
+    if (v === null || typeof v === "string" || typeof v === "boolean") continue;
+    if (typeof v === "bigint") {
+      if (v < INT64_MIN || v > INT64_MAX) problem(problems, item.path, "expected a signed 64-bit JSON integer");
+      continue;
+    }
+    if (typeof v === "number" && Number.isFinite(v)) {
+      if (Number.isInteger(v) && !Number.isSafeInteger(v)) problem(problems, item.path, "integer lost precision; parse raw JSON with parseAppHostJson");
+      continue;
+    }
     if ((!object(v) && !Array.isArray(v)) || item.depth > 100) { problem(problems, item.path, "expected JSON with at most 100 levels"); continue; }
     if (active.has(v)) { problem(problems, item.path, "cyclic value"); continue; }
     active.add(v);
