@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { readScreenCases } from "../scripts/screen-conformance.mts";
 import { loadCatalog } from "../src/a2ui.mts";
 import { applyTreeUpdate, COMPONENTS, treeUpdateProblems, type Catalog, type ComposedNode } from "../src/composed.mts";
 import { compileFluid } from "../src/fluid.mts";
@@ -33,4 +35,15 @@ test("compileFluid refuses a screen catalog even when the program uses no screen
   const result = compileFluid(catalog, { fluid: 1, start: "main", views: { main: [] } });
   assert.ok("problems" in result);
   assert.match(JSON.stringify(result.problems), /Screen\.Button/);
+});
+
+// The shared cases list these for the kits, so a new one can't join core without them hearing of it.
+test("each function the screen cases list is tested here", async () => {
+  const { cases } = await readScreenCases();
+  const here = await readFile(new URL(import.meta.url), "utf8");
+  for (const name of cases.refusers) assert.match(here, new RegExp(`^test\\("${name} refuses`, "m"));
+});
+
+test("a catalog with no components has no screen part in it", () => {
+  assert.deepEqual(treeUpdateProblems({ catalogId: "test", actions: {} } as unknown as Catalog, {}), []);
 });

@@ -221,7 +221,7 @@ export interface Catalog {
  * (src/screen.mts), which a card could use to pretend to be the app. Whatever takes an agent's catalog checks it.
  */
 export function agentCatalogProblems(cat: Pick<Catalog, "components">): TreeProblem[] {
-  return Object.keys(cat.components)
+  return Object.keys(cat.components ?? {})
     .filter((name) => name.includes("."))
     .map((name) => ({ path: `/components/${name}`, message: `${name} is a screen part, not for an agent's catalog. Fix: remove it from the agent's catalog.` }));
 }

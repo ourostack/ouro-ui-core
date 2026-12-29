@@ -62,7 +62,7 @@ const catalog = screenCatalog({
 });
 ```
 
-Your own parts are named `App.` and Ouro's `Screen.`. Neither can be in an agent's catalog, so a card can't draw a part of your app. Draw a tree only when `screenTreeProblems(catalog, tree)` is empty. Give your code an event only when `screenEventProblems(catalog, tree, event, pressed)` is empty; call it when the event's turn comes, with the newest tree. It refuses a press on something that has gone, is disabled, or is behind an open sheet, and one on an `exact` button that has changed since it was pressed. The rules are in [the decision](../decisions/2026-12-29-screen-components.md), and the cases a kit passes are in `standard/hx/composed/screens/`.
+Your own parts are named `App.` and Ouro's `Screen.`. Neither can be in an agent's catalog, so a card can't draw a part of your app. Draw a tree only when `screenTreeProblems(catalog, tree)` is empty. Give your code an event only when `screenEventProblems(catalog, tree, event, drawn)` is empty; call it when the event's turn comes, with the newest tree and the one the person acted on. It refuses a press on something that has gone, is disabled, or is behind an open sheet. It also refuses one on or inside something `exact`, such as a confirm question, that has changed since. The rules are in [the decision](../decisions/2026-12-29-screen-components.md), and the cases a kit passes are in `standard/hx/composed/screens/`.
 
 ## 3. Validate what the agent wrote, before anything renders
 

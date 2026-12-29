@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { readScreenCases, screenResults } from "../scripts/screen-conformance.mts";
 import { COMPONENTS, INPUT_COMPONENTS, validateTree, type Catalog } from "../src/composed.mts";
 import type { ComponentSpec } from "../src/hx-specs.mts";
-import { SCREEN_COMPONENTS, screenCatalog, screenPartProblems, type ScreenPart } from "../src/screen.mts";
+import { SCREEN_COMPONENTS, screenCatalog, screenEventProblems, screenPartProblems, screenTreeProblems, type ScreenPart } from "../src/screen.mts";
 
 const { cases } = await readScreenCases();
+const component = async (name: string) => JSON.parse(await readFile(new URL(`../standard/hx/components/${name}`, import.meta.url), "utf8"));
+const button = (await component("button.spec.json")) as ComponentSpec;
+const validate = new Ajv2020({ strict: true, allowUnionTypes: true }).compile(await component("component.schema.json"));
 
 test("the rules give every screen case the problems it says", () => {
   for (const { why, expected, got } of screenResults(cases)) assert.deepEqual(got, expected, why);
@@ -20,8 +24,9 @@ test("the cases hold accepted and refused ones of each kind", () => {
 test("each of Ouro's screen parts has its component spec's props and events", async () => {
   for (const [name, part] of Object.entries(SCREEN_COMPONENTS)) {
     const file = name.replace("Screen.", "").replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
-    const spec = JSON.parse(await readFile(new URL(`../standard/hx/components/${file}.spec.json`, import.meta.url), "utf8")) as ComponentSpec;
+    const spec = (await component(`${file}.spec.json`)) as ComponentSpec;
     const given = Object.entries(part.props).filter(([key]) => key !== "exact").map(([key, p]) => [key, p.type.kind, "values" in p.type ? p.type.values : undefined, "default" in p.type ? p.type.default : undefined]);
+    for (const p of spec.properties.filter((p) => p.type !== "action")) assert.equal(part.props[p.name]?.required ?? false, p.required ?? false, `${name}'s ${p.name}`);
     assert.deepEqual(given, spec.properties.filter((p) => p.type !== "action").map((p) => [p.name, p.type, p.values, p.default]), name);
     for (const [event, e] of Object.entries(part.events ?? {})) {
       const declared = spec.events.find((s) => s.name === event);
@@ -46,7 +51,8 @@ test("a screen's catalog is not an agent's, to TypeScript either", () => {
   assert.throws(() => validateTree(catalog, { id: "a", component: "ActionButton", props: { action: "x" }, children: [] }) && asAgents.actions.x);
 });
 
-const part = (over: object): Record<string, unknown> => ({ "App.Wheel": { description: "A wheel.", namedBy: "name", props: { name: { description: "Its name.", type: { kind: "string" } }, options: { description: "Where it stops.", type: { kind: "strings" } } }, events: { pick: { description: "It stopped.", value: { option: { description: "Where.", type: "string", names: "options" } } } }, ...over } });
+const props = { name: { description: "Its name.", type: { kind: "string" } }, options: { description: "Where it stops.", type: { kind: "strings" } } };
+const part = (over: object): Record<string, unknown> => ({ "App.Wheel": { description: "A wheel.", namedBy: "name", props, events: { pick: { description: "It stopped.", value: { option: { description: "Where.", type: "string", names: "options" } } } }, ...over } });
 const event = (value: object) => ({ events: { pick: { description: "It stopped.", value } } });
 
 test("an app's own parts are refused for each thing they get wrong, and taken when right", () => {
@@ -58,6 +64,19 @@ test("an app's own parts are refused for each thing they get wrong, and taken wh
     [{ "Screen.Wheel": part({})["App.Wheel"] }, /App\. and then/],
     [part({ props: { name: { description: "Its name.", type: { kind: "path" } } } }), /component App\.Wheel: prop name is path/],
     [part({ covers: "yes" }), /covers is true or false/],
+    [{ "App.big wheel": part({})["App.Wheel"] }, /App\. and then/],
+    [part({ exact: "yes" }), /exact is true or false/],
+    [part({ cover: true }), /has no cover; it holds/],
+    [part({ namedBy: undefined, events: undefined, covers: true }), /covers the screen, so namedBy/],
+    ...["disabled", "exact"].flatMap((key) => [{ kind: "boolean", default: true }, { kind: "string" }].map((type): [unknown, RegExp] => [part({ props: { ...props, [key]: { description: "A flag.", type } } }), new RegExp(`prop ${key} is a boolean that is false`)])),
+    [part({ events: { pick: { description: "It stopped.", values: {} } } }), /event pick has no values/],
+    [part({ events: { constructor: { description: "It stopped." } } }), /event constructor starts with/],
+    [part(event({ constructor: { description: "Where.", type: "string" } })), /pick's constructor starts with/],
+    [part(event({ Option: { description: "Where.", type: "string" } })), /pick's Option starts with/],
+    [part(event({ option: { type: "string" } })), /pick's option is \{ description/],
+    [part(event({ option: { description: "Where.", type: "string", name: "options" } })), /pick's option has no name;/],
+    [part(event({ option: { description: "Where.", type: "strings", names: "options", all: "yes" } })), /can say all only/],
+    [part(event({ option: { description: "Where.", type: "strings", all: true } })), /can say all only/],
     [part({ namedBy: "options" }), /namedBy is one of its string props/],
     [part({ namedBy: undefined }), /which prop a screen reader speaks/],
     [part({ events: [] }), /events is an object/],
@@ -74,4 +93,32 @@ test("an app's own parts are refused for each thing they get wrong, and taken wh
     assert.match(screenPartProblems(parts).join(" "), message);
     assert.throws(() => screenCatalog(parts as Record<string, ScreenPart>), message);
   }
+});
+
+test("an event's check answers whatever a kit hands it, and never throws", () => {
+  const catalog = screenCatalog(cases.parts);
+  const home = cases.screens["home"]!;
+  const press = { id: "send", event: "press" };
+  let deep: object = {};
+  for (let i = 0; i < 20_000; i++) deep = { id: "d", component: "Stack", props: {}, children: [deep] };
+  assert.equal(screenTreeProblems(catalog, deep).length, 1);
+  for (const bad of [null, undefined, 5, "home", {}, { id: "home", props: null }, deep] as never[]) {
+    assert.equal(screenEventProblems(catalog, bad, press, home).length, 1);
+    assert.equal(screenEventProblems(catalog, home, press, bad).length, 1);
+  }
+  // A child nobody can read is passed over, and a part this catalog lacks takes no events.
+  const odd = { ...home, children: [null, { id: "x", component: "App.Gone", props: {}, children: [] }, ...home.children] } as never;
+  assert.deepEqual(screenEventProblems(catalog, odd, press, odd), []);
+  assert.deepEqual(screenEventProblems(catalog, odd, { id: "x", event: "press" }, odd)[0]?.path, "/event");
+  assert.equal(screenEventProblems(catalog, home, { id: "note", event: "change", value: { text: "", edit: Infinity } }, home)[0]?.path, "/value/edit");
+});
+
+test("nobody can add a part to a catalog once it's made", () => {
+  assert.throws(() => Object.assign(screenCatalog().components, cases.parts), TypeError);
+});
+
+test("a component's spec says what each event sends", () => {
+  const spec = (value: unknown) => ({ ...button, events: [{ name: "press", description: "Pressed.", value }] });
+  assert.ok(validate(spec({ order: { type: "strings", description: "The new order." } })), JSON.stringify(validate.errors));
+  for (const wrong of [{}, { order: { type: "object", description: "The new order." } }, { order: { type: "strings" } }, { Order: { type: "strings", description: "The new order." } }]) assert.ok(!validate(spec(wrong)), JSON.stringify(wrong));
 });
