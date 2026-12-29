@@ -49,6 +49,7 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["takeover-deadline", "(item.holdsLock || ended(host))) || ", "true) || "],
   ["takeover-deadline", "  keepWaitingCalls(host, effects);\n  startedWell", "  startedWell"],
   ["takeover-deadline", "if (host.active !== null) host.activeMilliseconds += input.ran;", "if (host.active !== null && host.takeoverAskedAt === null) host.activeMilliseconds += input.ran;"],
+  ["takeover-deadline", "        stopAndLetGo(host, now, effects);\n        break;\n", "        if (host.active !== null && host.activeMilliseconds >= BRAIN_REPLY_TIMEOUT_MS) brainStopped(host, now, effects);\n        else stopAndLetGo(host, now, effects);\n        break;\n"],
   ["take-over-when-asked", "    if (host.inForeground) askForLock(host, effects);\n", ""],
   ["take-over-when-asked", "    if (host.inForeground) askForLock(host, effects);\n", "    askForLock(host, effects);\n"],
   ["take-over-when-asked", "    if (host.inForeground) askForLock(host, effects);\n", "    if (host.inForeground) { askForLock(host, effects); effects.push({ type: \"ask-takeover\" }); }\n"],
@@ -61,10 +62,10 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["back-capability", "  if (to !== host.backTold) effects.push(", "  if (false) effects.push("],
   ["back-capability", "  if (to !== host.backTold) effects.push(", "  effects.push("],
   ["back-capability", "else host.queue.push({ v: APP_HOST_VERSION, now, type: \"device\", change: \"back\" });", "else host.queue.unshift({ v: APP_HOST_VERSION, now, type: \"device\", change: \"back\" });"],
-  ["back-capability", "  host.backsLeft += host.queue.filter(isBack).length;\n", ""],
-  ["back-capability", "  if (host.loadedRevision === null) return;\n  leaveBacks(host);\n", "  if (host.loadedRevision === null) return;\n"],
-  ["back-capability", "effects: ReferenceEffect[]): void => {\n  leaveBacks(host);\n  host.inUsePage", "effects: ReferenceEffect[]): void => {\n  host.inUsePage"],
-  ["back-capability", "effects: ReferenceEffect[]): void => {\n  leaveBacks(host);\n  host.takeoverAskedAt", "effects: ReferenceEffect[]): void => {\n  host.takeoverAskedAt"],
+  ["back-capability", "  forgetBacks(host);\n  effects.push({ type: \"drop-brain\"", "  for (const m of host.queue) if (m.type === \"device\" && m.change === \"back\") effects.push({ type: \"platform-back\" });\n  forgetBacks(host);\n  effects.push({ type: \"drop-brain\""],
+  ["back-capability", "  if (host.loadedRevision === null) return;\n  forgetBacks(host);\n", "  if (host.loadedRevision === null) return;\n"],
+  ["back-capability", "effects: ReferenceEffect[]): void => {\n  forgetBacks(host);\n  host.inUsePage", "effects: ReferenceEffect[]): void => {\n  host.inUsePage"],
+  ["back-capability", "effects: ReferenceEffect[]): void => {\n  forgetBacks(host);\n  host.takeoverAskedAt", "effects: ReferenceEffect[]): void => {\n  host.takeoverAskedAt"],
   ["back-capability", "  host.canBack = false;\n", ""],
   ["serialized-messages", `host.lock !== "held" || host.active !== null) return;`, `host.lock !== "held") return;`],
   ["queued-message-order", "const next = host.queue.shift()!;", "const next = host.queue.pop()!;"],
@@ -365,13 +366,14 @@ test("no order of events breaks what must always hold", () => {
       if (input.type === "message" && input.message.type === "life") front = input.message.state === "foreground";
       const step = stepReferenceHost(host, input);
       host = step.host;
-      let left = 0;
+      let left = 0, letGo = false;
       for (const effect of step.effects) {
         if (effect.type === "back-goes-to") {
-          assert.ok(effect.to !== told && left === 0, why("said again who has back, or said it late"));
+          assert.notEqual(effect.to, told, why("said again who has back"));
           told = effect.to;
         }
         if (effect.type === "platform-back") left++;
+        if (effect.type === "drop-brain" || effect.type === "fallback" || (effect.type === "lock" && effect.action === "release")) letGo = true;
         if (effect.type === "send" && effect.message.type === "device" && effect.message.change === "back") {
           const at = backs.findIndex((back) => back.now === Number(effect.message.now) && back.generation === effect.generation);
           assert.ok(at >= 0, why("a back came twice, or to a brain it wasn't pressed on"));
@@ -424,10 +426,12 @@ test("no order of events breaks what must always hold", () => {
       }
       assert.ok(step.effects.filter((e) => e.type === "send").length <= (before.active === null || input.type !== "event" ? 1 : 0), why("two messages at once"));
       const gone = host.phase === "stopped" || host.phase === "fallback";
-      if (input.type === "back") assert.ok(told === "brain" ? left === 0 : left === 1, why("a back went to the one who doesn't have it"));
+      const mine = input.type === "back" && told === "platform";
+      assert.equal(left, mine ? 1 : 0, why("the platform got a back that isn't its own, or missed one that is"));
+      if (mine) backs.pop();
       const waiting = host.queue.flatMap((m) => m.type === "device" && m.change === "back" ? [Number(m.now)] : []);
-      assert.equal(backs.length, left + waiting.length, why("a back was lost, or done twice"));
-      backs = backs.filter((back) => waiting.includes(back.now));
+      if (letGo) backs = backs.filter((back) => waiting.includes(back.now));
+      assert.deepEqual(backs.map((back) => back.now), waiting, why("a back was lost while its screen was there"));
       if (gone || host.inUsePage || step.effects.some((effect) => effect.type === "drop-brain")) assert.ok(told === "platform" && backs.length === 0, why("back is stuck with a brain that can't take it"));
       if (input.type === "time-up") assert.ok(!held && host.lock === "released", why("slept with the lock"));
       if (input.type === "clock" && before.takeoverAskedAt !== null && Number(input.now) - Number(before.takeoverAskedAt) >= 2_000) assert.ok(!held, why("kept the other tab waiting"));

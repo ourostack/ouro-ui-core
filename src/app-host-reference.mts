@@ -157,8 +157,6 @@ export interface ReferenceHost {
   canBack: boolean;
   /** Who the platform was last told has back. It has it itself until it's told otherwise. */
   backTold: "brain" | "platform";
-  /** Backs that waited for a brain that can't take them any more, for the platform at the end of this step. */
-  backsLeft: number;
   /** Somebody else has had the lock for a while, and the page for `store-in-use` is up. */
   lockBusy: boolean;
   inUsePage: boolean;
@@ -278,7 +276,7 @@ export function createReferenceHost(catalog: ScreenCatalog = screenCatalog()): R
     platform: "web", catalog, phase: "new", inForeground: true, lock: "released", backWork: false,
     revision: 0, loadedRevision: null, generation: 0, nextStart: null, openedWith: null, capabilities: [],
     unprovedStarts: 0, startedAt: null, queue: [], active: null, activeCall: null, activeMilliseconds: 0, jobs: [], wakeAt: null,
-    inbox: [], given: [], counted: [], takeover: null, takeoverAskedAt: null, canBack: false, backTold: "platform", backsLeft: 0, lockBusy: false, inUsePage: false, keptInFlight: null, leaving: [], tree: null, lastWords: {},
+    inbox: [], given: [], counted: [], takeover: null, takeoverAskedAt: null, canBack: false, backTold: "platform", lockBusy: false, inUsePage: false, keptInFlight: null, leaving: [], tree: null, lastWords: {},
   };
 }
 
@@ -387,15 +385,13 @@ const count = (entry: ReferenceInboxEntry, more: 1 | -1, effects: ReferenceEffec
   effects.push({ type: "inbox", action: "count", entry: clone(entry) });
 };
 
-/** A back is for the screen it was pressed on. One still waiting when that brain can't take it is the platform's, never a later screen's. */
-const leaveBacks = (host: ReferenceHost): void => {
-  const isBack = (item: ReferenceHost["queue"][number]): boolean => item.type === "device" && item.change === "back";
-  host.backsLeft += host.queue.filter(isBack).length;
-  host.queue = host.queue.filter((item) => !isBack(item));
+/** Like a press, a waiting back goes with its screen. Done later, it could take a person somewhere they never asked to go. */
+const forgetBacks = (host: ReferenceHost): void => {
+  host.queue = host.queue.filter((item) => item.type !== "device" || item.change !== "back");
 };
 
 const showInUse = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
-  leaveBacks(host);
+  forgetBacks(host);
   host.inUsePage = true;
   effects.push({ type: "fallback", reason: "store-in-use" }, { type: "offer-takeover" });
 };
@@ -408,7 +404,7 @@ const takeBackTries = (host: ReferenceHost, effects: ReferenceEffect[]): void =>
 };
 
 const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
-  leaveBacks(host);
+  forgetBacks(host);
   host.takeoverAskedAt = null;
   host.backWork = false;
   host.lockBusy = false;
@@ -422,7 +418,7 @@ const letGo = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   if (host.takeover !== null && !ended(host)) {
     host.takeover = "given";
     showInUse(host, effects);
-    // A person looking at this tab gets it back when the other one closes. It asks nobody to let go.
+    // A person who came back to this tab gets it when the other one closes. It asks nobody to let go.
     if (host.inForeground) askForLock(host, effects);
   }
 };
@@ -499,7 +495,7 @@ const eventCounts = (host: ReferenceHost, { message, drawn }: ReferenceQueuedEve
 /** Forget everything that belonged to the old brain. Its saves run on; what a person or the system did waits for the new one. */
 const forgetBrain = (host: ReferenceHost, effects: ReferenceEffect[], stopped = false): void => {
   if (host.loadedRevision === null) return;
-  leaveBacks(host);
+  forgetBacks(host);
   effects.push({ type: "drop-brain", generation: host.generation });
   if (host.active?.type === "event") effects.push(refuse(host.active));
   for (const item of host.jobs) {
@@ -583,17 +579,18 @@ const brainStopped = (host: ReferenceHost, now: Timestamp, effects: ReferenceEff
 const mayGive = (entry: ReferenceInboxEntry): boolean => (entry.tries ?? 0) < 2;
 
 const backIsTheBrains = (host: ReferenceHost): boolean => host.canBack && !ended(host) && !host.inUsePage && !isClosing(host);
-/** The platform hears who has back, and only then gets those that are now its own. */
+/** The platform hears who has back as soon as that changes, before anybody goes back. */
 const settleBack = (host: ReferenceHost, effects: ReferenceEffect[]): void => {
   const to = backIsTheBrains(host) ? "brain" : "platform";
   if (to !== host.backTold) effects.push({ type: "back-goes-to", to });
   host.backTold = to;
-  for (; host.backsLeft > 0; host.backsLeft--) effects.push({ type: "platform-back" });
 };
+
+const phaseOfLock = ({ lock }: ReferenceHost): Phase => lock === "held" ? "running" : lock === "waiting" ? "waiting" : "background";
 
 /** Send the next message, start a new brain, let the lock go or stop, whichever is due. Nothing else decides those. */
 const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[]): void => {
-  if (!ended(host)) host.phase = host.lock === "held" ? "running" : host.lock === "waiting" ? "waiting" : "background";
+  if (!ended(host)) host.phase = phaseOfLock(host);
   const running = host.jobs.filter((item) => item.state === "running" || item.state === "finishing");
   if (host.phase === "fallback") {
     if (!running.length) letGo(host, effects);
@@ -652,7 +649,7 @@ const settle = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[])
         // Errands that waited for this start to prove good can go now.
         if (nextErrand(host)) continue;
         letGo(host, effects);
-        host.phase = host.lock === "waiting" ? "waiting" : "background";
+        host.phase = phaseOfLock(host);
         return;
       }
     }
@@ -926,7 +923,7 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       break;
     }
     case "back":
-      if (!backIsTheBrains(host)) host.backsLeft++;
+      if (!backIsTheBrains(host)) effects.push({ type: "platform-back" });
       else host.queue.push({ v: APP_HOST_VERSION, now, type: "device", change: "back" });
       break;
     case "event":
