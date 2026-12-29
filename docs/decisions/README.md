@@ -58,3 +58,5 @@ New decision records go here. Each has a "Prior art" section linking every find 
 | 2026-12-22 | [What a person catches by eye becomes a rule](2026-12-22-misses-become-rules.md) |
 | 2026-12-28 | [UpdateSurface is a spec, with what an agent can read and do](2026-12-28-update-surface-spec.md) |
 | 2026-12-29 | [One rule for a ring that turns](2026-12-29-ring-and-turn.md) |
+| 2026-12-29 | [An app's own screens use the composed tree, with their own components and typed events](2026-12-29-screen-components.md) |
+| 2026-12-29 | [An app's behaviour can be one compiled source, run by a host in each kit](2026-12-29-app-host.md) |
