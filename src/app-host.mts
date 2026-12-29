@@ -5,7 +5,7 @@
 import { PRESS_ORIGINS, tooNestedAt, type ComposedNode, type TreeProblem } from "./composed.mts";
 import { screenTreeProblems, type ScreenCatalog, type ScreenEventMessage } from "./screen.mts";
 
-export const APP_HOST_VERSION = 1 as const;
+export const APP_HOST_VERSION = 2 as const;
 export const INT64_MIN = -(1n << 63n);
 export const INT64_MAX = (1n << 63n) - 1n;
 export type Timestamp = number | bigint;
@@ -67,7 +67,8 @@ function stringify(value: unknown, bytesAs?: (bytes: Uint8Array) => string): str
 
 /**
  * A message or a reply on its way between a host and its brain. Bytes never go through the JSON: a field that holds them
- * has their place in `bytes` instead, counted from 0. Move the arrays or copy them once, but never turn them into text.
+ * has their place in `bytes` instead, counted from 0, and no two fields name the same place. standard/hx/app-host.md
+ * lists those fields. Copy the arrays once, or transfer one that has its buffer to itself and that nothing needs any more.
  */
 export interface AppHostPacket { json: string; bytes: Uint8Array[] }
 
@@ -79,28 +80,36 @@ export function packAppHost(value: Message | Reply): AppHostPacket {
 
 const BYTE_FIELDS: Record<string, string> = { request: "body", "file-write": "bytes", "key-write": "bytes" };
 const BYTE_RESULTS = ["file-read", "key-read", "random"];
-// A place that isn't in the list stays a number, and the checks below refuse it as they do any wrong value.
-const fill = (holder: unknown, field: string, bytes: readonly Uint8Array[]): void => {
-  if (object(holder) && Object.hasOwn(holder, field) && typeof holder[field] === "number" && bytes[holder[field]]) holder[field] = bytes[holder[field]];
+// A place that isn't in the list, or that an earlier field took, stays a number, and the checks below refuse it as they do
+// any wrong value. If two jobs could share an array, handing over the first one's would leave the second with nothing.
+const filler = (bytes: unknown) => {
+  const left: unknown[] = Array.isArray(bytes) ? [...bytes] : [];
+  return (holder: unknown, field: string): void => {
+    if (!object(holder) || !Object.hasOwn(holder, field)) return;
+    const place = holder[field];
+    if (typeof place !== "number" || !(left[place] instanceof Uint8Array)) return;
+    holder[field] = left[place];
+    left[place] = undefined;
+  };
 };
 
 /** Reads a reply. What comes back is untrusted: give it to `replyProblems`. Throws when the text isn't JSON. */
 export function unpackAppHostReply({ json, bytes }: AppHostPacket): unknown {
-  const reply = parseAppHostJson(json);
+  const reply = parseAppHostJson(json), fill = filler(bytes);
   if (object(reply) && Array.isArray(reply.jobs)) for (const one of reply.jobs) {
-    if (object(one) && typeof one.kind === "string" && Object.hasOwn(BYTE_FIELDS, one.kind)) fill(one.input, BYTE_FIELDS[one.kind]!, bytes);
+    if (object(one) && typeof one.kind === "string" && Object.hasOwn(BYTE_FIELDS, one.kind)) fill(one.input, BYTE_FIELDS[one.kind]!);
   }
   return reply;
 }
 
 /** Reads a message, for a brain in JavaScript. An answer's bytes are found by the kind of the job it answers. */
 export function unpackAppHostMessage({ json, bytes }: AppHostPacket, answeredKind?: string): unknown {
-  const message = parseAppHostJson(json);
+  const message = parseAppHostJson(json), fill = filler(bytes);
   if (!object(message)) return message;
-  if (message.type === "start") fill(message, "seed", bytes);
+  if (message.type === "start") fill(message, "seed");
   if (message.type === "answer" && object(message.result)) {
-    if (answeredKind === "request") fill(message.result.value, "body", bytes);
-    else if (BYTE_RESULTS.includes(answeredKind ?? "")) fill(message.result, "value", bytes);
+    if (answeredKind === "request") fill(message.result.value, "body");
+    else if (BYTE_RESULTS.includes(answeredKind ?? "")) fill(message.result, "value");
   }
   return message;
 }
@@ -211,6 +220,8 @@ export interface NormalReply {
   errandsDone?: string[];
   focus?: string;
   say?: string;
+  /** Whether the brain does something with back on this screen. False to begin with; left out, it stays as it was. */
+  canBack?: boolean;
 }
 export interface UnsupportedVersionReply {
   v: typeof APP_HOST_VERSION;
@@ -291,7 +302,13 @@ const json = jsonWith(false);
 /** What a whole message may hold before anyone knows its shape. The check on each field then says where bytes belong. */
 const jsonOrBytes = jsonWith(true);
 
-const anObject: Check = (v, p, e) => { if (!object(v)) problem(e, p, "expected an object"); };
+const jsonObject: Check = (v, p, e) => { if (!object(v)) problem(e, p, "expected an object"); else json(v, p, e); };
+/** Without its job, nobody knows what an answer should hold, but bytes can only be all of it or a request's body. */
+const answerValue: Check = (v, p, e) => {
+  if (v instanceof Uint8Array) return;
+  if (object(v) && v.body instanceof Uint8Array) { const { body: _body, ...rest } = v; v = rest; }
+  json(v, p, e);
+};
 
 const device = shape({ timeZone: text, language: text, network: oneOf("online", "offline"), textSize: positive, reducedMotion: bool });
 const envelope = { v: oneOf(APP_HOST_VERSION), now: time };
@@ -301,7 +318,7 @@ const changes: Record<string, Check> = {
 };
 const result: Check = (v, p, e) => {
   if (!object(v)) return problem(e, p, "expected an object");
-  if (v.ok === true) shape({ ok: oneOf(true), value: jsonOrBytes })(v, p, e);
+  if (v.ok === true) shape({ ok: oneOf(true), value: answerValue })(v, p, e);
   else if (v.ok === false) shape({ ok: oneOf(false), error: oneOf(...JOB_ERRORS) })(v, p, e);
   else problem(e, `${p}.ok`, "expected a boolean");
 };
@@ -380,7 +397,7 @@ export function messageProblems(value: unknown, originatingJob?: Job | UnknownJo
       break;
     }
     case "event":
-      shape({ ...envelope, type: oneOf("event"), id: text, event: text }, { value: anObject, origin: oneOf(...PRESS_ORIGINS) })(value, "$", problems);
+      shape({ ...envelope, type: oneOf("event"), id: text, event: text }, { value: jsonObject, origin: oneOf(...PRESS_ORIGINS) })(value, "$", problems);
       break;
     case "wake": shape({ ...envelope, type: oneOf("wake") })(value, "$", problems); break;
     case "errand": shape({ ...envelope, type: oneOf("errand"), id: text, value: json })(value, "$", problems); break;
@@ -413,7 +430,7 @@ export function replyProblems(value: unknown): string[] {
     shape({ v: oneOf(APP_HOST_VERSION), unsupportedVersion: count })(value, "$", problems);
     return problems;
   }
-  shape({ v: oneOf(APP_HOST_VERSION) }, { jobs: array(job), cancel: unique, wakeAt: time, errandsDone: unique, focus: text, say: text })(value, "$", problems);
+  shape({ v: oneOf(APP_HOST_VERSION) }, { jobs: array(job), cancel: unique, wakeAt: time, errandsDone: unique, focus: text, say: text, canBack: bool })(value, "$", problems);
   if (object(value) && Array.isArray(value.jobs)) {
     const ids = value.jobs.filter(object).map((entry) => entry.id).filter((id): id is string => typeof id === "string");
     if (new Set(ids).size !== ids.length) problem(problems, "$.jobs", "duplicate job id");
