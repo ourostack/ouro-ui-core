@@ -150,6 +150,8 @@ export interface NormalReply {
   errandsDone?: string[];
   focus?: string;
   say?: string;
+  /** Whether the brain does something with back on this screen. False to begin with; left out, it stays as it was. */
+  canBack?: boolean;
 }
 export interface UnsupportedVersionReply {
   v: typeof APP_HOST_VERSION;
@@ -359,7 +361,7 @@ export function replyProblems(value: unknown): string[] {
     shape({ v: oneOf(APP_HOST_VERSION), unsupportedVersion: count })(value, "$", problems);
     return problems;
   }
-  shape({ v: oneOf(APP_HOST_VERSION) }, { jobs: array(job), cancel: unique, wakeAt: time, errandsDone: unique, focus: text, say: text })(value, "$", problems);
+  shape({ v: oneOf(APP_HOST_VERSION) }, { jobs: array(job), cancel: unique, wakeAt: time, errandsDone: unique, focus: text, say: text, canBack: bool })(value, "$", problems);
   if (object(value) && Array.isArray(value.jobs)) {
     const ids = value.jobs.filter(object).map((entry) => entry.id).filter((id): id is string => typeof id === "string");
     if (new Set(ids).size !== ids.length) problem(problems, "$.jobs", "duplicate job id");
