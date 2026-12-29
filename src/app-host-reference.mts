@@ -151,7 +151,9 @@ export interface ReferenceHost {
   counted: string[];
   /** Another tab has asked to carry on, and then this one has let go. */
   takeover: null | "asked" | "given";
+  /** When it asked. The lock goes TAKEOVER_TIMEOUT_MS later at the latest. */
   takeoverAskedAt: Timestamp | null;
+  /** Whether the brain takes back on this screen. The platform has it otherwise. */
   canBack: boolean;
   /** Somebody else has had the lock for a while, and the page for `store-in-use` is up. */
   lockBusy: boolean;
@@ -195,7 +197,7 @@ export type ReferenceInput =
   | { type: "takeover-asked"; now: Timestamp }
   | { type: "carry-on"; now: Timestamp }
   // The platform is about to put the app to sleep.
-  | { type: "time-up"; now: Timestamp; takeover?: true }
+  | { type: "time-up"; now: Timestamp }
   // `ran` is how many milliseconds the app has been running since the last clock input, or since the message in flight
   // was sent if that's later. Time asleep isn't in it. `start` is for the brain that replaces one that never replied.
   | { type: "clock"; now: Timestamp; ran: number; start: Start };
@@ -214,7 +216,6 @@ export type ReferenceEffect =
   | { type: "fallback"; reason: "store-in-use" | "version" | "brain-stopped" | "bad-starts" }
   | { type: "offer-takeover" }
   | { type: "ask-takeover" }
-  | { type: "time-up" }
   | { type: "platform-back" }
   | { type: "drop-brain"; generation: number }
   | { type: "persist-starts"; count: number }
@@ -798,6 +799,19 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
   }
 };
 
+/** Stop what holds the lock and let go at once: iOS ends an app that sleeps with a lock. */
+const stopAndLetGo = (host: ReferenceHost, now: Timestamp, effects: ReferenceEffect[]): void => {
+  for (const item of host.jobs) {
+    if ((item.state === "running" && (item.holdsLock || ended(host))) || item.state === "finishing") cancel(host, item, effects, now);
+  }
+  if (isClosing(host)) leave(host, effects);
+  if (ended(host)) return;
+  keepCallInFlight(host, effects);
+  keepWaitingCalls(host, effects);
+  startedWell(host, effects);
+  letGo(host, effects);
+};
+
 // ---------------------------------------------------------------------------------------------------------------
 // One step
 // ---------------------------------------------------------------------------------------------------------------
@@ -941,26 +955,17 @@ export function stepReferenceHost(previous: ReferenceHost, input: ReferenceInput
       effects.push({ type: "ask-takeover" });
       break;
     case "time-up":
-      // iOS ends an app that sleeps with a lock.
-      if ((!input.takeover && host.inForeground) || host.lock === "released") break;
-      for (const item of host.jobs) {
-        if ((item.state === "running" && (item.holdsLock || ended(host))) || item.state === "finishing") cancel(host, item, effects, now);
-      }
-      if (isClosing(host)) leave(host, effects);
-      if (ended(host)) break;
-      keepCallInFlight(host, effects);
-      keepWaitingCalls(host, effects);
-      startedWell(host, effects);
-      letGo(host, effects);
+      if (host.inForeground || host.lock === "released") break;
+      stopAndLetGo(host, now, effects);
       break;
     case "clock":
+      if (host.active !== null) host.activeMilliseconds += input.ran;
       if (host.takeoverAskedAt !== null && since(now, host.takeoverAskedAt) >= BigInt(TAKEOVER_TIMEOUT_MS)) {
-        effects.push({ type: "time-up" });
-        const expired = stepReferenceHost(host, { type: "time-up", now, takeover: true });
-        return { host: expired.host, effects: [...effects, ...expired.effects] };
+        // Somebody is waiting in the other tab, so this one lets go even if it has come to the front again.
+        stopAndLetGo(host, now, effects);
+        break;
       }
       if (host.active !== null) {
-        host.activeMilliseconds += input.ran;
         if (host.activeMilliseconds >= BRAIN_REPLY_TIMEOUT_MS) {
           brainStopped(host, now, effects);
           break;

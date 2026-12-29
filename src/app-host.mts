@@ -150,7 +150,7 @@ export interface NormalReply {
   errandsDone?: string[];
   focus?: string;
   say?: string;
-  /** Whether the current screen handles system back. Omitted replies leave it unchanged. */
+  /** Whether the brain does something with back on this screen. False to begin with; left out, it stays as it was. */
   canBack?: boolean;
 }
 export interface UnsupportedVersionReply {

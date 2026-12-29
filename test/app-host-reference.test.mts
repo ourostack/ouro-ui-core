@@ -40,11 +40,15 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["takeover-deadline", "since(now, host.takeoverAskedAt) >= BigInt(TAKEOVER_TIMEOUT_MS)", "false"],
   ["takeover-deadline", "host.takeoverAskedAt = null;", ""],
   ["takeover-deadline", ` || host.takeover === "asked") break;`, `) break;`],
-  ["takeover-deadline", `{ type: "time-up", now, takeover: true }`, `{ type: "time-up", now }`],
+  ["takeover-deadline", "        stopAndLetGo(host, now, effects);\n        break;\n", "        if (!host.inForeground) stopAndLetGo(host, now, effects);\n        break;\n"],
+  ["takeover-deadline", "if (host.active !== null) host.activeMilliseconds += input.ran;", "if (host.active !== null && host.takeoverAskedAt === null) host.activeMilliseconds += input.ran;"],
   ["back-capability", "if (reply.canBack !== undefined) host.canBack = reply.canBack;", "host.canBack = reply.canBack ?? false;"],
   ["back-capability", "if (reply.canBack !== undefined) host.canBack = reply.canBack;", ""],
   ["back-capability", "if (treeProblems.length) {", "if (reply.canBack !== undefined) host.canBack = reply.canBack;\n  if (treeProblems.length) {"],
   ["back-capability", "if (!host.canBack || ended(host) || host.inUsePage)", "if (host.canBack && !ended(host) && !host.inUsePage)"],
+  ["back-capability", " || ended(host) || host.inUsePage)", " || ended(host))"],
+  ["back-capability", " || ended(host) || host.inUsePage)", " || host.inUsePage)"],
+  ["back-capability", "  host.canBack = false;\n", ""],
   ["serialized-messages", `host.lock !== "held" || host.active !== null) return;`, `host.lock !== "held") return;`],
   ["queued-message-order", "const next = host.queue.shift()!;", "const next = host.queue.pop()!;"],
   ["store-lock-conflict", "        host.lockBusy = true;\n        showInUse(host, effects);\n", ""],
@@ -64,9 +68,9 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["back-lets-go-after-its-saves", "holdsLock: isSave(job) || host.backWork,", `holdsLock: isSave(job) || job.kind === "action" || host.backWork,`],
   ["time-up-lets-go", "(item.holdsLock || ended(host))) || ", "false) || "],
   ["time-up-lets-go", `isSave(job) && host.lock !== "held" ? "locked"`, `false ? "locked"`],
-  ["time-up-lets-go", "      startedWell(host, effects);\n      letGo(host, effects);\n      break;", "      break;"],
+  ["time-up-lets-go", "  startedWell(host, effects);\n  letGo(host, effects);\n};", "};"],
   ["time-up-lets-go", `if (message.type === "life") host.inForeground = message.state === "foreground";`, `if (message.type === "life" && !ended(host)) host.inForeground = message.state === "foreground";`],
-  ["time-up-lets-go", `host.inForeground) || host.lock === "released") break;`, `host.inForeground) || host.lock !== "held") break;`],
+  ["time-up-lets-go", `host.inForeground || host.lock === "released") break;`, `host.inForeground || host.lock !== "held") break;`],
   ["errand-goes-after-its-saves", "saves: [...running], generation", "saves: [], generation"],
   ["errand-goes-after-its-saves", "saves: [...running], generation", "saves: running.slice(0, 1), generation"],
   ["errand-goes-after-its-saves", "saves: [...running], generation", "saves: running.filter((id) => reply.jobs.some((job) => job.id === id)), generation"],
@@ -130,7 +134,7 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["phone-calls-survive-a-crash", `host.activeCall !== null && host.platform === "web"`, "host.activeCall !== null"],
   ["links-kept-when-nobody-can-take-them", "  keepWaitingCalls(host, effects);\n  host.queue = [];\n  host.phase = \"fallback\";", "  host.queue = [];\n  host.phase = \"fallback\";"],
   ["links-kept-when-nobody-can-take-them", `if (isCall(message) && host.platform === "web") effects.push(keep(message, input.keepAs!));`, ""],
-  ["links-kept-when-nobody-can-take-them", "      keepWaitingCalls(host, effects);\n      startedWell", "      startedWell"],
+  ["links-kept-when-nobody-can-take-them", "  keepWaitingCalls(host, effects);\n  startedWell", "  startedWell"],
   ["old-work-never-reaches-a-new-brain", "input.generation !== host.generation || host.loadedRevision === null", "host.loadedRevision === null"],
   ["old-work-never-reaches-a-new-brain", "      if (input.generation !== host.generation) break;\n", ""],
   ["bad-starts-in-a-row", "host.unprovedStarts = store.unprovedStarts;", ""],
@@ -181,12 +185,12 @@ const BROKEN: [ReferenceRule, string, string][] = [
   ["bad-starts-in-a-row", `host.unprovedStarts >= BAD_STARTS ? "bad-starts" : "brain-stopped"`, `"brain-stopped"`],
   ["bad-starts-in-a-row", "  if (lastedAMinute(host, now)) startedWell(host, effects);\n  const closing", "  const closing"],
   ["links-kept-when-nobody-can-take-them", " else if (host.activeCall !== null) host.queue.unshift(host.activeCall);", ""],
-  ["links-kept-when-nobody-can-take-them", "      keepCallInFlight(host, effects);\n", ""],
+  ["links-kept-when-nobody-can-take-them", "  keepCallInFlight(host, effects);\n", ""],
   ["links-kept-when-nobody-can-take-them", "for (const id of [...kept, ...(reply.errandsDone ?? [])])", "for (const id of reply.errandsDone ?? [])"],
   ["links-kept-when-nobody-can-take-them", "  if (host.openedWith !== null) effects.push(", "  if (false) effects.push("],
   ["links-kept-when-nobody-can-take-them", `      if (message.state === "closing" && host.lock !== "held") keepWaitingCalls(host, effects);\n`, ""],
   ["time-up-lets-go", `        // It came as the host was taking its request back.\n        effects.push({ type: "lock", action: "release" });`, ""],
-  ["time-up-lets-go", "      if (isClosing(host)) leave(host, effects);\n", ""],
+  ["time-up-lets-go", "  if (isClosing(host)) leave(host, effects);\n", ""],
   ["opened-in-the-back", "      host.inForeground = !input.inBack;\n", "      host.inForeground = !(input.lock === \"acquired\" && input.inBack);\n"],
   ["event-handed-back-when-brain-stops", `host.platform === "web") {\n    refuseWaitingEvents(host, effects);`, `host.platform === "web") {`],
   ["errands-wait-after-a-bad-start", "(entry.tries ?? 0) < 2;", "(entry.tries ?? 0) < 1;"],
@@ -390,6 +394,7 @@ test("no order of events breaks what must always hold", () => {
       assert.ok(step.effects.filter((e) => e.type === "send").length <= (before.active === null || input.type !== "event" ? 1 : 0), why("two messages at once"));
       const gone = host.phase === "stopped" || host.phase === "fallback";
       if (input.type === "time-up") assert.ok(!held && host.lock === "released", why("slept with the lock"));
+      if (input.type === "clock" && before.takeoverAskedAt !== null && Number(input.now) - Number(before.takeoverAskedAt) >= 2_000) assert.ok(!held, why("kept the other tab waiting"));
       // A phone can be ended at any step, so only the inbox can be counted on.
       if (platform === "phone") for (const id of calls) assert.ok(taken.has(id) || store.inbox.some((e) => e.id === id), why(`${id} was not written down`));
       // Once the app is asleep or done for, only the inbox can bring these back.
