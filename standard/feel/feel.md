@@ -12,9 +12,28 @@ Ouro Feel measures how an Ouro app feels in real use. This spec is the part ever
 
 The web driver is in web, `ourostack/ouro-ui`, under `feel/`. Native drivers (Apple in `ourostack/ouro-ui-apple`, then Windows) are on hold until web works for everyone (Ari, 2026-11-04), and their standards will be stricter.
 
+## Settling diagnostics
+
+The `settleFailures` contract below extends the report rather than changing its measures. Prior art: **adopt** the [web report's run order](https://github.com/ourostack/ouro-ui/blob/main/feel/report.ts); **borrow** Apple's [missing-mark diagnostics](https://github.com/ourostack/ouro-ui-apple/blob/fa13dfab77ff068123cc1dba959e68a6a4c404a5/Sources/OuroFeelCore/FeelReport.swift), making them part of the file rather than only its text output ([#361](https://github.com/ourostack/ouro-ui-core/issues/361)).
+
+For example, these settling fields describe three runs. The first lacked two requested marks; the second settled and has no failure item; the third hit its deadline without coming to rest, even though its requested marks arrived:
+
+```json
+{
+  "settled": false,
+  "pass": false,
+  "settleFailures": [
+    { "run": 1, "reason": "missingMarks", "missingMarks": ["app.synced", "firstRow"] },
+    { "run": 3, "reason": "timeout", "missingMarks": [] }
+  ]
+}
+```
+
+When every run settles, report `"settled": true` and `"settleFailures": []`. Measure limits still decide `pass`; settling alone does not mean a pass.
+
 ## The spec
 
-Version 0.1.0.
+Version 0.2.0.
 
 ### Scenarios
 
@@ -107,7 +126,17 @@ Cases and components are kebab-case; marks and measures are camelCase. A run rep
 
 ### Report
 
-`feel-report.json` holds one entry per scenario and engine: `case`, `variant`, `component`, `engine`, `engineVersion`, `os`, `t0`, `settled`, `measures`, `marks`, `pass`, `shots`. Each measure has `unit`, `runs`, `median`, `spread`, `limit`, `pass`. t0 says where the launch's zero came from: "kernel" (the process start the OS records) or "harness" (when the harness spawned the app, an upper bound). Counts and timings only, never the page's or the view's content.
+`feel-report.json` holds one entry per scenario and engine: `case`, `variant`, `component`, `engine`, `engineVersion`, `os`, `t0`, `settled`, `settleFailures`, `measures`, `marks`, `pass`, `shots`. Each measure has `unit`, `runs`, `median`, `spread`, `limit`, `pass`. t0 says where the launch's zero came from: "kernel" (the process start the OS records) or "harness" (when the harness spawned the app, an upper bound). Counts, timings and diagnostic names only, never the page's or the view's content.
+
+#### Runs that did not settle
+
+settleFailures is an array with exactly one item { run, reason, missingMarks } for each run that did not settle, in run order. A run missing a required mark cannot settle. If a run both lacks marks and has not come to rest, use "missingMarks" and list every missing mark. Successful runs have no item; when all runs settle the array is empty. Any item makes the entry's settled and pass false, regardless of measure limits. Keep observed marks and measured values; never invent a timestamp for a missing mark. Drivers writing this version always include the array. Its absence in an older report means the diagnostic was not recorded, not that every run settled.
+
+| Field in each `settleFailures` item | Meaning |
+| --- | --- |
+| `run` | The run's 1-based position in the scenario's original run order, the same order used for marks and measure runs; never renumber runs when a measurement is unavailable. |
+| `reason` | "missingMarks" when any mark the run waited for never arrived before its deadline; otherwise "timeout" when the run did not come to rest before its deadline. These are the only values. |
+| `missingMarks` | Every mark the run waited for but had not observed by its deadline, under its full name, with duplicates removed and sorted in ascending Unicode code point order. This includes shared, driver and app marks without adding app names to this spec. A mark at 0 ms was observed. With reason "missingMarks" the array is nonempty; with "timeout" it is empty. |
 
 ### Drivers
 
