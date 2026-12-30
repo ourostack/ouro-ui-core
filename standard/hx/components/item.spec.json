@@ -52,7 +52,7 @@
   "slots": [
     {
       "name": "media",
-      "description": "An icon or a picture before the words. It only shows something: a control goes in actions or content. With a description or content it lines up with the top of the words, and otherwise with their middle."
+      "description": "An icon or a picture before the words. It only shows something: a control goes in actions or content. With a description or content it lines up with the top of the words, 3 points lower for icon and sm, and otherwise with their middle."
     },
     {
       "name": "actions",
@@ -188,6 +188,34 @@
         },
         {
           "slot": "actions"
+        }
+      ]
+    },
+    {
+      "id": "pressable-with-words",
+      "props": {
+        "title": "Lentil soup",
+        "description": "30 minutes"
+      },
+      "slots": {
+        "content": "Vegan"
+      },
+      "person": "A row with a Vegan badge under the time. A tap on the badge opens the row.",
+      "agent": {
+        "role": "button",
+        "name": "Lentil soup",
+        "focusable": true,
+        "children": [
+          {
+            "role": "text",
+            "name": "Vegan"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Lentil soup"
         }
       ]
     },
