@@ -693,6 +693,9 @@ export interface CompiledFluid {
  * or every problem with its path in the program, and nothing that can run. ViewButton joins the catalog (`fluidCatalog`).
  */
 export function compileFluid(cat: Catalog, program: unknown): { fluid: CompiledFluid } | { problems: FluidProblem[] } {
+  if (!isObj(cat) || typeof cat.catalogId !== "string" || !isObj(cat.components) || !isObj(cat.actions)) {
+    return { problems: [{ path: "/catalog", message: "Expected a loaded catalog. Fix: pass the A2UI catalog JSON through loadCatalog before compileFluid." }] };
+  }
   const catalogProblems = agentCatalogProblems(cat);
   if (catalogProblems.length) return { problems: catalogProblems };
   const shape = 'A program is { "fluid": 1, "start": view, "views": { view: [blocks] }, "state"?: { name: { type: start } }, "on"?: { event: [steps] } }.';

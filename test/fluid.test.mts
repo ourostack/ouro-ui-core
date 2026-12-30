@@ -128,6 +128,16 @@ test("nothing a program can't do is skipped quietly", () => {
   assert.match((compileFluid(app, one([{ text: "x".repeat(FLUID_MAX_BYTES) }])) as { problems: { message: string }[] }).problems[0]!.message, /at most 262144/);
 });
 
+test("a raw or malformed catalog gives a problem instead of throwing", () => {
+  for (const cat of [appJson, null, {}, { catalogId: "x", components: {}, actions: null }]) {
+    const result = compileFluid(cat as Catalog, program);
+    assert.ok("problems" in result);
+    assert.equal(result.problems[0]!.path, "/catalog");
+    assert.match(result.problems[0]!.message, /loadCatalog/);
+  }
+  assert.ok("fluid" in compileFluid(loadCatalog(appJson), program));
+});
+
 test("the same program lowers ahead and live alike, and a novel edit lowered live keeps the person's state", () => {
   const ahead = lower(program);
   const live = lower(JSON.parse(JSON.stringify(program)));

@@ -45,22 +45,26 @@ A cook mode with a step, a timer and a peek at the ingredients (the full program
 Vendor `ouro-fluid.mts` beside `ouro-composed.mts` from a core release, or, for an engine that reads no modules (JavaScriptCore in an Apple app), `ouro-fluid.js`, one plain script that sets `globalThis.OuroFluid`. Pin the release asset's SHA-256: its first line names the release, so a build from a branch has other bytes. Pass values in as JSON the engine parsed. Where the engine has no `structuredClone`, the script copies values through JSON, which reads `-0` as `0`; a program's values are JSON, so give no `-0` where a platform's result must match another's. Lower every program you ship in your tests:
 
 ```ts
+import { readFileSync } from "node:fs";
+import { loadCatalog } from "./ouro-a2ui.mts";
 import { compileFluid } from "./ouro-fluid.mts";
 
+const catalog = loadCatalog(JSON.parse(readFileSync("a2ui/catalog.json", "utf8")));
 const lowered = compileFluid(catalog, program);
 if ("problems" in lowered) throw new Error(lowered.problems.map((p) => `${p.path} ${p.message}`).join("\n"));
 ```
 
-`compileFluid` refuses anything it can't run, with its path: a block, modifier or component the catalog lacks, an action you didn't declare, a field an action doesn't take, a view, state or event the program lacks. Nothing is skipped quietly.
+`loadCatalog` reads the A2UI guide's catalog JSON into the catalog `compileFluid` takes; vendor `ouro-a2ui.mts` and `ouro-mcp-app.mts`, which it imports, beside `ouro-fluid.mts` and `ouro-composed.mts`. `compileFluid` refuses an unloaded catalog and anything it can't run, with its path: a block, modifier or component the catalog lacks, an action you didn't declare, a field an action doesn't take, a view, state or event the program lacks. Nothing is skipped quietly (checked by `test/fluid.test.mts`).
 
 ## Run it
 
 ```ts
-let run = startRun(lowered.fluid);                       // or carryRun(lowered.fluid, keptRun)
-const shown = renderFluid(lowered.fluid, data, run, Date.now()); // { tree, data, wakeAt? } or { problems }
+const { fluid } = lowered;
+let run = startRun(fluid);                               // or carryRun(fluid, keptRun)
+const shown = renderFluid(fluid, data, run, Date.now()); // { tree, data, wakeAt? } or { problems }
 // Draw shown.tree with your composed renderer and shown.data as its fields' data model.
 // A ViewButton press:      run = pressFluid(fluid, data, run, { on, value, from, anchor }, Date.now()).run
-// The platform's own back:  pressFluid(fluid, data, run, { on: "$back" }, Date.now())
+// The platform's own back:  run = pressFluid(fluid, data, run, { on: "$back" }, Date.now()).run
 // A field's answer at /@/…: run = writeFluid(fluid, run, pointer, value).run
 // Re-render at shown.wakeAt while a timer runs.
 ```

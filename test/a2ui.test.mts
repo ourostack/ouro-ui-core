@@ -343,6 +343,18 @@ test("the command line writes, checks and validates", async () => {
   assert.match(out.join(""), /"code":"VALIDATION_FAILED"/);
 });
 
+test("catalog creates its destination's missing directories", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "ouro-a2ui-folder-"));
+  const target = join(dir, "nested", "a2ui", "catalog.json");
+  const io = { out: (_s: string) => {}, err: (_s: string) => {} };
+  try {
+    assert.equal(await main(["catalog", target], io), 0);
+    assert.equal(await main(["check", target], io), 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("check accepts a catalog an older ouro-a2ui stamped, and names a real drift at its own line (ouro-ui-core#209)", async () => {
   const dir = await mkdtemp(join(tmpdir(), "ouro-a2ui-catalog-"));
   const out: string[] = [];

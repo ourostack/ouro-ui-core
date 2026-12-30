@@ -6,10 +6,10 @@ You declare each action once in TypeScript. `ouro-actions.mts generate` writes i
 
 ## 1. Vendor the generator
 
-Take `ouro-actions.mts` and `actions.claims.json` from a [core release](https://github.com/ourostack/ouro-ui-core/releases) (0.6.1 or later; 0.6.0 lacks the intent options below), the way platforms take the Apple claims: copy them into your repository and record the release tag and each file's SHA-256 from the release's `dist-manifest.json` (`dist/actions/ouro-actions.mts`, `dist/ax/actions.claims.json`). Never edit the copies. It needs Node 22.18 or later and nothing else.
+Take `ouro-actions.mts` and `actions.claims.json` from the latest [core release](https://github.com/ourostack/ouro-ui-core/releases), the way platforms take the Apple claims: copy them into your repository and record the release tag and each file's SHA-256 from the release's `dist-manifest.json` (`dist/actions/ouro-actions.mts`, `dist/ax/actions.claims.json`). Never edit the copies. It needs Node 22.18 or later and nothing else.
 
 ```sh
-gh release download v0.6.1 --repo ourostack/ouro-ui-core --pattern ouro-actions.mts --pattern actions.claims.json --pattern dist-manifest.json --dir tools/ouro-actions
+gh release download --repo ourostack/ouro-ui-core --pattern ouro-actions.mts --pattern ouro-actions-tools.mts --pattern actions.claims.json --pattern dist-manifest.json --dir tools/ouro-actions
 ```
 
 ## 2. Declare
@@ -25,6 +25,7 @@ export const addShoppingListItem = defineAction({
   label: "Add to list",           // the person's button text
   description: "Add an item to your shopping list.",   // the person's one sentence
   agent: "Add one item to the person's shopping list. Give the name as the person said it; leave quantity and unit out when they gave none.",
+  when: "Pick this to add an item to the list.",
   input: {
     name: field.string({ label: "Item", description: "What to buy, as the person said it.", arg: true }),
     quantity: field.number({ label: "Quantity", description: "How many or how much.", optional: true, exclusiveMinimum: 0 }),
@@ -34,7 +35,16 @@ export const addShoppingListItem = defineAction({
   cli: "list add",                // optional; defaults to the id in kebab case
 });
 
-export default defineActions("shopping", [addShoppingListItem /* , ... */], { tool: "spoonjoy" });
+export const shareShoppingList = defineAction({
+  id: "share_shopping_list", consent: "consequential", label: "Share list",
+  description: "Share your shopping list.", agent: "Prepare sharing the shopping list.",
+  when: "Pick this to share the list.",
+  confirm: "Share your shopping list?", source: "https://example.com/sharing",
+  input: { recipient: field.string({ label: "Recipient", description: "Who to share with.", optional: true, arg: true, default: "family" }) },
+  output: {},
+});
+
+export default defineActions("shopping", [addShoppingListItem, shareShoppingList], { tool: "spoonjoy" });
 ```
 
 Choosing the consent class:
@@ -42,7 +52,7 @@ Choosing the consent class:
 - **read** changes nothing.
 - **write** changes only the person's own things (their list, their recipes).
 - **consequential** reaches other people or can't be undone (sharing, publishing, deleting someone's access). Agents prepare it; the person says yes: the CLI takes an optional `--why` and previews with `--dry-run`, MCP marks it destructive, WebMCP consequential, and the App Intent asks its question with `requestConfirmation`, or your `confirm` hook (section 4). Declare the question once with `confirm: "…"` (one line, at most 200 characters; left out, it is the `description`): the control, the A2UI and MCP Apps card, the App Intent's prompt, MCP's `_meta["ouro.bot/confirm"]` and WebMCP's carry those words, and `doors.json` beside the Windows and Android doors records them until those runtimes ask them. `label` and `description` read the same everywhere; `agent` is the one sentence that is for a model, and the MCP, WebMCP and CLI doors use it.
-- **person-only** is what only the person may start (paying, ordering, turning on their microphone). Add `personOnly: { reason, how }`, one line each, said to the agent. No agent door offers it; each answers with the typed refusal, which is exactly web's refused outcome: `state` `refused`, error code `person-only`, exit 2, and a message that gives the reason and how the person does it.
+- **person-only** is what only the person may start (paying, ordering, turning on their microphone). Add `personOnly: { reason, how }`, one line each, said to the agent. `how` completes "Ask the person, who does it …": write a fragment such as `with Pay in Account`, not `Open Account and press Pay`. No agent door offers it; each answers with the typed refusal, which is exactly web's refused outcome: `state` `refused`, error code `person-only`, exit 2, and a message that gives the reason and how the person does it (`refusal` in `src/actions.mts`, checked in `test/actions.test.mts`). `defineAction` refuses a `how` that starts with a capital letter, since the refusal would read as two sentences run together.
 
 Consequential and person-only can stop the agent: a person-only action always does, and a consequential one waits for the person's yes at the doors that ask. The CLI doesn't ask: it runs a consequential action on the agent's word, and its `--dry-run` shows who would see it. Keep both for a decision that is a person's, or one a platform won't let an agent make, and link each to the page that shows it: `source: "https://…"`, one link to a maintainer's decision, a platform's policy or the account owner's setting (core 1.16.0). `actions.json` and the in-turn tool card (`ax.approvalSource`) carry it, and so does a person-only action's entry in `commands.json`. The `action.gate-source` claim fails one without it. An action other people see that nobody asked to stop is a write that reaches others: `consent: "write", reaches: "others"` gives it web's effect `others`, so the CLI still takes `--why`, the call is logged with or without one, and no door asks the person first.
 
@@ -72,6 +82,8 @@ Moving an existing MCP tool onto a declaration means keeping its exact inputs, s
 - **Structured fields.** `field.list({ of })`, `field.group({ fields })` and `field.oneOf({ options })` (with `nullable` for a `null` option) nest as deep as the tool's schema does. They are protocol-only (`protocolOnly: true`): MCP and WebMCP carry their JSON Schema, the CLI takes each as one JSON string that `fromCli` parses, and the App Intent, Reins and the Swift input leave them out. A one-of's options take different kinds of value (an enum counts as a string, an integer as a number), since JSON Schema's `oneOf` takes a value that matches exactly one. An output field can't be an enum; return a string and name its values. A list with no `of`, or a group with no `fields`, is free-form (core 0.17.0): any JSON array, or any JSON object, for a tool whose input takes one without a shape.
 - **Open inputs** (core 0.17.0). `openInput: true` on an action keeps an existing MCP tool's input schema exactly: its input takes keys it doesn't name, and an input with nothing required has no `required` list. Without it the schema is closed, as a new action's should be. Use it only to move a tool that already serves an open schema; `compare-mcp` then passes against the server's `tools/list`.
 - **Flags.** An input field whose kebab-case flag web's kit already takes (an existing `dryRun` input is `--dry-run`) keeps its name and takes `flag: "plan-only"`; `fromCli` renames it back.
+
+`defineAction` also refuses an option it doesn't know, or one the field's kind doesn't take, and names the nearest: `action "share_shopping_list": confrim is not an option. Fix: did you mean confirm?` (core 1.18.2, checked in `test/actions.test.mts`).
 
 `defineAction` throws, with the fix, on a declaration a surface can't carry: an input whose CLI flag is one of web's kit flags (`--json`, `--help`, `--why`, `--why-file`, `--dry-run`, `--agent`, `--quiet`) without its own `flag`, or named like the App Intent's members (`input`, `perform`); `arg: true` on anything but an input string or enum, or on a nullable one; a required `arg` after an optional one; or an id web reserves for the person (`share`, `unmute`, `camera`, `camera_on`, `answer`, `decline`, `admit`, `record`) without `consent: "person-only"`. It also throws for an action's or a field's `label` that isn't a well-formed name by [Ouro HX's accessible-name rule](../../standard/hx/accessible-names.md), such as one that holds no letter or number ("→") or holds a machine id, since every button, App Intent parameter and confirm row built from it speaks it.
 
@@ -207,7 +219,7 @@ node tools/ouro-actions/ouro-actions-tools.mts check actions/shopping.actions.mt
 ## What Spoonjoy changes to adopt it
 
 1. Vendor `ouro-actions.mts` from the release, by hash.
-2. Declare its MCP tools as actions, keeping their names as ids, and pick each one's consent class. Start with the tools whose inputs are flat strings, numbers, booleans and lowercase enums, such as `add_shopping_list_item`. Fields today are flat: a tool with nested input (`create_recipe`'s steps and their ingredients) or enum values outside lowercase words (`upload_recipe_image`'s `image/jpeg`) waits for array, object and free enum fields in core, which Spoonjoy asks for through ouro-ui#999's give-back. Ordering and paying, if Spoonjoy grows them, are person-only.
+2. Declare its MCP tools as actions, keeping their names as ids, and pick each one's consent class. Nested inputs use `field.list`, `field.group` and `field.oneOf` as described above; ordering and paying, if Spoonjoy grows them, are person-only.
 3. Generate into a committed folder; add `check`, and `compare-mcp` against the server's `tools/list`, to CI.
 4. Fix what `compare-mcp` finds, then serve the MCP tools from `mcp.json`.
 5. Web: put the generated props and `componentAx` on the shopping list's controls.
