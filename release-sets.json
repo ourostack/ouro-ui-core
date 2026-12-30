@@ -2,7 +2,7 @@
   "$comment": "Written by node scripts/release-sets.mts from each Ouro UI repository's newest release; never edit it. `set` is the release set when every part of every kit meets one core line, else null, and `behind` lists what keeps it from existing.",
   "kits": {
     "web": {
-      "tag": "v1.3.1449",
+      "tag": "v1.3.1450",
       "core": {
         "tokens": "v1.17.27",
         "tree": "v1.17.24",
@@ -17,7 +17,7 @@
       }
     },
     "windows": {
-      "tag": "v0.23.0",
+      "tag": "v0.24.0",
       "core": {
         "core": "v1.18.0"
       }
@@ -31,9 +31,9 @@
   },
   "set": null,
   "behind": [
-    "web v1.3.1449 tokens meets core v1.17.27, not v1.18",
-    "web v1.3.1449 tree meets core v1.17.24, not v1.18",
-    "web v1.3.1449 actions meets core v1.17.17, not v1.18",
+    "web v1.3.1450 tokens meets core v1.17.27, not v1.18",
+    "web v1.3.1450 tree meets core v1.17.24, not v1.18",
+    "web v1.3.1450 actions meets core v1.17.17, not v1.18",
     "apple v1.26.0 tokens meets core v1.17.18, not v1.18",
     "apple v1.26.0 tree meets core v1.17.18, not v1.18",
     "android v0.20.1 core meets core v1.17.27, not v1.18"
