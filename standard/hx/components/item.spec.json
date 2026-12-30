@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "item",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "A row in a list: a title, a description, leading media and trailing actions; pressable when it opens something.",
   "role": "group",
   "properties": [
@@ -57,6 +57,10 @@
     {
       "name": "actions",
       "description": "Controls after the words, such as a badge or a button. They go under the words at the largest text sizes."
+    },
+    {
+      "name": "content",
+      "description": "More under the description, such as badges or a quote. It lines up with the words, and gets the whole row at the largest text sizes."
     }
   ],
   "events": [

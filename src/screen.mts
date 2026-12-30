@@ -40,6 +40,8 @@ export interface ScreenPart extends ComponentSpec {
   covers?: boolean;
   /** What a person does to it, or to anything in it, counts only while it is just as they saw it, as for a confirm question. A node's own `exact` prop asks for the same. */
   exact?: boolean;
+  /** Its `string` and `strings` props that say which of its children go in a place of their own, by id. The rest are its content. */
+  slots?: readonly string[];
 }
 
 /** Ouro's own screen parts. One joins when web, Apple and Android all draw it; until then it is a preview. */
@@ -58,6 +60,23 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
     events: { press: { description: "A person pressed it." } },
   },
+  "Screen.Item": {
+    description: "A row in a list: a title, a line under it, and what goes before, after and under the words.",
+    namedBy: "title",
+    slots: ["media", "actions"],
+    props: {
+      title: { description: "What the row is, such as a recipe's name.", required: true, type: { kind: "string" } },
+      description: { description: "A short line under the title.", type: { kind: "string" } },
+      variant: { description: "plain has no frame, for rows in a group; outline is a bordered box for a row on its own.", type: { kind: "enum", values: ["plain", "outline"], default: "plain" } },
+      size: { description: "Space above and below the words.", type: { kind: "enum", values: ["md", "sm"], default: "md" } },
+      mediaSize: { description: "icon is a muted tile, hidden from assistive technology; sm, md and lg are pictures.", type: { kind: "enum", values: ["icon", "sm", "md", "lg"], default: "sm" } },
+      pressable: { description: "Pressing the row opens something. Left out, it only shows things, and its actions can still be pressed.", type: { kind: "boolean", default: false } },
+      media: { description: "The id of the child that goes before the words.", type: { kind: "string" } },
+      actions: { description: "The ids of the children that go after the words, in order.", type: { kind: "strings" } },
+      children: { description: "Its media and its actions, and what goes under the words, in order.", type: { kind: "children" } },
+    },
+    events: { press: { description: "A person pressed the row, not one of its actions." } },
+  },
 });
 
 /** Why an app's own screen parts can't join its screens, or an empty list when they can. */
@@ -74,7 +93,7 @@ export function screenPartProblems(parts: unknown): string[] {
     const unknown = (o: Record<string, unknown>, known: string[], where: string): void => {
       for (const k of Object.keys(o)) if (!known.includes(k)) problems.push(`${where} has no ${k}; it holds ${known.join(", ")}.`);
     };
-    unknown(spec, ["description", "props", "events", "namedBy", "covers", "exact"], at);
+    unknown(spec, ["description", "props", "events", "namedBy", "covers", "exact", "slots"], at);
     for (const key of ["disabled", "exact"]) {
       const prop = own(spec.props, key);
       const type = isObj(prop) && isObj(prop.type) ? prop.type : undefined;
@@ -88,6 +107,7 @@ export function screenPartProblems(parts: unknown): string[] {
     for (const flag of ["covers", "exact"]) if (spec[flag] !== undefined && typeof spec[flag] !== "boolean") problems.push(`${at}: ${flag} is true or false.`);
     if (spec.namedBy !== undefined && kindOf(spec.namedBy) !== "string") problems.push(`${at}: namedBy is one of its string props.`);
     if (spec.namedBy === undefined && spec.covers === true) problems.push(`${at}: it covers the screen, so namedBy says which prop a screen reader speaks.`);
+    if (spec.slots !== undefined && !(Array.isArray(spec.slots) && spec.slots.every((s) => ["string", "strings"].includes(kindOf(s) as string)) && new Set(spec.slots).size === spec.slots.length && kindOf("children") === "children")) problems.push(`${at}: slots lists its string and strings props that name its children, each once, and it has a children prop.`);
     if (spec.events === undefined) continue;
     if (!isObj(spec.events)) {
       problems.push(`${at}: events is an object of { name: { description, value? } }.`);
@@ -164,6 +184,19 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
         const fault = nameFault(words);
         if (fault) problems.push({ path: `${at}/props/${part.namedBy}`, message: `${part.namedBy} ${fault}` });
       } else if (words === undefined && !part.props[part.namedBy]!.required) problems.push({ path: `${at}/props/${part.namedBy}`, message: `${n.component} needs ${part.namedBy} or an @label: a screen reader speaks it.` });
+    }
+    // A child is in one place: a slot that names it, or the part's content.
+    const placed = new Set<unknown>();
+    const ids = n.children.map((c) => (isObj(c) ? c.id : undefined));
+    for (const slot of part?.slots ?? []) {
+      const given = own(n.props, slot);
+      for (const id of Array.isArray(given) ? given : [given]) {
+        // validateTree has said so when it isn't text.
+        if (typeof id !== "string") continue;
+        if (!ids.includes(id)) problems.push({ path: `${at}/props/${slot}`, message: `${slot} names ${JSON.stringify(id)}, which isn't one of its children. Fix: put it in children, or leave it out here.` });
+        else if (placed.has(id)) problems.push({ path: `${at}/props/${slot}`, message: `${slot} names ${JSON.stringify(id)}, which already has a place. Fix: name each child once.` });
+        placed.add(id);
+      }
     }
     // An event names one of these, so each is there once, as a child's id is.
     for (const e of Object.values(part?.events ?? {})) for (const f of Object.values(e.value ?? {})) {
@@ -280,6 +313,7 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
   if (!isTyping(part, event.event)) {
     if (node.props.disabled === true) return no("/id", `${JSON.stringify(event.id)} is disabled.`);
     if (node.component === "Screen.Button" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
+    if (node.component === "Screen.Item" && node.props.pressable !== true) return no("/id", `${JSON.stringify(event.id)} isn't pressable.`);
     const cover = topCover(catalog, tree);
     if (cover && !path.includes(cover)) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
     const isExact = (n: ComposedNode): boolean => own(catalog.components, n.component)?.exact === true || n.props.exact === true;
