@@ -32,10 +32,11 @@ Adding those to `COMPONENTS` would hand them to every agent. A card that can dra
    - A field that has gone may still send its last `change`, once, checked against the last tree that held it. The app ignores one for something the person has thrown away; ids aren't reused, so it can tell.
 10. **A part is finished when web, Apple and Android all draw it and pass its cases.** Ari, 2026-12-28: "whole point of ouro hx is to have the component libs be native and have parity from day 1". Each has a component spec with cases, like every other HX component. Until all three pass, the part is a preview. Changing one follows the same rule as adding one: the spec and its cases change first, and it's a preview again until all three pass them. Its Windows issue is opened from the same spec at the same time, and nobody waits for it.
 11. **Previews can change.** `SCREEN_COMPONENTS`, `screenCatalog` and the event shape are a preview until an app has shipped with them on iPhone, Android and the web. Until then they can change without the 60 days' notice.
+12. **A part says where a child goes by its id.** A node has one list of children, and a row has places for a picture, for its actions and for more under its words. So such a part lists `slots`: props that hold the ids of the children that go in each place. The rest are its content. `screenTreeProblems` refuses an id that isn't a child, or that is given two places.
 
 ## What this changes
 
-- Core: `src/screen.mts`, released as `dist/composed/ouro-screen.mts`, with its cases in `standard/hx/composed/screens/`; `agentCatalogProblems` and its callers; `AGENTS.md`, the README and the composed-UI guide. The list starts with `Screen.Button` and grows one part at a time as each spec lands.
+- Core: `src/screen.mts`, released as `dist/composed/ouro-screen.mts`, with its cases in `standard/hx/composed/screens/`; `agentCatalogProblems` and its callers; `AGENTS.md`, the README and the composed-UI guide. The list starts with `Screen.Button` and `Screen.Item`, and grows one part at a time as each spec lands.
 - Web, Apple and Android: `agentCatalogProblems` in each kit's own code, and an entry point that draws a screen, sends its events and registers the app's own parts. On Apple and Android that is new: their loaders refuse every component that isn't HX's.
 - Nothing for an app that only shows agents' cards.
 
