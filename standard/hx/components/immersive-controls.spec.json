@@ -119,7 +119,7 @@
   ],
   "platforms": {
     "web": {
-      "type": "ImmersiveControls (not yet built)",
+      "type": "ImmersiveControls (registry/ouro/components/ouro/immersive-controls)",
       "deviations": [
         "A browser reports no camera housing, so web's bars stand in env(safe-area-inset-*) and the page's own margins."
       ]
