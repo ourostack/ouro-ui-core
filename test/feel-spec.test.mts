@@ -9,7 +9,7 @@ const page = await readFile(new URL("../standard/feel/feel.md", import.meta.url)
 
 test("Ouro Feel's spec checks clean", () => {
   assert.deepEqual(checkFeelSpec(spec), []);
-  assert.equal(loadFeelSpec(spec).version, "0.1.0");
+  assert.equal(loadFeelSpec(spec).version, "0.2.0");
 });
 
 test("the spec keeps the first app gate's scenario ids and launch stages", () => {
@@ -69,4 +69,19 @@ test("checkFeelSpec names each problem with its fix", () => {
     "launch: the required stage firstLayout is missing. Fix:",
     "launchToWebNavigationStartMs: driver marks are not measures. Fix:",
   ]) assert.ok(problems.some((p) => p.startsWith(start)), `${start}\n${problems.join("\n")}`);
+});
+
+test("the spec requires the settling diagnostic field and each of its rules", () => {
+  const bad = structuredClone(spec);
+  const report = bad["report"] as Record<string, unknown>;
+  report["entry"] = (report["entry"] as string[]).filter((field) => field !== "settleFailures");
+  report["settleFailures"] = { run: "", reason: null, missingMarks: [], reporting: " " };
+  const problems = checkFeelSpec(bad);
+  assert.ok(problems.some((p) => p.startsWith("report.entry lacks settleFailures. Fix:")));
+  for (const field of ["run", "reason", "missingMarks", "reporting"]) {
+    assert.ok(problems.some((p) => p.startsWith(`report.settleFailures.${field} is empty. Fix:`)), field);
+  }
+  delete bad["report"];
+  assert.doesNotThrow(() => checkFeelSpec(bad));
+  assert.throws(() => loadFeelSpec(bad), /report.entry lacks settleFailures/);
 });

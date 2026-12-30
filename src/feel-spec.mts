@@ -40,7 +40,14 @@ export interface FeelSpec {
   };
   measures: FeelMeasure[];
   seed: { prng: string; vector: { seed: number; first: number[] }; data: string };
-  report: { file: string; entry: string[]; measure: string[]; content: string; t0: string };
+  report: {
+    file: string;
+    entry: string[];
+    measure: string[];
+    content: string;
+    t0: string;
+    settleFailures: { run: string; reason: string; missingMarks: string; reporting: string };
+  };
   drivers: { id: string; repository: string; path?: string; how: string; status: "building" | "on hold" }[];
 }
 
@@ -132,6 +139,14 @@ export function checkFeelSpec(value: unknown): string[] {
   }
   const signpost = launch["signpost"];
   if (!isRecord(signpost) || signpost["category"] !== "feel") problems.push("launch.signpost.category is not \"feel\". Fix: OSSignposter with the app's bundle id as subsystem and category feel.");
+  const report = value["report"];
+  if (!isRecord(report) || !Array.isArray(report["entry"]) || !report["entry"].includes("settleFailures")) {
+    problems.push("report.entry lacks settleFailures. Fix: name the field that explains each run that did not settle.");
+  }
+  const failures = isRecord(report) ? report["settleFailures"] : undefined;
+  for (const field of ["run", "reason", "missingMarks", "reporting"]) {
+    if (!isRecord(failures) || !isText(failures[field])) problems.push(`report.settleFailures.${field} is empty. Fix: use the shared settling rules in standard/feel/feel.spec.json.`);
+  }
   return problems;
 }
 
@@ -187,6 +202,14 @@ export function feelSpecPage(spec: FeelSpec): string {
     "### Report",
     "",
     `\`${spec.report.file}\` holds one entry per scenario and engine: ${spec.report.entry.map((f) => `\`${f}\``).join(", ")}. Each measure has ${spec.report.measure.map((f) => `\`${f}\``).join(", ")}. ${spec.report.t0} ${spec.report.content}`,
+    "",
+    "#### Runs that did not settle",
+    "",
+    spec.report.settleFailures.reporting,
+    "",
+    "| Field in each `settleFailures` item | Meaning |",
+    "| --- | --- |",
+    ...(["run", "reason", "missingMarks"] as const).map((field) => `| \`${field}\` | ${spec.report.settleFailures[field]} |`),
     "",
     "### Drivers",
     "",
