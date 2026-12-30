@@ -62,6 +62,7 @@ export const COMPONENTS: Readonly<Record<string, ComponentSpec>> = Object.freeze
     props: {
       children: { description: "What the stack holds, in order.", required: true, type: { kind: "children" } },
       direction: { description: "vertical stacks top to bottom; horizontal lays out a row that wraps.", type: { kind: "enum", values: ["vertical", "horizontal"], default: "vertical" } },
+      align: { description: "Where children sit across the stack: start is the leading edge of a column and the top of a row; stretch makes each child fill it.", type: { kind: "enum", values: ["start", "center", "end", "stretch"], default: "start" } },
       gap: { description: "Space between children, from HX's spacing scale.", type: { kind: "enum", values: ["none", "small", "medium", "large"], default: "medium" } },
     },
   },

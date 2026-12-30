@@ -78,6 +78,7 @@
         "component": "Stack",
         "props": {
           "direction": "vertical",
+          "align": "start",
           "gap": "medium"
         },
         "children": [

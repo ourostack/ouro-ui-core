@@ -191,6 +191,7 @@
             "component": "Stack",
             "props": {
               "direction": "horizontal",
+              "align": "start",
               "gap": "medium"
             },
             "children": [

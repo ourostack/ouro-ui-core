@@ -51,6 +51,17 @@
           "default": "vertical",
           "description": "vertical stacks top to bottom; horizontal lays out a row that wraps."
         },
+        "align": {
+          "type": "string",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "default": "start",
+          "description": "Where children sit across the stack: start is the leading edge of a column and the top of a row; stretch makes each child fill it."
+        },
         "gap": {
           "type": "string",
           "enum": [
