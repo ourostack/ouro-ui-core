@@ -276,7 +276,6 @@
             "component": "Stack",
             "props": {
               "direction": "vertical",
-              "align": "start",
               "gap": "medium"
             },
             "children": [
@@ -313,7 +312,6 @@
                 "component": "Stack",
                 "props": {
                   "direction": "horizontal",
-                  "align": "start",
                   "gap": "small"
                 },
                 "children": [
@@ -384,7 +382,6 @@
                 "component": "Stack",
                 "props": {
                   "direction": "vertical",
-                  "align": "start",
                   "gap": "small"
                 },
                 "children": [
@@ -393,7 +390,6 @@
                     "component": "Stack",
                     "props": {
                       "direction": "horizontal",
-                      "align": "start",
                       "gap": "small"
                     },
                     "children": [
@@ -422,7 +418,6 @@
                     "component": "Stack",
                     "props": {
                       "direction": "horizontal",
-                      "align": "start",
                       "gap": "small"
                     },
                     "children": [
@@ -451,7 +446,6 @@
                     "component": "Stack",
                     "props": {
                       "direction": "horizontal",
-                      "align": "start",
                       "gap": "small"
                     },
                     "children": [
@@ -480,7 +474,6 @@
                     "component": "Stack",
                     "props": {
                       "direction": "horizontal",
-                      "align": "start",
                       "gap": "small"
                     },
                     "children": [
@@ -509,7 +502,6 @@
                     "component": "Stack",
                     "props": {
                       "direction": "horizontal",
-                      "align": "start",
                       "gap": "small"
                     },
                     "children": [
@@ -538,7 +530,6 @@
                     "component": "Stack",
                     "props": {
                       "direction": "horizontal",
-                      "align": "start",
                       "gap": "small"
                     },
                     "children": [
@@ -575,7 +566,6 @@
                 "component": "Stack",
                 "props": {
                   "direction": "vertical",
-                  "align": "start",
                   "gap": "small"
                 },
                 "children": [

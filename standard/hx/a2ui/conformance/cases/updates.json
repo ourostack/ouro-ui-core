@@ -115,7 +115,6 @@
         "component": "Stack",
         "props": {
           "direction": "horizontal",
-          "align": "start",
           "gap": "small"
         },
         "children": [

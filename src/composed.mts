@@ -54,15 +54,14 @@ const TONES = ["neutral", "info", "success", "warning", "danger"] as const;
  */
 export const COMPONENTS: Readonly<Record<string, ComponentSpec>> = Object.freeze({
   Card: {
-    description: "A raised surface that groups one thing's content; its children stack vertically.",
+    description: "A raised surface that groups one thing's content; its children stack vertically, each at its own width from the leading edge.",
     props: { children: { description: "What the card holds, top to bottom.", required: true, type: { kind: "children" } } },
   },
   Stack: {
-    description: "Lays children out in a column or a row with HX spacing.",
+    description: "Lays children out in a column or a row with HX spacing. Each keeps its own size: from the leading edge in a column, centred on its line in a row.",
     props: {
       children: { description: "What the stack holds, in order.", required: true, type: { kind: "children" } },
       direction: { description: "vertical stacks top to bottom; horizontal lays out a row that wraps.", type: { kind: "enum", values: ["vertical", "horizontal"], default: "vertical" } },
-      align: { description: "Where children sit across the stack: start is the leading edge of a column and the top of a row; stretch makes each child fill it.", type: { kind: "enum", values: ["start", "center", "end", "stretch"], default: "start" } },
       gap: { description: "Space between children, from HX's spacing scale.", type: { kind: "enum", values: ["none", "small", "medium", "large"], default: "medium" } },
     },
   },

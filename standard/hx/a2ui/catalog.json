@@ -16,7 +16,7 @@
   "components": {
     "Card": {
       "type": "object",
-      "description": "A raised surface that groups one thing's content; its children stack vertically.",
+      "description": "A raised surface that groups one thing's content; its children stack vertically, each at its own width from the leading edge.",
       "properties": {
         "component": {
           "const": "Card"
@@ -33,7 +33,7 @@
     },
     "Stack": {
       "type": "object",
-      "description": "Lays children out in a column or a row with HX spacing.",
+      "description": "Lays children out in a column or a row with HX spacing. Each keeps its own size: from the leading edge in a column, centred on its line in a row.",
       "properties": {
         "component": {
           "const": "Stack"
@@ -50,17 +50,6 @@
           ],
           "default": "vertical",
           "description": "vertical stacks top to bottom; horizontal lays out a row that wraps."
-        },
-        "align": {
-          "type": "string",
-          "enum": [
-            "start",
-            "center",
-            "end",
-            "stretch"
-          ],
-          "default": "start",
-          "description": "Where children sit across the stack: start is the leading edge of a column and the top of a row; stretch makes each child fill it."
         },
         "gap": {
           "type": "string",
