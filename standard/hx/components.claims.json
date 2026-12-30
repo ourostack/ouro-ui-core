@@ -503,7 +503,7 @@
         "finding": "Showing the reader's controls moved every line on the page (19 of 19 on the Duo, 29 of 29 on the iPad), and paper laid behind the controls hid 7 of 19 and 16 of 29 lines."
       },
       "checks": {
-        "web": "The ImmersiveControls test \"never moves, scales or dims the content\" measures the content with the bars shown and hidden, finds the same box, and finds no fade on it or anything around it. The test \"stands the bars at the screen's top and foot, spread to its sides, 8px and 16px in\" places the bars.",
+        "web": "The ImmersiveControls test \"never moves, scales or dims the content\" measures the content with the bars shown and hidden, finds the same box, and finds no fade on it or anything around it. The test \"stands the bars at the screen's top and foot, spread to its sides, 16px in\" places the bars.",
         "apple": "ImmersiveControlsTests (Tests/OuroHXTests/ImmersiveControlsTests.swift): contentHoldsStill measures the content with the bars shown and hidden and finds the same size, and the placement tests put each bar in its band, beside a housing."
       },
       "fix": "Lay the controls over the content (an overlay, never a stack or a padding), give them no backing fill or dim, and keep the content's words out of the bands the controls stand in, as a book's margins do."

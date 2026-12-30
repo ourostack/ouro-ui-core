@@ -161,7 +161,7 @@ The claims section below is generated from the data with `pnpm hx:page`; edit th
 - Why: A reader taps for the controls in the middle of a page; when the page steps back, reflows or is papered over, the words they were reading move or go, and they lose their place.
 - Source: <Gatefold build 53 on the iPhone Duo's cover screen and an iPad Pro 13-inch simulator, 2026-11-20 (ourostack/gatefold ControlsOverPageUITests)>. Showing the reader's controls moved every line on the page (19 of 19 on the Duo, 29 of 29 on the iPad), and paper laid behind the controls hid 7 of 19 and 16 of 29 lines.
 
-- Checked on web: The ImmersiveControls test "never moves, scales or dims the content" measures the content with the bars shown and hidden, finds the same box, and finds no fade on it or anything around it. The test "stands the bars at the screen's top and foot, spread to its sides, 8px and 16px in" places the bars.
+- Checked on web: The ImmersiveControls test "never moves, scales or dims the content" measures the content with the bars shown and hidden, finds the same box, and finds no fade on it or anything around it. The test "stands the bars at the screen's top and foot, spread to its sides, 16px in" places the bars.
 - Checked on apple: ImmersiveControlsTests (Tests/OuroHXTests/ImmersiveControlsTests.swift): contentHoldsStill measures the content with the bars shown and hidden and finds the same size, and the placement tests put each bar in its band, beside a housing.
 - Fix: Lay the controls over the content (an overlay, never a stack or a padding), give them no backing fill or dim, and keep the content's words out of the bands the controls stand in, as a book's margins do.
 
