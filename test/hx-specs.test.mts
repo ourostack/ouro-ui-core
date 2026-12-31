@@ -146,6 +146,13 @@ test("a platform whose Tab stops differ lists its own for that case and says why
   assert.equal(validate(message), false);
 });
 
+test("a platform may draw one text box as several with their own names, and still has to list one", () => {
+  const code = structuredClone(specs.find((s) => s.name === "otp-field")!);
+  assert.deepEqual(checkSpec(code, claims), []);
+  code.platforms!["web"]!.focusOrder!["wrong-code"] = [];
+  assert.deepEqual(checkSpec(code, claims), [`otp-field: web's focus order for case wrong-code leaves out the textbox "Six-digit code", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`]);
+});
+
 test("the checker holds each case's focus order to its agent tree, in the order the tree reads (focus.order)", () => {
   const field = structuredClone(specs.find((s) => s.name === "text-field")!);
   const password = field.cases.find((c) => c.id === "password")!;
