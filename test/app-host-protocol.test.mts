@@ -12,10 +12,31 @@ import { screenCatalog } from "../src/screen.mts";
 
 const a = new Uint8Array([97]);
 const envelope = { v: APP_HOST_VERSION, now: 0 };
-const start: Message = {
+const london = {
+  name: "Europe/London", from: 1704067200000, until: 1735689600000, offsetSeconds: 0,
+  transitions: [{ at: 1711846800000, offsetSeconds: 3600 }, { at: 1729990800000, offsetSeconds: 0 }],
+};
+
+test("calendar context is complete, ordered and updated as a whole", () => {
+  const device = { ...start.device, timeZone: london, firstDayOfWeek: 1 };
+  assert.deepEqual(messageProblems({ ...start, device }), []);
+  assert.deepEqual(messageProblems({ ...envelope, type: "device", change: "timeZone", value: london }), []);
+  assert.deepEqual(messageProblems({ ...envelope, type: "device", change: "firstDayOfWeek", value: 7 }), []);
+  for (const zone of [
+    { ...london, until: london.from },
+    { ...london, offsetSeconds: 1.5 },
+    { ...london, transitions: [...london.transitions].reverse() },
+    { ...london, transitions: [{ at: london.until, offsetSeconds: 0 }] },
+    { ...london, transitions: [{ at: london.from, offsetSeconds: 0 }] },
+  ]) assert.notDeepEqual(messageProblems({ ...start, device: { ...device, timeZone: zone } }), []);
+  for (const firstDayOfWeek of [0, 8, 1.5]) {
+    assert.notDeepEqual(messageProblems({ ...start, device: { ...device, firstDayOfWeek } }), []);
+  }
+});
+const start: Extract<Message, { type: "start" }> = {
   ...envelope, type: "start", capabilities: ["request", "file-write"], link: null,
   seed: new Uint8Array(32),
-  device: { timeZone: "UTC", language: "en", network: "online", textSize: 1, reducedMotion: false },
+  device: { timeZone: { name: "UTC", from: -8640000000000000, until: 8640000000000000, offsetSeconds: 0, transitions: [] }, firstDayOfWeek: 7, language: "en", network: "online", textSize: 1, reducedMotion: false },
 };
 
 test("accepts every non-screen message and device change", () => {
@@ -29,7 +50,7 @@ test("accepts every non-screen message and device change", () => {
     { ...envelope, type: "device", change: "link", value: "app:open" },
     { ...envelope, type: "device", change: "push", value: { message: "hello" } },
     { ...envelope, type: "device", change: "back" },
-    { ...envelope, type: "device", change: "timeZone", value: "UTC" },
+    { ...envelope, type: "device", change: "timeZone", value: start.device.timeZone },
     { ...envelope, type: "device", change: "language", value: "en" },
     { ...envelope, type: "device", change: "network", value: "offline" },
     { ...envelope, type: "device", change: "textSize", value: 1.5 },
@@ -99,22 +120,22 @@ test("represents a brain's version refusal without accepting work in that reply"
 });
 
 test("back capability is optional and boolean", () => {
-  for (const reply of [{ v: 2 }, { v: 2, canBack: true }, { v: 2, canBack: false }]) {
+  for (const reply of [{ v: 3 }, { v: 3, canBack: true }, { v: 3, canBack: false }]) {
     assert.deepEqual(replyProblems(reply), []);
   }
-  for (const canBack of [null, 0, "true"]) assert.notDeepEqual(replyProblems({ v: 2, canBack }), []);
+  for (const canBack of [null, 0, "true"]) assert.notDeepEqual(replyProblems({ v: 3, canBack }), []);
 });
 
 test("parses and serializes signed 64-bit timestamps without rounding", () => {
-  const raw = '{"v":2,"now":9007199254740993,"type":"wake"}';
+  const raw = '{"v":3,"now":9007199254740993,"type":"wake"}';
   const parsed = parseAppHostJson(raw) as Message;
   assert.equal(parsed.now, 9007199254740993n);
   assert.deepEqual(messageProblems(parsed), []);
   assert.equal(stringifyAppHostJson(parsed as unknown as Json), raw);
   assert.deepEqual(messageProblems({ ...parsed, now: INT64_MIN }), []);
-  assert.deepEqual(replyProblems({ v: 2, wakeAt: INT64_MAX }), []);
+  assert.deepEqual(replyProblems({ v: 3, wakeAt: INT64_MAX }), []);
   assert.ok(messageProblems({ ...parsed, now: INT64_MIN - 1n }).length > 0);
-  assert.ok(replyProblems({ v: 2, wakeAt: INT64_MAX + 1n }).length > 0);
+  assert.ok(replyProblems({ v: 3, wakeAt: INT64_MAX + 1n }).length > 0);
   assert.ok(messageProblems(JSON.parse(raw)).length > 0);
   assert.throws(() => stringifyAppHostJson({ now: Number.MAX_SAFE_INTEGER + 1 } as never));
   assert.throws(() => stringifyAppHostJson({ bytes: a } as never));
@@ -211,7 +232,7 @@ test("a tree that can't be drawn leaves the rest of its reply good", () => {
     assert.ok(replyTreeProblems(catalog, reply as unknown as Parameters<typeof replyTreeProblems>[1]).length > 0);
   }
   // A whole number that parseAppHostJson had to keep as a bigint can't be in a screen, and mustn't make the check throw.
-  const huge = parseAppHostJson('{"v":2,"tree":{"id":"root","component":"Stack","props":{"gap":9007199254740993},"children":[]}}');
+  const huge = parseAppHostJson('{"v":3,"tree":{"id":"root","component":"Stack","props":{"gap":9007199254740993},"children":[]}}');
   assert.deepEqual(replyTreeProblems(catalog, huge as unknown as Parameters<typeof replyTreeProblems>[1]).map((p) => p.path), ["/props/gap"]);
   for (const reply of [null, 7, "reply", []]) assert.deepEqual(replyTreeProblems(catalog, reply as unknown as Parameters<typeof replyTreeProblems>[1]), []);
   assert.ok(replyProblems({ v: APP_HOST_VERSION, unsupportedVersion: 2, tree: add }).length > 0);

@@ -54,6 +54,14 @@ Three things come with some of them:
 
 **Do them in order, and finish each before the next that depends on it.** Above all, a save that was cancelled must not be able to change the store once the `release` or the new `start` after it happens. So a save prepares everything first and changes the store in one short last step, such as moving a finished file into place, and a cancelled one never takes that step.
 
+## Calendar context
+
+`start.device.timeZone` holds the system's time-zone `name`, an interval `[from, until)` in UTC milliseconds, the `offsetSeconds` east of UTC at `from`, and `transitions` in increasing order. Each transition's `at` is a UTC millisecond strictly inside the interval; its `offsetSeconds` takes effect at that instant. An empty list means the offset stays the same throughout. Offsets are whole seconds with magnitude less than a day. To find local time, add the latest applicable offset to the UTC instant. Never extrapolate outside the interval.
+
+`start.device.firstDayOfWeek` is the system region's first weekday: Monday is 1 and Sunday is 7. It is independent of the language and the time zone.
+
+At each start the host supplies an interval covering at least the preceding five years and the following year, measured from `now`, using the system's rules. When the zone or its rules change, it sends `device` with `change: "timeZone"` and the entire replacement interval. When the region's first weekday changes, it sends `change: "firstDayOfWeek"` with the new number. Refresh the interval before it no longer covers that range, including after a clock change or return to the foreground. Deliver updates before messages that depend on the new settings. A brain needs another source for dates outside the interval; it must not guess from the nearest offset.
+
 ## Which fields hold bytes
 
 | Where | Field |

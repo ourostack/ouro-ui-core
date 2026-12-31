@@ -29,7 +29,7 @@ import { screenCatalog, screenEventProblems, type ScreenCatalog, type ScreenPart
 // Every input changes the state, and then `settle` alone decides what is sent next, when a new brain starts, and when
 // the lock goes. standard/hx/app-host.md has the rules in words.
 
-export const APP_HOST_REFERENCE_VERSION = "2.0.0";
+export const APP_HOST_REFERENCE_VERSION = "3.0.0";
 export const BRAIN_REPLY_TIMEOUT_MS = 10_000;
 export const TAKEOVER_TIMEOUT_MS = 2_000;
 /** A brain that has answered its start and lasts this long, or goes to the back or closes in good order, has started well. */
@@ -303,7 +303,7 @@ export function createReferenceHost(catalog: ScreenCatalog = screenCatalog()): R
 export function createStart(now: Timestamp, seed: Uint8Array, link: string | null = null): Start {
   return {
     v: APP_HOST_VERSION, now, type: "start", capabilities: [], link, seed,
-    device: { timeZone: "UTC", language: "en", network: "online", textSize: 1, reducedMotion: false },
+    device: { timeZone: { name: "UTC", from: -8640000000000000, until: 8640000000000000, offsetSeconds: 0, transitions: [] }, firstDayOfWeek: 7, language: "en", network: "online", textSize: 1, reducedMotion: false },
   };
 }
 
