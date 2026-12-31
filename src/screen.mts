@@ -122,7 +122,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
   },
   "Screen.ConfirmDialog": {
-    description: "A question over the screen before something happens, with Cancel and one button that does it. It takes no space where it is in the tree, and stays until a tree leaves it out.",
+    description: "A question over the screen before something happens, with Cancel and one button that does it. It takes no space where it is in the tree, nor a gap or a line, and stays until a tree leaves it out.",
     namedBy: "title",
     covers: true,
     exact: true,
@@ -581,7 +581,7 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     const now = path.find(isExact);
     const then = before.find(isExact);
     // Saying no is safe whatever the question has become, and a no that did nothing would leave the person stuck in it.
-    const saidNo = node.component === "Screen.ConfirmDialog" && event.event === "close" && now === node && then === before.at(-1);
+    const saidNo = node.component === "Screen.ConfirmDialog" && event.event === "close";
     if (!saidNo && (now || then) && !(now && then && sameToThem(catalog, now, then))) return no("/id", `${JSON.stringify((now ?? then)!.id)} changed after the person acted.`);
   }
 
