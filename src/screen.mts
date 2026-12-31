@@ -74,6 +74,35 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
     events: { press: { description: "A person pressed it." } },
   },
+  "Screen.TextField": {
+    description: "A labelled field for a line of text a person types, such as an email address. The kit shows what they type at once and numbers each edit, so typing never waits for a tree and nothing typed is lost.",
+    namedBy: "label",
+    props: {
+      label: { description: "What the field is for, shown above it and its spoken name. A placeholder is never the name.", required: true, type: { kind: "string" } },
+      text: { description: "The text in the field. A field that has just appeared takes it. After that, it takes it only when edit is the number of the person's latest edit, and never while a word is half composed, so an answer to older typing never overwrites newer.", type: { kind: "string" } },
+      edit: { description: "The number of the edit that text answers, as text, such as 4: the one its last change sent. A field that has just appeared counts on from it, so its next edit is 5. Left out, it is 0, before anything was typed.", type: { kind: "string" } },
+      placeholder: { description: "An example of what to type, shown while the field is empty.", type: { kind: "string" } },
+      description: { description: "Supporting words under the label, read after the name.", type: { kind: "string" } },
+      error: { description: "What is wrong. The field is invalid while it has one, and its edge turns destructive.", type: { kind: "string" } },
+      type: { description: "What kind of text it holds; each sets the keyboard and autofill. It never refuses what a person types, so an email field can take a phone number: only error marks it wrong. password adds a show button.", type: { kind: "enum", values: ["text", "email", "password", "tel", "url", "search"], default: "text" } },
+      variant: { description: "outline draws the box; plain draws none, for a field in a frame the app draws.", type: { kind: "enum", values: ["outline", "plain"], default: "outline" } },
+      size: { description: "md is 44 points tall; lg is 56 with larger text, for a page's main search.", type: { kind: "enum", values: ["md", "lg"], default: "md" } },
+      required: { description: "The field must be filled; the label gets a marker and the name says required.", type: { kind: "boolean", default: false } },
+      hideLabel: { description: "Hides the label's words; the field keeps it as its name.", type: { kind: "boolean", default: false } },
+      clearable: { description: "Adds a Clear button while there is text.", type: { kind: "boolean", default: false } },
+      disabled: { description: "The field and its buttons can't be used.", type: { kind: "boolean", default: false } },
+    },
+    events: {
+      change: {
+        description: "What the field says now. It is sent after a pause in the typing, when the field leaves the screen, and before the kit tells the app anything else: another event, the system's back, a link, or going to the back. Before those it is sent whenever the newest tree's edit isn't the latest one, even if it was sent before, because an app that started again has lost it. A half-composed word is finished first.",
+        value: {
+          text: { description: "All of the text in the field.", type: "string" },
+          edit: { description: "The number of the person's latest edit, which goes up with each one.", type: "number" },
+        },
+      },
+      submit: { description: "Return or Enter in the field. It sends no words, because a change goes first." },
+    },
+  },
   "Screen.Item": {
     description: "A row in a list: a title, a line under it, and what goes before, after and under the words.",
     namedBy: "title",
@@ -424,6 +453,8 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
       const fault = typeof words === "string" ? nameFault(words) : undefined;
       if (fault) problems.push({ path: `${at}/props/${key}`, message: `${key} ${fault}` });
     }
+    const edit = own(n.props, "edit");
+    if (isTyping(part, "change") && typeof edit === "string" && !EDIT.test(edit)) problems.push({ path: `${at}/props/edit`, message: `edit is ${JSON.stringify(edit)}, which isn't the number of an edit. Fix: send back the one its last change had, in digits such as 4, or leave it out.` });
     for (const key of part?.colors ?? []) {
       const color = own(n.props, key);
       if (typeof color === "string" && !HEX.test(color)) problems.push({ path: `${at}/props/${key}`, message: `${key} is ${JSON.stringify(color)}, which isn't a colour. Fix: # and six hex digits, such as #4eac63.` });
@@ -562,6 +593,9 @@ function same(a: unknown, b: unknown): boolean {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && same(a[k], b[k]));
 }
+
+/** The number of an edit, as a tree holds it. Fifteen digits, which every platform's numbers hold exactly. */
+const EDIT = /^(0|[1-9][0-9]{0,14})$/;
 
 /** Whether an event is what a person typed: a `change` that sends the number of its edit. */
 const isTyping = (part: ScreenPart | undefined, event: string): boolean => event === "change" && own(own(part?.events ?? {}, event)?.value ?? {}, "edit") !== undefined;
