@@ -12,6 +12,7 @@
 //   dist/hx/replay.cases.json     the comparison's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/hx/ouro-turn.mts         Ouro HX's ring and turn rule, byte for byte from src/turn.mts
 //   dist/hx/turn.cases.json       the rule's cases, byte for byte from standard/hx/
+//   dist/hx/reader-place.cases.json  the reader-place cases, byte for byte from standard/hx/
 //   dist/hx/ouro-app-host.mts     the preview app-host protocol
 //   dist/hx/app-host.cases.json   its cases, byte for byte from standard/hx/
 //   dist/hx/ouro-accessible-name.mts  Ouro HX's accessible-name rule, byte for byte from src/accessible-name.mts, for kits and apps to vendor
@@ -158,6 +159,7 @@ for (const c of turnVector.cases) {
   if (differences.length) throw new Error(`standard/hx/turn.cases.json: the rule doesn't give the case "${c.why}" its expected result: ${differences.join(", ")}. Fix: the rule or the case.`);
 }
 files.set("hx/turn.cases.json", turnCases);
+files.set("hx/reader-place.cases.json", await readFile(new URL("standard/hx/reader-place.cases.json", root), "utf8"));
 const appHost = (await readFile(new URL("src/app-host.mts", root), "utf8"))
   .replaceAll('from "./composed.mts"', 'from "../composed/ouro-composed.mts"')
   .replaceAll('from "./screen.mts"', 'from "../composed/ouro-screen.mts"');

@@ -49,6 +49,7 @@ test("the build refuses a release that leaves out, misplaces or renames any down
 });
 
 test("the release stages, attests and uploads the same files, including the zip", () => {
+  assert.match(workflow, /reader-place\.cases\.json.*standard\/hx\/reader-place\.md/);
   assert.match(workflow, /rm -rf release-assets\n\s+mkdir release-assets\n\s+\(cd dist && zip -qr "\.\.\/release-assets\/ouro-ui-core-\$GITHUB_REF_NAME-dist\.zip" \.\)\n\s+node scripts\/release-assets\.mts\n/);
   assert.ok(attestsWhatItUploads(workflow));
   for (const narrower of ["release-assets/*.mts", "release-assets/*.json"]) {
