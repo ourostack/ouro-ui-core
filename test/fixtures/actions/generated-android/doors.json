@@ -1,5 +1,5 @@
 {
-  "generator": "ouro-actions-android 1.18.19",
+  "generator": "ouro-actions-android 1.18.20",
   "set": "shopping",
   "actions": {
     "get_shopping_list": {
