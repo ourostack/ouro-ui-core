@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "item-group",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "summary": "A labelled list of Items, with a line between the rows, an optional numbering and a message when it has none.",
   "role": "group",
   "properties": [
@@ -19,7 +19,7 @@
         "outline"
       ],
       "default": "divided",
-      "description": "divided draws a line between rows; plain draws none; outline puts the whole list in one bordered box."
+      "description": "divided draws a line between rows, but none above or below a row with a fill (standard/hx/fills.md); plain draws none; outline puts the whole list in one bordered box."
     },
     {
       "name": "ordered",

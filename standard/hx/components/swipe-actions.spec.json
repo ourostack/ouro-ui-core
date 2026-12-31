@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "swipe-actions",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "summary": "A list row whose actions a swipe reveals; the same actions are always one press away in a menu, so a swipe is never the only way.",
   "role": "group",
   "properties": [
@@ -59,7 +59,7 @@
   "states": [
     {
       "name": "rest",
-      "description": "The row alone. Its actions button shows at the end for a pointer and is hidden from sight on a touch screen, where a long press opens the menu; assistive technology reaches it on any device. With no actions there is no such button, no menu and nothing to swipe."
+      "description": "The row alone. Its actions button shows at the end for a pointer and is hidden from sight on a touch screen, where a long press opens the menu; assistive technology reaches it on any device. With no actions there is no such button, no menu and nothing to swipe. On a row with a fill, the button's symbol and focus ring are in the row's words' colour (standard/hx/fills.md)."
     },
     {
       "name": "pressed",
