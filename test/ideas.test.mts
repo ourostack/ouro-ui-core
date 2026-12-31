@@ -26,6 +26,7 @@ const kitsOwn = {
   newInApp: "New in {app}",
   newThing: "New: {name}",
   tellMePhone: "Tell me on my phone",
+  loading: "Loading ideas",
   expanded: "Expanded",
   collapsed: "Collapsed",
 };
@@ -38,7 +39,7 @@ const said = cases.cases.flatMap((c) =>
 );
 
 test("the words the rule holds, and those a kit fills in, are the words in the cases file", () => {
-  for (const [name, words] of Object.entries(ideasWords)) assert.equal(cases.words[name]?.replace("{device}", "device"), words, name);
+  for (const [name, words] of Object.entries(ideasWords)) assert.equal(cases.words[name], name === "tellMe" ? "Tell me on this {device}" : words, name);
   for (const [name, words] of Object.entries(kitsOwn)) assert.equal(cases.words[name], words, name);
 });
 

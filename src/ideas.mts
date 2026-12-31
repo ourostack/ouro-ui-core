@@ -594,6 +594,7 @@ export interface IdeasCases {
 }
 
 const ids = (ideas: readonly { id: string }[]) => ideas.map((idea) => idea.id);
+const drawn = (drawing: IdeaDrawing | undefined) => (drawing ? { screen: drawing.screen, alone: drawing.alone ?? null, says: drawing.says } : null);
 
 /** What a rule gives for a case. Null means the board says nothing there, and `refused` that the page is no page. */
 export function runIdeasCase({ do: what, with: given }: Pick<IdeasCase, "do" | "with">, rule: IdeasRule = ideasRule): Record<string, unknown> {
@@ -607,8 +608,12 @@ export function runIdeasCase({ do: what, with: given }: Pick<IdeasCase, "do" | "
       }
       return {
         open: page.open,
-        yours: page.yours.map(({ id, state, given, unseen, canChange, spot }) => ({ id, state, given, unseen, canChange, spot: spot ?? null })),
-        others: page.others.map(({ id, words, place, wanted, canReport, spot }) => ({ id, words: words ?? null, place, wanted, canReport, spot: spot ?? null })),
+        yours: page.yours.map(({ id, words, state, given, answer, line, drawing, spot, unseen, update, canChange }) => ({
+          id, words, state, given, answer: answer ?? null, line: line ?? null, drawing: drawn(drawing), spot: spot ?? null, unseen, update, canChange,
+        })),
+        others: page.others.map(({ id, words, place, answer, line, drawing, wanted, count, canReport, spot, unseen, update }) => ({
+          id, words: words ?? null, place, answer: answer ?? null, line: line ?? null, drawing: drawn(drawing), wanted, count: count ?? null, canReport, spot: spot ?? null, unseen, update,
+        })),
         new: page.new ?? null,
         readBy: page.readBy ?? null,
       };
