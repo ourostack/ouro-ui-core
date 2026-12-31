@@ -1164,10 +1164,18 @@ test("driftOf sets each projection's generator stamp aside, and still names a re
     assert.notEqual(older, expected, `${generator}: the file carries a stamp`);
     assert.equal(driftOf("f", expected, expected), undefined);
     assert.equal(driftOf("f", expected, older), undefined, `${generator}: an older stamp alone is not drift`);
+    const crlf = (text: string) => text.replace(/\n/g, "\r\n");
+    assert.equal(driftOf("f", expected, crlf(expected)), undefined, `${generator}: CRLF alone is not drift`);
+    assert.equal(driftOf("f", expected, crlf(older)), undefined, `${generator}: CRLF and an older stamp are not drift`);
     assert.equal(
       driftOf("f", expected, older.replace("end", "and")),
       'f:3: drifted from its declaration: expected "end", found "and". Fix: change the declaration and run generate; never edit a generated file.',
       `${generator}: a real drift is named at its own line, not the stamp's`,
+    );
+    assert.equal(
+      driftOf("f", expected, crlf(older.replace("end", "and"))),
+      'f:3: drifted from its declaration: expected "end", found "and". Fix: change the declaration and run generate; never edit a generated file.',
+      `${generator}: CRLF does not hide or alter a real drift`,
     );
     assert.match(driftOf("f", expected, older.replace('"shopping" action', '"shoping" action'))!, /^f:1: drifted/, `${generator}: a change beside the stamp still drifts`);
   }
