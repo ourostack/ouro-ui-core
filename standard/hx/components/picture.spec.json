@@ -21,7 +21,7 @@
       "name": "emoji",
       "type": "string",
       "required": true,
-      "description": "The one emoji that shows until the file is there, and whenever the picture can't be shown: the file is missing or damaged, isn't a PNG, a JPEG or a WebP, or is more than 1024 pixels on a side. The picture may have come from a stranger, so the kit reads its kind and size from the bytes before it decodes it, and never goes by the path's ending. A file that stops before its end is damaged, even when a decoder would draw the part that is there: a PNG without its IEND chunk, a JPEG without its end marker (FF D9), or a WebP shorter than its header says."
+      "description": "The one emoji that shows until the file is there, and whenever the picture can't be shown: the file is missing or damaged, isn't a PNG, a JPEG or a WebP, or is more than 1024 pixels on a side. The picture may have come from a stranger, so the kit reads its kind and size from the bytes before it decodes it, and never goes by the path's ending. A file that stops before its end is damaged, even when a decoder would draw the part that is there: a PNG without its IEND chunk, a JPEG with no end marker (FF D9) after its image data, or a WebP shorter than its header says. A JPEG is read segment by segment, so the end marker of a thumbnail inside it doesn't count. Bytes after a picture's end are ignored."
     },
     {
       "name": "paper",
