@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "item",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "summary": "A row in a list: a title, a description, leading media and trailing actions; pressable when it opens something.",
   "role": "group",
   "properties": [
@@ -47,6 +47,11 @@
       ],
       "default": "sm",
       "description": "icon is a 40-point muted tile with a symbol or one emoji centred in it, hidden from assistive technology, and it stays a tile at the largest text sizes; sm, md and lg are 40, 64 and 112-point pictures."
+    },
+    {
+      "name": "fill",
+      "type": "string",
+      "description": "A colour of the app's own behind the row, such as #4eac63, the same in light and dark. The words are black or white, whichever reads better on it, and core's fillColors gives them and the row's hover and pressed shades. plain fills the row's whole width with square corners, so filled rows in a plain list touch; outline fills its box and draws no border. Either way what is in the row starts 16 points in. Everything in the row is drawn in those two colours: the title, the description, other words, symbols and the edges of outline and plain buttons in the words' colour, and the icon tile, badges, cards and solid or soft buttons as a surface of the words' colour with the fill's colour on it. A picture and an emoji keep their own. What opens over the page, such as a menu or a ring, is drawn as anywhere else. When the person asked for more contrast, fillColors is asked for it too; when the system sets its own colours, as with forced colours on the web and Windows, they win and there is no fill."
     }
   ],
   "slots": [
@@ -76,15 +81,15 @@
     },
     {
       "name": "hover",
-      "description": "A pressable row under a pointer: a muted fill."
+      "description": "A pressable row under a pointer: a muted fill, or the hover shade of its own."
     },
     {
       "name": "pressed",
-      "description": "A pressable row held down: the muted fill a step stronger."
+      "description": "A pressable row held down: the muted fill a step stronger, or the pressed shade of its own."
     },
     {
       "name": "focused",
-      "description": "A pressable row with keyboard focus: the platform's focus ring."
+      "description": "A pressable row with keyboard focus: the platform's focus ring. On a row with a fill it is inside the edge, in the words' colour."
     }
   ],
   "tokens": {
@@ -104,7 +109,8 @@
     "mediaSm": 40,
     "mediaMd": 64,
     "mediaLg": 112,
-    "outlineInset": 16
+    "outlineInset": 16,
+    "fillInset": 16
   },
   "claims": [
     "keyboard.operable",
@@ -216,6 +222,29 @@
         {
           "role": "button",
           "name": "Lentil soup"
+        }
+      ]
+    },
+    {
+      "id": "filled",
+      "props": {
+        "title": "Maya",
+        "description": "6 minutes ago",
+        "mediaSize": "icon",
+        "fill": "#4eac63"
+      },
+      "slots": {
+        "actions": "React"
+      },
+      "person": "A green row, edge to edge, with its name, its time in the same black, a black tile, and a black React button with green words.",
+      "agent": {
+        "role": "group",
+        "name": "Maya",
+        "focusable": false
+      },
+      "focusOrder": [
+        {
+          "slot": "actions"
         }
       ]
     },

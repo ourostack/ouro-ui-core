@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { readScreenCases, screenResults } from "../scripts/screen-conformance.mts";
 import { COMPONENTS, INPUT_COMPONENTS, validateTree, type Catalog } from "../src/composed.mts";
 import type { ComponentSpec } from "../src/hx-specs.mts";
-import { SCREEN_COMPONENTS, screenCatalog, screenEventProblems, screenPartProblems, screenTreeProblems, type ScreenPart } from "../src/screen.mts";
+import { fillColors, SCREEN_COMPONENTS, screenCatalog, screenEventProblems, screenPartProblems, screenTreeProblems, type ScreenPart } from "../src/screen.mts";
 
 const { cases } = await readScreenCases();
 const component = async (name: string) => JSON.parse(await readFile(new URL(`../standard/hx/components/${name}`, import.meta.url), "utf8"));
@@ -40,6 +40,23 @@ test("each of Ouro's screen parts has its component spec's props and events", as
       assert.deepEqual(types(e.value), types(declared.value), `${name}'s ${event}`);
     }
   }
+});
+
+// Every seventeenth step of each channel, and every grey, where black and white words come closest to being as good as each other.
+test("words on a colour of the app's own are readable at rest, under a pointer and held down", () => {
+  const channel = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const light = (hex: string) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => sum + weight * channel(parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255), 0.05);
+  const contrast = (a: string, b: string) => Math.max(light(a), light(b)) / Math.min(light(a), light(b));
+  const byte = (n: number) => n.toString(16).padStart(2, "0");
+  const steps = Array.from({ length: 16 }, (_, i) => byte(i * 17));
+  const colors = [...steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`))), ...Array.from({ length: 256 }, (_, i) => `#${byte(i).repeat(3)}`)];
+  for (const color of colors) for (const [moreContrast, least] of [[false, 4.5], [true, 7]] as const) {
+    const { fill, words, hover, pressed } = fillColors(color, moreContrast);
+    if (!moreContrast) assert.equal(fill, color);
+    assert.equal(new Set([fill, hover, pressed]).size, 3, `${color}'s shades can be told apart`);
+    for (const shade of [fill, hover, pressed]) assert.ok(contrast(words, shade) >= least, `${words} on ${shade}, from ${color}`);
+  }
+  assert.throws(() => fillColors("green"), /isn't #/);
 });
 
 test("a screen's catalog holds what only shows things, Ouro's parts and the app's", () => {
@@ -84,6 +101,7 @@ test("an app's own parts are refused for each thing they get wrong, and taken wh
     [part({ contentOnly: "Screen.Reactoin", props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /contentOnly is the name of a screen part/],
     [part({ oneContent: "yes" }), /oneContent is true or false/],
     [part({ alsoSpoken: ["name"] }), /alsoSpoken lists string props/],
+    [part({ colors: ["options"] }), /colors lists string props/],
     [part({ namedBy: undefined, events: undefined, covers: true }), /covers the screen, so namedBy/],
     ...["disabled", "exact"].flatMap((key) => [{ kind: "boolean", default: true }, { kind: "string" }].map((type): [unknown, RegExp] => [part({ props: { ...props, [key]: { description: "A flag.", type } } }), new RegExp(`prop ${key} is a boolean that is false`)])),
     [part({ events: { change: { description: "Turned.", value: { edit: { description: "No number.", type: "boolean" } } } } }), /change's edit is a number/],

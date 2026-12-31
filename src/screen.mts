@@ -50,6 +50,8 @@ export interface ScreenPart extends ComponentSpec {
   oneContent?: boolean;
   /** The one part its content is made of, by name, for a place that can draw nothing else. */
   contentOnly?: string;
+  /** Its `string` props that hold a colour of the app's own, as `#` and six hex digits. `fillColors` says what to draw on it. */
+  colors?: readonly string[];
   /** Its other `string` props that a screen reader speaks, such as the name of a button the part draws itself. */
   alsoSpoken?: readonly string[];
 }
@@ -75,12 +77,14 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     namedBy: "title",
     slots: ["media", "actions"],
     showsOnly: ["media"],
+    colors: ["fill"],
     props: {
       title: { description: "What the row is, such as a recipe's name.", required: true, type: { kind: "string" } },
       description: { description: "A short line under the title.", type: { kind: "string" } },
       variant: { description: "plain has no frame, for rows in a group; outline is a bordered box for a row on its own.", type: { kind: "enum", values: ["plain", "outline"], default: "plain" } },
       size: { description: "Space above and below the words.", type: { kind: "enum", values: ["md", "sm"], default: "md" } },
       mediaSize: { description: "icon is a muted tile for a symbol or one emoji, hidden from assistive technology; sm, md and lg are pictures.", type: { kind: "enum", values: ["icon", "sm", "md", "lg"], default: "sm" } },
+      fill: { description: "A colour of the app's own behind the row, such as #4eac63, the same in light and dark. The kit draws the words black or white, whichever reads better on it.", type: { kind: "string" } },
       pressable: { description: "Pressing the row opens something. Left out, it only shows things, and its actions can still be pressed.", type: { kind: "boolean", default: false } },
       media: { description: "The id of the child that goes before the words. It only shows something.", type: { kind: "string" } },
       actions: { description: "The ids of the children that go after the words, in order.", type: { kind: "strings" } },
@@ -157,7 +161,7 @@ export function screenPartProblems(parts: unknown): string[] {
     const unknown = (o: Record<string, unknown>, known: string[], where: string): void => {
       for (const k of Object.keys(o)) if (!known.includes(k)) problems.push(`${where} has no ${k}; it holds ${known.join(", ")}.`);
     };
-    unknown(spec, ["description", "props", "events", "namedBy", "covers", "exact", "slots", "showsOnly", "buttonsOnly", "oneContent", "contentOnly", "alsoSpoken"], at);
+    unknown(spec, ["description", "props", "events", "namedBy", "covers", "exact", "slots", "showsOnly", "buttonsOnly", "oneContent", "contentOnly", "colors", "alsoSpoken"], at);
     for (const key of ["disabled", "exact"]) {
       const prop = own(spec.props, key);
       const type = isObj(prop) && isObj(prop.type) ? prop.type : undefined;
@@ -184,6 +188,7 @@ export function screenPartProblems(parts: unknown): string[] {
       const known = typeof only === "string" && (own(SCREEN_COMPONENTS, only) ?? own(parts, only)) !== undefined;
       if (!known || kindOf("children") !== "children") problems.push(`${at}: contentOnly is the name of a screen part, one of core's or the app's own, such as Screen.Button, and it has a children prop.`);
     }
+    if (spec.colors !== undefined && !(Array.isArray(spec.colors) && spec.colors.every((s) => kindOf(s) === "string" && s !== spec.namedBy && !(Array.isArray(spec.slots) && spec.slots.includes(s))))) problems.push(`${at}: colors lists string props that are neither namedBy nor a slot.`);
     if (spec.alsoSpoken !== undefined && !(Array.isArray(spec.alsoSpoken) && spec.alsoSpoken.every((s) => kindOf(s) === "string" && s !== spec.namedBy && !(Array.isArray(spec.slots) && spec.slots.includes(s))))) problems.push(`${at}: alsoSpoken lists string props that are neither namedBy nor a slot.`);
     if (spec.events === undefined) continue;
     if (!isObj(spec.events)) {
@@ -278,6 +283,10 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
       const fault = typeof words === "string" ? nameFault(words) : undefined;
       if (fault) problems.push({ path: `${at}/props/${key}`, message: `${key} ${fault}` });
     }
+    for (const key of part?.colors ?? []) {
+      const color = own(n.props, key);
+      if (typeof color === "string" && !HEX.test(color)) problems.push({ path: `${at}/props/${key}`, message: `${key} is ${JSON.stringify(color)}, which isn't a colour. Fix: # and six hex digits, such as #4eac63.` });
+    }
     // A child is in one place: a slot that names it, or the part's content.
     const placed = new Set<unknown>();
     const ids = n.children.map((c) => (isObj(c) ? c.id : undefined));
@@ -311,6 +320,48 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
   };
   visit(tree, "");
   return problems;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A colour of the app's own
+// ---------------------------------------------------------------------------------------------------------------
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** What to draw on a colour of the app's own, each as `#rrggbb` in lower case. */
+export interface FillColors {
+  /** The colour itself; with more contrast, a shade of it when the words need one. */
+  fill: string;
+  /** Black or white. */
+  words: "#000000" | "#ffffff";
+  hover: string;
+  pressed: string;
+}
+
+/**
+ * The words on `fill` and its shades under a pointer and held down. Black or white is always at least 4.58 to 1 on any
+ * colour, and the words keep 4.5 on every shade, or 7 with `moreContrast`, for a person who asked their device for it.
+ * Every step is in whole numbers but the contrast, so a port gives the same bytes. It throws when `fill` isn't `#rrggbb`.
+ */
+export function fillColors(fill: string, moreContrast = false): FillColors {
+  if (!HEX.test(fill)) throw new Error(`${JSON.stringify(fill)} isn't # and six hex digits, such as #4eac63.`);
+  const given = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16));
+  const light = (rgb: readonly number[]): number => {
+    const [r, g, b] = rgb.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const white = 1.05 / (light(given) + 0.05) >= (light(given) + 0.05) / 0.05;
+  const contrast = (rgb: readonly number[]): number => (white ? 1.05 / (light(rgb) + 0.05) : (light(rgb) + 0.05) / 0.05);
+  // `percent` of the way to `end`, rounded half up.
+  const toward = (rgb: readonly number[], end: number, percent: number): number[] => rgb.map((c) => Math.floor((c * (100 - percent) + end * percent + 50) / 100));
+  const [wordsEnd, farEnd] = white ? [255, 0] : [0, 255];
+  const least = moreContrast ? 7 : 4.5;
+  let base = given;
+  for (let percent = 1; contrast(base) < least; percent++) base = toward(given, farEnd, percent);
+  // Toward the words, which shows on black and white too, unless they would stop being readable.
+  const end = contrast(toward(base, wordsEnd, 16)) >= least ? wordsEnd : farEnd;
+  const hex = (rgb: readonly number[]): string => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+  return { fill: hex(base), words: white ? "#ffffff" : "#000000", hover: hex(toward(base, end, 8)), pressed: hex(toward(base, end, 16)) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -64,6 +64,8 @@ const catalog = screenCatalog({
 
 Your own parts are named `App.` and Ouro's `Screen.`. Neither can be in an agent's catalog, so a card can't draw a part of your app. Draw a tree only when `screenTreeProblems(catalog, tree)` is empty. Give your code an event only when `screenEventProblems(catalog, tree, event, drawn)` is empty; call it when the event's turn comes, with the newest tree and the one the person acted on. It refuses a press on something that has gone, is disabled, or is behind an open sheet. It also refuses one on or inside something `exact`, such as a confirm question, that has changed since. The rules are in [the decision](../decisions/2026-12-29-screen-components.md), and the cases a kit passes are in `standard/hx/composed/screens/`.
 
+A row can have a colour of your own: `fill: "#4eac63"` on a `Screen.Item`. You send only that. The kit draws the words black or white, whichever reads better on it, so send a darker colour if you want white. A part of your own can do the same with `colors: ["fill"]` and `fillColors`.
+
 ## 3. Validate what the agent wrote, before anything renders
 
 ```sh
