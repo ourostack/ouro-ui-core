@@ -176,19 +176,19 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
   },
   "Screen.DrawingPad": {
-    description: "Paper to draw on with a finger, a pen or a mouse, with pens in a few colours, undo and done. Give it a Sheet at its full height. The kit keeps the lines under its id, so use a new id for blank paper.",
+    description: "Paper to draw on with a finger, a pen or a mouse, with pens in a few colours, undo and done. Give it a Sheet at its full height, as its only child. The kit keeps the lines under its id, so use a new id for blank paper. Not everyone can draw, so offer another way to the same end, such as an emoji.",
     namedBy: "label",
     colors: ["paper"],
     alsoSpoken: ["undoLabel", "doneLabel"],
     props: {
       label: { description: "What the drawing is for, such as Draw a reaction. It names the pad and is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
       paper: { description: "A colour of the app's own for the paper, such as #f4e6d0, the same in light and dark. It isn't in the picture. Left out, it is a light grey.", type: { kind: "string" } },
-      undoLabel: { description: "The undo button's spoken name, when Undo isn't right.", type: { kind: "string" } },
+      undoLabel: { description: "The words on the undo button, when Undo isn't right.", type: { kind: "string" } },
       doneLabel: { description: "The words on the button that finishes, when Done isn't right, such as Send.", type: { kind: "string" } },
       busy: { description: "What was drawn is on its way: it stays on the paper and can't be changed or sent again.", type: { kind: "boolean", default: false } },
     },
     events: {
-      done: { description: "A person finished their drawing. Set busy while it is on its way, then leave the pad out of the next tree.", value: { picture: { description: "What they drew, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background, the drawing in the middle and as large as fits.", type: "string" } } },
+      done: { description: "A person finished their drawing. Set busy while it is on its way, then leave the pad out of the next tree.", value: { picture: { description: "What they drew, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background, the drawing in the middle and scaled to fit.", type: "string" } } },
     },
   },
   "Screen.Toast": {

@@ -21,7 +21,7 @@
       "name": "undoLabel",
       "type": "string",
       "default": "Undo",
-      "description": "The undo button's spoken name."
+      "description": "The words on the undo button."
     },
     {
       "name": "doneLabel",
@@ -44,7 +44,7 @@
       "value": {
         "picture": {
           "type": "string",
-          "description": "What they drew, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background, the drawing in the middle and as large as fits."
+          "description": "What they drew, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background. The ink on the paper, with its full width and round ends, is in the middle, scaled evenly to touch two opposite edges. A drawing smaller than a quarter of the paper is scaled as if it were a quarter, so a dot stays a dot."
         }
       }
     }
@@ -52,7 +52,7 @@
   "states": [
     {
       "name": "rest",
-      "description": "Blank or with lines on it. Undo and Done can't be pressed while it is blank. A line follows the finger as it moves, has round ends, and is a twentieth of the paper's width. A tap leaves a dot. The paper is square, as large as fits above the pens, and the drawing keeps its shape when that size changes."
+      "description": "Blank or with lines on it. Undo and Done can't be pressed while it is blank. The paper is square. Its side is the pad's width or the height the sheet has left after the pens and buttons, whichever is less, but never under 200. When even that doesn't fit, the sheet scrolls, and a drag that starts beside the paper scrolls it. Outside a full-height sheet the side is the pad's width, up to 480. The drawing scales with the paper. The pens are in a row under it, and go onto a second row when they don't fit, without shrinking. Undo and Done are under them, and both show their words. A touch that starts on the paper only draws: it never scrolls the page or drags the sheet. A line follows the finger as it moves, has round ends, is a twentieth of the paper's width and is cut at the paper's edge. A tap leaves a dot. When the system interrupts a touch, the line drawn so far stays."
     },
     {
       "name": "focused",
@@ -68,7 +68,7 @@
     },
     {
       "name": "busy",
-      "description": "Done shows a spinner and keeps its width. The paper, the pens and Undo do nothing."
+      "description": "From the press on Done until it is answered or refused, and then for as long as the app says so. Done shows a spinner, keeps its width and its focus, and says it is busy. The paper, the pens and Undo do nothing."
     }
   ],
   "tokens": {
@@ -99,7 +99,7 @@
   ],
   "accessibility": {
     "name": "Its label. The paper is an image that says how many lines are on it, in the person's language. A pen is a button named by its colour and says whether it is chosen.",
-    "keyboard": "Tab goes through the pens, then Undo and Done when there is something to undo. Drawing needs a finger, a pen or a mouse, so an app that asks for a drawing also offers a way that doesn't, such as an emoji. Undo also answers the platform's undo shortcut.",
+    "keyboard": "Tab goes through the pens, then Undo and Done when there is something to undo. When Undo takes the last line, focus goes to the chosen pen. Done keeps focus while it is busy. Drawing itself needs a finger, a pen or a mouse. Undo also answers the platform's undo shortcut.",
     "web": "A role=\"group\" named by its label. The paper is a canvas with role=\"img\" and touch-action: none, and the pens are buttons with aria-pressed.",
     "apple": "A container named by its label. The paper allows direct interaction, so a person using VoiceOver can draw on it. The chosen pen has the selected trait.",
     "windows": "UI Automation ControlType.Group named by its label, with the paper as an Image and each pen as a Button with the Toggle pattern.",
@@ -340,7 +340,12 @@
           }
         ]
       },
-      "focusOrder": []
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Send"
+        }
+      ]
     }
   ],
   "platforms": {
@@ -354,7 +359,10 @@
       "type": "Ouro.UI.Windows.OuroDrawingPad (not yet built)"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroDrawingPad (not yet built)"
+      "type": "bot.ouro.ui.hx.OuroDrawingPad (not yet built)",
+      "deviations": [
+        "The pens and buttons are 48 dp to touch, which is Android's minimum."
+      ]
     }
   }
 }
