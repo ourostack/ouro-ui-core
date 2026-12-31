@@ -22,7 +22,7 @@ test("the cases hold accepted and refused ones of each kind", () => {
 
 // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact. A tree has no press handler, so
 // Screen.Item says it's pressable, and its slots are ids of its children. A part without slots has one place, its children.
-// Screen.SwipeActions' actions are buttons, so the spec's lists of labels are slots, and each button has its own tone.
+// Screen.SwipeActions' actions are buttons, so the spec's lists of labels are slots, and each button has its own tone, as that spec says.
 test("each of Ouro's screen parts has its component spec's props and events", async () => {
   for (const [name, part] of Object.entries(SCREEN_COMPONENTS)) {
     const file = name.replace("Screen.", "").replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
@@ -78,6 +78,9 @@ test("an app's own parts are refused for each thing they get wrong, and taken wh
     [part({ slots: ["options"], showsOnly: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /showsOnly lists some of its slots/],
     [part({ slots: ["options"], buttonsOnly: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /buttonsOnly lists some of its slots/],
     [part({ slots: ["options"], showsOnly: ["options"], buttonsOnly: ["options"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /showsOnly or buttonsOnly, not both/],
+    [part({ oneContent: true }), /oneContent is for a part with slots/],
+    [part({ oneContent: "yes" }), /oneContent is true or false/],
+    [part({ alsoSpoken: ["name"] }), /alsoSpoken lists string props/],
     [part({ namedBy: undefined, events: undefined, covers: true }), /covers the screen, so namedBy/],
     ...["disabled", "exact"].flatMap((key) => [{ kind: "boolean", default: true }, { kind: "string" }].map((type): [unknown, RegExp] => [part({ props: { ...props, [key]: { description: "A flag.", type } } }), new RegExp(`prop ${key} is a boolean that is false`)])),
     [part({ events: { change: { description: "Turned.", value: { edit: { description: "No number.", type: "boolean" } } } } }), /change's edit is a number/],
