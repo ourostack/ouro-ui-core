@@ -495,8 +495,13 @@ function nameFor(title: string, idea: { words?: string | undefined; line?: strin
   return about === "" || NAME_BREAK.test(about) || machineIdIn(about) ? title : `${title}: ${about}`;
 }
 
-/** The first of the person's own ideas that asks them something. */
-const askedIn = (page: IdeasPage) => page.yours.find((idea) => idea.state === "asked");
+/**
+ * The first of the person's own ideas that asks them something. One they have read and left gives way to news they
+ * haven't seen, or leaving it would hide every later answer.
+ */
+const askedIn = (page: IdeasPage) =>
+  page.yours.find((idea) => idea.state === "asked" && idea.unseen) ??
+  (page.yours.some((idea) => idea.unseen) || page.others.some((idea) => idea.wanted && idea.unseen) ? undefined : page.yours.find((idea) => idea.state === "asked"));
 
 /** The first finished idea they sent or wanted and haven't seen. */
 const arrivedIn = (page: IdeasPage) =>
