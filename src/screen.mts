@@ -153,7 +153,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       hideTitle: { description: "Hides the title visually; it still names the panel.", type: { kind: "boolean", default: false } },
       description: { description: "A short line under the title, read out when the panel opens.", type: { kind: "string" } },
       closeLabel: { description: "The close button's spoken name, when Close isn't right.", type: { kind: "string" } },
-      height: { description: "How much of the window's height it opens to. content fits what it holds, up to the full height; partial opens to about 70% and a drag up takes it to the full height; full opens there. It counts when the sheet opens. After that only the person moves it.", type: { kind: "enum", values: ["content", "partial", "full"], default: "content" } },
+      height: { description: "How much of the window's height it opens to. content fits what it holds, up to the full height; partial opens to about 70% and a drag up takes it to the full height; full opens there. A change to it does nothing while the sheet is open, though a content sheet still grows and shrinks with what it holds.", type: { kind: "enum", values: ["content", "partial", "full"], default: "content" } },
       footer: { description: "The ids of the children in its actions row, in order, the primary one last.", type: { kind: "strings" } },
       children: { description: "Its actions row and its content. The content goes from the top down, laid out as in a vertical Stack, and scrolls when it is taller than the sheet. The title, the close button and the actions row stay in place, except at the accessibility text sizes, where they may scroll too.", type: { kind: "children" } },
     },
