@@ -56,8 +56,6 @@ The web follows the `dark` class, as shadcn does, so the page has to set that fr
 
 The web's values come from this release of core, and the phones' from the release their kit was built with, so take updates to all of them together.
 
-Android draws the colours and `radius`. It has no heading fonts or control corners yet, and its main button in Cookbook is brass where web's and Apple's is charcoal. The command says so. Windows isn't made yet.
-
 ## Seeing it
 
 After a platform takes its pictures, in light and in dark:

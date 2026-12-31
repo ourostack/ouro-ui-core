@@ -156,8 +156,8 @@ extension OuroTheme {
 export function kotlinLook(look: Look, packageName: string, built: LookThemes = BUILT): string {
   const colors = (mode: "light" | "dark") =>
     `${mode} = it.${mode}.copy(\n${Object.entries(look[mode]).map(([name, hex]) => `            ${camel(name)} = Color(0xFF${hex.slice(1).toUpperCase()}),\n`).join("")}        )`;
-  const parts = [...(changes(look) ? [colors("light"), colors("dark")] : []), ...(look.radius === undefined ? [] : [`radius = ${decimal(look.radius).replace(/\.0$/, "")}.dp`])];
-  const imports = [...(changes(look) ? ["androidx.compose.ui.graphics.Color"] : []), ...(look.radius === undefined ? [] : ["androidx.compose.ui.unit.dp"]), "bot.ouro.ui.hx.tokens.OuroTheme", "bot.ouro.ui.hx.tokens.OuroThemeName", "bot.ouro.ui.hx.tokens.OuroTokens"];
+  const parts = [...(changes(look) ? [colors("light"), colors("dark")] : []), ...(look.radius === undefined ? [] : [`radius = ${decimal(look.radius).replace(/\.0$/, "")}.dp`]), ...(look.controlRadius === undefined ? [] : [`controlRadius = ${decimal(look.controlRadius).replace(/\.0$/, "")}.dp`]), ...(look.heading === undefined ? [] : [`heading = listOf(${look.heading.map((f) => JSON.stringify(f)).join(", ")})`])];
+  const imports = [...(changes(look) ? ["androidx.compose.ui.graphics.Color"] : []), ...(look.radius === undefined && look.controlRadius === undefined ? [] : ["androidx.compose.ui.unit.dp"]), "bot.ouro.ui.hx.tokens.OuroTheme", "bot.ouro.ui.hx.tokens.OuroThemeName", "bot.ouro.ui.hx.tokens.OuroTokens"];
   return `// ${made(built)}
 package ${packageName}
 
@@ -293,8 +293,8 @@ function run([command, file, ...rest]: string[]): void {
   write("--web", () => webLook(look));
   write("--swift", () => swiftLook(look));
   write("--kotlin", () => kotlinLook(look, to.get("--package")!));
-  if (to.has("--kotlin") && (look.heading || look.controlRadius !== undefined || look.theme !== "pearl")) {
-    console.error(`Android draws headings in the system's font and controls with the look's radius for now, whatever else the look says.${look.theme === "cookbook" ? " Its main button is Cookbook's primary, not the darker colour web and Apple give it." : ""}`);
+  if (to.has("--kotlin") && look.theme === "cookbook") {
+    console.error("Android's main button is Cookbook's primary, not the darker colour web and Apple give it.");
   }
 }
 
