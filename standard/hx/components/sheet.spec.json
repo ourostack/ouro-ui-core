@@ -43,7 +43,7 @@
         "full"
       ],
       "default": "content",
-      "description": "How much of the window's height it opens to. content fits what it holds, up to the full height; partial opens to about 70% and a drag up takes it to the full height; full opens there. It changes nothing on a left or right sheet, which is as tall as the window."
+      "description": "How much of the window's height it opens to. content fits what it holds, up to the full height; partial opens to about 70% and a drag up takes it to the full height; full opens there. It counts when the sheet opens. After that only the person moves it. It changes nothing on a left or right sheet, which is as tall as the window."
     },
     {
       "name": "side",
@@ -374,7 +374,8 @@
     "android": {
       "type": "OuroSheet",
       "deviations": [
-        "height is not yet built: every sheet fits its content."
+        "height is not yet built: every sheet fits its content.",
+        "The whole sheet scrolls when it is taller than the window, its title, close button and actions row too. Only its content is to scroll, except at the largest text sizes."
       ]
     }
   }
