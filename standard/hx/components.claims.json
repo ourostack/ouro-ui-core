@@ -547,6 +547,7 @@
         "text-field",
         "avatar",
         "page-header",
+        "page",
         "skeleton",
         "spinner",
         "progress",
@@ -575,8 +576,7 @@
         "composer",
         "table",
         "immersive-controls",
-        "update-surface",
-        "page"
+        "update-surface"
       ],
       "rule": "In every theme, in light and in dark, and with increased contrast, each spec case reads the same accessibility tree: the same roles, names, states, actions and focus order, node for node. A theme, the colour scheme and the contrast setting change only how a component looks.",
       "why": "People who use a screen reader, voice control or a switch find a control by what it is and what it's called, and so do agents. When a theme renames a control, drops one, adds one or moves one in the focus order, a person who turned on dark mode at night or increased contrast to see better meets a different screen, and an agent that finds controls by role and name no longer finds them.",
