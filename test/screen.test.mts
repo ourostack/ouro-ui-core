@@ -162,3 +162,12 @@ test("a component's spec says what each event sends", () => {
   assert.ok(validate(spec({ order: { type: "strings", description: "The new order." } })), JSON.stringify(validate.errors));
   for (const wrong of [{}, { order: { type: "object", description: "The new order." } }, { order: { type: "strings" } }, { Order: { type: "strings", description: "The new order." } }]) assert.ok(!validate(spec(wrong)), JSON.stringify(wrong));
 });
+
+test("every symbol a tab can name has one on all four platforms", async () => {
+  const page = await readFile(new URL("../standard/hx/icons.md", import.meta.url), "utf8");
+  const icon = SCREEN_COMPONENTS["Screen.Tab"]!.props.icon!.type;
+  assert.ok(icon.kind === "enum");
+  const rows = page.split("\n").filter((l) => l.startsWith("| `") && !l.startsWith("| `icon`")).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
+  assert.deepEqual(rows.map((r) => r[0]), icon.values.map((v) => `\`${v}\``));
+  for (const r of rows) assert.ok(r.length === 6 && r.every((c) => c !== "" && c !== "``"), r.join(" | "));
+});

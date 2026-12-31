@@ -1,0 +1,150 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "tab",
+  "version": "1.0.0",
+  "summary": "One of an app's main pages in a TabView: a symbol over a short word, and the page it shows.",
+  "role": "control",
+  "properties": [
+    {
+      "name": "label",
+      "type": "string",
+      "required": true,
+      "description": "The word under the symbol, which is also the tab's spoken name. One short word, such as \"Feed\"."
+    },
+    {
+      "name": "icon",
+      "type": "enum",
+      "values": [
+        "home",
+        "search",
+        "chat",
+        "people",
+        "person",
+        "settings",
+        "list",
+        "calendar",
+        "heart",
+        "bell",
+        "target",
+        "add",
+        "book",
+        "photo",
+        "map",
+        "cart"
+      ],
+      "default": "list",
+      "description": "What the symbol means. Each platform draws its own for it: standard/hx/icons.md. It is decorative, because the label names the tab."
+    }
+  ],
+  "slots": [
+    {
+      "name": "page",
+      "description": "The one Page it shows. A tab that isn't the current one may leave it out."
+    }
+  ],
+  "events": [],
+  "states": [
+    {
+      "name": "rest",
+      "description": "The symbol and the word, muted. The current tab has both in the current colour, its symbol filled where the platform has a filled form of it, and is marked as the platform marks one, so it doesn't rely on colour."
+    },
+    {
+      "name": "hover",
+      "description": "The platform's own hover for a tab."
+    },
+    {
+      "name": "pressed",
+      "description": "The platform's own press for a tab."
+    },
+    {
+      "name": "focused",
+      "description": "The platform's focus mark around the tab, in the ring colour where the platform lets a kit choose."
+    }
+  ],
+  "tokens": {
+    "label": "muted-foreground",
+    "current": "accent-foreground",
+    "wash": "accent",
+    "focus": "ring"
+  },
+  "metrics": {
+    "iconSize": 24,
+    "targetTouch": 44
+  },
+  "claims": [
+    "contrast.text",
+    "focus.order",
+    "motion.reduced",
+    "name.spoken",
+    "name.well-formed",
+    "target.touch",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "Its label, never its symbol, with whether it is the current one.",
+    "keyboard": "Enter or Space chooses it.",
+    "web": "A <button> in the TabView's <nav>, with aria-current=\"page\" on the current one; its icon is aria-hidden.",
+    "apple": "A Tab of the system's TabView, with its label as its title. The system gives it the tab bar's traits and says whether it is selected.",
+    "windows": "A NavigationViewItem, UI Automation ControlType.ListItem with SelectionItem, named by its label.",
+    "android": "A NavigationBarItem with Role.Tab, its selected state and its label; the icon has no content description."
+  },
+  "cases": [
+    {
+      "id": "current",
+      "props": {
+        "label": "Feed",
+        "icon": "chat"
+      },
+      "slots": {
+        "page": "The Toilet"
+      },
+      "person": "Two speech bubbles over the word Feed, in the current colour and marked as the current tab.",
+      "agent": {
+        "role": "button",
+        "name": "Feed"
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Feed"
+        }
+      ]
+    },
+    {
+      "id": "without-its-page",
+      "props": {
+        "label": "Pals",
+        "icon": "people"
+      },
+      "person": "Two people over the word Pals, muted. It looks the same as any other tab that isn't the current one.",
+      "agent": {
+        "role": "button",
+        "name": "Pals"
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Pals"
+        }
+      ]
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "TabView (not yet built)"
+    },
+    "apple": {
+      "type": "OuroTabView (not yet built)",
+      "deviations": [
+        "The system's bar keeps its words at one size. At the accessibility text sizes a long press shows the tab large in the middle of the screen."
+      ]
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroTabView (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroTabView (not yet built)"
+    }
+  }
+}

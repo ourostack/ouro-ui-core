@@ -162,6 +162,27 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
     events: { refresh: { description: "A person asked for what's new." } },
   },
+  "Screen.TabView": {
+    description: "An app's main pages, one at a time, with the platform's own tabs to go between them. It is the root of its tree.",
+    namedBy: "label",
+    contentOnly: "Screen.Tab",
+    props: {
+      label: { description: "What the tabs are for, such as Main. It is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
+      current: { description: "The id of the tab that is showing.", required: true, type: { kind: "string" } },
+      children: { description: "Its two to five tabs, in order.", type: { kind: "children" } },
+    },
+    events: { select: { description: "A person chose another tab. The kit has shown it already.", value: { tab: { description: "The id of the tab they chose.", type: "string", names: "children" } } } },
+  },
+  "Screen.Tab": {
+    description: "One of an app's main pages in a Screen.TabView: a symbol over a short word, and the page it shows.",
+    namedBy: "label",
+    contentOnly: "Screen.Page",
+    props: {
+      label: { description: "The word under the symbol, which is also its spoken name. One short word, such as Feed.", required: true, type: { kind: "string" } },
+      icon: { description: "What the symbol means. Each platform draws its own for it.", type: { kind: "enum", values: ["home", "search", "chat", "people", "person", "settings", "list", "calendar", "heart", "bell", "target", "add", "book", "photo", "map", "cart"], default: "list" } },
+      children: { description: "Its page. Only the current tab needs one: leave it out of the others to send less.", type: { kind: "children" } },
+    },
+  },
 });
 
 /** Why an app's own screen parts can't join its screens, or an empty list when they can. */
@@ -277,15 +298,19 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
   // validateTree has said so; the walk below would exhaust the stack.
   if (tooNestedAt(tree) !== undefined) return problems;
   const seen = new Set<string>();
-  const visit = (n: unknown, at: string): void => {
+  const visit = (n: unknown, at: string, parent?: string): void => {
     // validateTree has said what is wrong with one that isn't a node.
     if (!isObj(n) || typeof n.id !== "string" || typeof n.component !== "string" || !isObj(n.props) || !Array.isArray(n.children)) return;
     if (seen.has(n.id)) problems.push({ path: `${at}/id`, message: `${JSON.stringify(n.id)} is another node's id. Fix: give each its own, and never one that meant something else.` });
     seen.add(n.id);
     const part = own(catalog.components, n.component);
     // It fills the window and scrolls, so inside anything else it would have no height.
-    if (n.component === "Screen.Page" && at !== "") problems.push({ path: `${at}/component`, message: "Screen.Page is a whole screen, so it holds the others. Fix: make it the root." });
-    if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && tree.component === "Screen.Page") problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
+    if (n.component === "Screen.Page" && at !== "" && parent !== "Screen.Tab") problems.push({ path: `${at}/component`, message: "Screen.Page is a whole screen, so it holds the others. Fix: make it the root, or a tab's page." });
+    if (n.component === "Screen.TabView" && at !== "") problems.push({ path: `${at}/component`, message: "Screen.TabView is an app's whole window, so it holds the others. Fix: make it the root." });
+    if (n.component === "Screen.Tab" && parent !== "Screen.TabView") problems.push({ path: `${at}/component`, message: "Screen.Tab is one tab of a Screen.TabView. Fix: put it in one." });
+    if (n.component === "Screen.TabView") problems.push(...tabProblems(n.children, n.props.current, at));
+    if (n.component === "Screen.Tab" && n.children.length > 1) problems.push({ path: `${at}/children`, message: `Screen.Tab shows one page, and this has ${n.children.length}. Fix: give it one.` });
+    if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && (tree.component === "Screen.Page" || tree.component === "Screen.TabView")) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
     if (part?.namedBy !== undefined) {
       const words = own(n.props, part.namedBy);
       const label = own(n.props, "@label");
@@ -336,9 +361,20 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
       const list = f.names === undefined || f.names === "children" ? undefined : own(n.props, f.names);
       if (Array.isArray(list) && new Set(list).size !== list.length && !problems.some((p) => p.path === `${at}/props/${f.names}`)) problems.push({ path: `${at}/props/${f.names}`, message: `${f.names} holds the same id twice. Fix: give each its own.` });
     }
-    n.children.forEach((c, i) => visit(c, `${at}/children/${i}`));
+    n.children.forEach((c, i) => visit(c, `${at}/children/${i}`, n.component as string));
   };
   visit(tree, "");
+  return problems;
+}
+
+function tabProblems(tabs: readonly unknown[], current: unknown, at: string): TreeProblem[] {
+  const problems: TreeProblem[] = [];
+  if (tabs.length < 2 || tabs.length > 5) problems.push({ path: `${at}/children`, message: `Screen.TabView holds two to five tabs, and this has ${tabs.length}. Fix: ${tabs.length < 2 ? "add one, or make the page the root" : "put the others in a page"}.` });
+  if (typeof current !== "string") return problems;
+  const i = tabs.findIndex((t) => isObj(t) && t.id === current);
+  const tab = tabs[i];
+  if (!isObj(tab)) problems.push({ path: `${at}/props/current`, message: `current names ${JSON.stringify(current)}, which isn't one of its tabs. Fix: name one of them.` });
+  else if (tab.component === "Screen.Tab" && Array.isArray(tab.children) && tab.children.length === 0) problems.push({ path: `${at}/children/${i}/children`, message: `${JSON.stringify(current)} is the tab that is showing, and it has no page. Fix: give it one.` });
   return problems;
 }
 
@@ -412,9 +448,10 @@ function pathTo(node: ComposedNode, id: string): ComposedNode[] {
   return [];
 }
 
-/** The covering part on top: the last one in the tree, as the last drawn is above the rest. */
+/** The covering part on top: the last one in the tree, as the last drawn is above the rest. One in a tab that isn't showing covers nothing. */
 function topCover(catalog: ScreenCatalog, node: ComposedNode): ComposedNode | undefined {
   for (const c of nodesIn(node).reverse()) {
+    if (node.component === "Screen.TabView" && c.id !== node.props.current) continue;
     const found = topCover(catalog, c);
     if (found) return found;
   }
