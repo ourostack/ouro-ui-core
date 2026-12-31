@@ -1,0 +1,84 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "picture",
+  "version": "1.0.0",
+  "summary": "A small picture from the app's own files, with an emoji in its place until it is there.",
+  "role": "label",
+  "properties": [
+    {
+      "name": "label",
+      "type": "string",
+      "required": true,
+      "description": "What it shows, in words, such as \"A drawing from Sam\". It's only spoken. In a slot that sizes what it holds, such as an item's media, it takes that size; anywhere else its square is 26 points at the standard text size and grows with body text, and beside words its middle is level with theirs."
+    },
+    {
+      "name": "file",
+      "type": "string",
+      "required": true,
+      "description": "The path the app saved the picture under with its file-write job (standard/hx/app-host.md). The kit looks when it draws this, and again each time a file-write to that path finishes, so an app can draw the tree first and fetch the picture after. A picture it has read shows at once whenever it is drawn again. After a file-delete of the path, the emoji shows again. A new picture needs a new path."
+    },
+    {
+      "name": "emoji",
+      "type": "string",
+      "required": true,
+      "description": "The one emoji that shows until the file is there, and whenever the picture can't be shown: the file is missing or damaged, isn't a PNG, a JPEG or a WebP, or is more than 1024 pixels on a side. The picture may have come from a stranger, so the kit reads its kind and size from the bytes before it decodes it, and never goes by the path's ending."
+    }
+  ],
+  "slots": [],
+  "events": [],
+  "states": [
+    {
+      "name": "rest",
+      "description": "The picture, whole and in the middle of its square: scaled to fit, never cropped or stretched. Where it is clear, what is behind shows. One that moves shows its first frame. Until the file is there, the emoji shows in the same square, as big as it fits, so nothing around it moves when the picture takes its place."
+    }
+  ],
+  "tokens": {},
+  "metrics": {
+    "text": 26
+  },
+  "claims": [
+    "focus.order",
+    "name.spoken",
+    "name.well-formed",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "Its label, whichever of the two shows. The emoji is hidden from assistive technology.",
+    "web": "A <span role=\"img\"> named by its label.",
+    "apple": "One element with the image trait, named by its label.",
+    "windows": "UI Automation ControlType.Image named by its label.",
+    "android": "One node with Role.Image and its label as the content description."
+  },
+  "cases": [
+    {
+      "id": "waiting",
+      "props": {
+        "label": "A drawing from Sam",
+        "file": "pictures/7f3a.png",
+        "emoji": "👀"
+      },
+      "person": "A 👀 while no file has been written to that path.",
+      "agent": {
+        "role": "image",
+        "name": "A drawing from Sam",
+        "focusable": false
+      },
+      "focusOrder": []
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "Picture (not yet built)"
+    },
+    "apple": {
+      "type": "OuroPicture (not yet built)"
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroPicture (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroPicture (not yet built)"
+    }
+  }
+}

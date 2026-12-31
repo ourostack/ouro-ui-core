@@ -226,12 +226,22 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       children: { description: "One row, usually a Screen.Item, and the buttons. The menu lists the leading ones first. Of a button, the swipe and the menu use everything but variant and size, and one with no tone is primary, as anywhere. With no buttons there is no menu and nothing to swipe.", type: { kind: "children" } },
     },
   },
+  "Screen.Picture": {
+    description: "A small picture from the app's own files, such as a sticker or a drawing somebody sent, with an emoji in its place until it is there. It fits the place that holds it, such as a row's media, and anywhere else it is as big as an emoji in the text. For a picture at a web address, use Image.",
+    namedBy: "label",
+    props: {
+      label: { description: "What it shows, in words, such as A drawing from Sam. It is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
+      file: { description: "The path the app saved the picture under with its file-write job. It is a small PNG, JPEG or WebP, 1024 pixels a side at most. A new picture needs a new path, because a kit keeps the one it has read.", required: true, type: { kind: "string" } },
+      emoji: { description: "The one emoji that shows until the file is there, and whenever the picture can't be shown.", required: true, type: { kind: "string" } },
+    },
+  },
   "Screen.Reaction": {
-    description: "One reaction in a Screen.ReactionRing: an emoji a person presses to send it, or presses again to take it back.",
+    description: "One reaction in a Screen.ReactionRing: an emoji or a small picture a person presses to send it, or presses again to take it back.",
     namedBy: "label",
     props: {
       label: { description: "What it is, in words, such as Raised hands. It is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
-      emoji: { description: "The one emoji on it.", required: true, type: { kind: "string" } },
+      emoji: { description: "The one emoji on it. With a picture, it shows until the picture is there, and whenever it can't be shown.", required: true, type: { kind: "string" } },
+      picture: { description: "A picture to show instead of the emoji, by the path it was saved under, as in Screen.Picture's file.", type: { kind: "string" } },
       mine: { description: "The person has reacted this way, so a press takes it back.", type: { kind: "boolean", default: false } },
       disabled: { description: "Can't be pressed, and says so to assistive technology.", type: { kind: "boolean", default: false } },
     },
