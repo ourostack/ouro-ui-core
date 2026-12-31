@@ -48,6 +48,8 @@ export interface ScreenPart extends ComponentSpec {
   buttonsOnly?: readonly string[];
   /** Exactly one of its children is its content; every other is in one of its slots. */
   oneContent?: boolean;
+  /** The one part its content is made of, by name, for a place that can draw nothing else. */
+  contentOnly?: string;
   /** Its other `string` props that a screen reader speaks, such as the name of a button the part draws itself. */
   alsoSpoken?: readonly string[];
 }
@@ -112,6 +114,33 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       children: { description: "One row, usually a Screen.Item, and the buttons. The menu lists the leading ones first. Of a button, the swipe and the menu use everything but variant and size, and one with no tone is primary, as anywhere. With no buttons there is no menu and nothing to swipe.", type: { kind: "children" } },
     },
   },
+  "Screen.Reaction": {
+    description: "One reaction in a Screen.ReactionRing: an emoji a person presses to send it, or presses again to take it back.",
+    namedBy: "label",
+    props: {
+      label: { description: "What it is, in words, such as Raised hands. It is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
+      emoji: { description: "The one emoji on it.", required: true, type: { kind: "string" } },
+      mine: { description: "The person has reacted this way, so a press takes it back.", type: { kind: "boolean", default: false } },
+      disabled: { description: "Can't be pressed, and says so to assistive technology.", type: { kind: "boolean", default: false } },
+    },
+    events: { press: { description: "A person pressed it. The ring shuts by itself." } },
+  },
+  "Screen.ReactionRing": {
+    description: "A round button that opens a ring of reactions over the page. It opens and shuts by itself, and the app hears only what a person chose.",
+    namedBy: "label",
+    slots: ["centre"],
+    showsOnly: ["centre"],
+    contentOnly: "Screen.Reaction",
+    alsoSpoken: ["closeLabel"],
+    props: {
+      label: { description: "What the button does, such as React. It names the button and the open ring, and is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
+      closeLabel: { description: "The close button's name, when Close isn't right.", type: { kind: "string" } },
+      open: { description: "Whether it is open when it first shows. After that a person opens and shuts it, and a new tree doesn't.", type: { kind: "boolean", default: false } },
+      disabled: { description: "Can't be opened, and says so to assistive technology. An open ring shuts. A reaction pressed just before still counts, unless it is disabled too.", type: { kind: "boolean", default: false } },
+      centre: { description: "The id of the child in the middle of the open ring, such as the app's own art. Assistive technology skips it.", type: { kind: "string" } },
+      children: { description: "The reactions, clockwise from the top, and what is in the middle.", type: { kind: "children" } },
+    },
+  },
 });
 
 /** Why an app's own screen parts can't join its screens, or an empty list when they can. */
@@ -128,7 +157,7 @@ export function screenPartProblems(parts: unknown): string[] {
     const unknown = (o: Record<string, unknown>, known: string[], where: string): void => {
       for (const k of Object.keys(o)) if (!known.includes(k)) problems.push(`${where} has no ${k}; it holds ${known.join(", ")}.`);
     };
-    unknown(spec, ["description", "props", "events", "namedBy", "covers", "exact", "slots", "showsOnly", "buttonsOnly", "oneContent", "alsoSpoken"], at);
+    unknown(spec, ["description", "props", "events", "namedBy", "covers", "exact", "slots", "showsOnly", "buttonsOnly", "oneContent", "contentOnly", "alsoSpoken"], at);
     for (const key of ["disabled", "exact"]) {
       const prop = own(spec.props, key);
       const type = isObj(prop) && isObj(prop.type) ? prop.type : undefined;
@@ -150,6 +179,11 @@ export function screenPartProblems(parts: unknown): string[] {
     }
     if (Array.isArray(spec.showsOnly) && Array.isArray(spec.buttonsOnly) && spec.showsOnly.some((s) => (spec.buttonsOnly as unknown[]).includes(s))) problems.push(`${at}: a slot is in showsOnly or buttonsOnly, not both.`);
     if (spec.oneContent === true && !Array.isArray(spec.slots)) problems.push(`${at}: oneContent is for a part with slots.`);
+    if (spec.contentOnly !== undefined) {
+      const only = spec.contentOnly;
+      const known = typeof only === "string" && (own(SCREEN_COMPONENTS, only) ?? own(parts, only)) !== undefined;
+      if (!known || kindOf("children") !== "children") problems.push(`${at}: contentOnly is the name of a screen part, one of core's or the app's own, such as Screen.Button, and it has a children prop.`);
+    }
     if (spec.alsoSpoken !== undefined && !(Array.isArray(spec.alsoSpoken) && spec.alsoSpoken.every((s) => kindOf(s) === "string" && s !== spec.namedBy && !(Array.isArray(spec.slots) && spec.slots.includes(s))))) problems.push(`${at}: alsoSpoken lists string props that are neither namedBy nor a slot.`);
     if (spec.events === undefined) continue;
     if (!isObj(spec.events)) {
@@ -264,6 +298,9 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     if (part?.oneContent) {
       const rest = ids.filter((id) => !placed.has(id)).length;
       if (rest !== 1) problems.push({ path: `${at}/children`, message: `${n.component} holds one child besides those ${part.slots!.join(" and ")} name, and this has ${rest}. Fix: give it one, and name each of the others in its place.` });
+    }
+    if (part?.contentOnly !== undefined) for (const [i, c] of n.children.entries()) {
+      if (isObj(c) && typeof c.id === "string" && !placed.has(c.id) && c.component !== part.contentOnly) problems.push({ path: `${at}/children/${i}`, message: `${n.component} is made of ${part.contentOnly}, and ${JSON.stringify(c.id)} isn't one. Fix: make it one${part.slots?.length ? `, or name it in ${part.slots.join(" or ")}` : ""}.` });
     }
     // An event names one of these, so each is there once, as a child's id is.
     for (const e of Object.values(part?.events ?? {})) for (const f of Object.values(e.value ?? {})) {
