@@ -9,17 +9,17 @@ An app can give a row a colour of its own: `fill` on an [Item](components/item.s
 Everything in the row uses only those two colours, whatever its tone:
 
 - **On the row,** the words' colour draws the title, the description, all other words, symbols, spinners, lines (a Separator too), and the edges of outline buttons and badges. Muted words get it at full strength.
-- **A surface in the row swaps them:** it is the words' colour, with the fill's colour drawn on it. These are surfaces: the icon tile, a solid or soft Badge, an outline Card, an Alert, a solid or soft Button, and a shut ReactionRing's button.
+- **A surface in the row swaps them:** it is the words' colour, with the fill's colour drawn on it. These are surfaces: the icon tile, a solid or soft Badge, an outline Card, an Alert, a solid or soft Button, and a ReactionRing's button on the page.
 - **A surface inside a surface swaps them again.** So a solid button in a card is the fill's colour with the words' colour on it, and an outline button in a card has its words and edge in the fill's colour. A plain Card, an outline or plain Button and an outline Badge are not surfaces.
 - **Pictures and emoji** keep their own colours.
-- **What opens over the page,** such as a menu, or a ring with its close button, uses the theme's colours. A ring's button goes back to the row's when the ring shuts.
+- **What opens over the page,** such as a menu, or a ring's disc or panel with its close button, uses the theme's colours. While the disc is open, the ring's button is that close button, and it goes back to the row's colours when the ring shuts. Behind a panel, the button on the page keeps the row's.
 
 ## When something is used
 
 - **The row** takes its hover or pressed shade. What is drawn on it keeps its colours, and a surface in it keeps the fill's own colour.
 - **A control under a pointer** gets an edge 2 points thick, inside its bounds, in the colour of its words or symbol. Nothing else about it changes colour.
 - **A control held down** does what it does anywhere, such as a button's press scale, and changes no colour.
-- **Keyboard focus** is the platform's ring in shape, in the colour that draws words on whatever is around the control. For the row itself it is inside the edge, in the words' colour.
+- **Keyboard focus** on a control is a ring 2 points thick, outside it, with a gap of 2 points that shows what is around it. Its colour is the one that draws words on what is around it. A kit that draws its ring inside the control moves it out here, because inside a solid button that colour is the button's own. For the row itself the ring is inside the edge, in the words' colour.
 - **A disabled control** keeps its two colours, and the whole of it fades as much as the kit fades a disabled control anywhere.
 
 ## Around the row
