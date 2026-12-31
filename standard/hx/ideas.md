@@ -39,16 +39,16 @@ What it shows:
 What it does with a page:
 
 - **A page from a newer service is read for what this version knows.** A missing or null field takes its default. A field it doesn't know is dropped, so a sender's name never reaches a screen or an agent. An idea with an unknown state, or a field of the wrong kind, is left out, never guessed at. A drawing, a new thing or a list of readers that can't be read is left out by itself. A page whose `open`, `yours` or `others` is of the wrong kind is no page. The board says it didn't load and offers to try again, unless it already has a page, which it then keeps showing.
-- **What the person has seen is told in the state the service sent**, not the one the board shows for it. Showing the board tells it for every idea with news, whether or not the person wanted it.
+- **What the person has seen is told in the state the service sent**, not the one the board shows for it. Showing the board tells it for every idea with news that is on it, whether or not the person wanted it. News a search is hiding stays news.
 
 What the buttons do:
 
-- **While sending is shut**, a line takes the paper's place, and the rest of the board stays.
-- **A send that fails keeps the words and the picture**, and sending again is still one idea. The first may have arrived without its reply, so the same words and picture go again with the same id, new words change that idea, and a new or removed picture takes it down and sends another. When the service refuses to change it or take it down, the words go as a new idea.
-- **Changing words** puts them on the paper and keeps whatever was being written, with its picture, until the person is done. If the service refuses the new words, what was being written comes back. With nothing to come back, the new words stay, ready to send as a new idea.
+- **While sending is shut**, a line takes the empty paper's place, and the rest of the board stays. A paper with something on it stays too, under that line, with Send off.
+- **A send that fails keeps the words and the picture**, and sending again is still one idea. The first may have arrived without its reply, so the same words and picture go again with the same id, new words change that idea, and a new or removed picture takes it down and sends another. When the service refuses to change it or take it down, the words go as a new idea. Once the page shows that the first arrived, the paper lets go of it: the same words and picture come off the paper, and anything else on it is an idea of its own. An idea the person can see is never replaced by what they write next. An agent's send that failed keeps its id for the same words, too.
+- **Changing words** puts them on the paper and keeps whatever was being written, with its picture, until the person is done. If the service refuses the new words, they stay on the paper with the reason, and what was being written comes back when the person goes back. With nothing to come back, the new words are ready to send as a new idea.
 - **"I want this" is offered** on an idea and on one being built, not on one that is in or was turned down.
 - **"Report this" is offered** only where the service allows it, and never on the person's own ideas.
-- **"Take back my ideas" is offered** only to somebody who has sent something. It also takes back what they said they want, says so, and asks once, in place, with no popup.
+- **"Take back my ideas" is offered** only to somebody who has sent something. It also takes back what they said they want, says so, and asks once, in place, with no popup. Nothing is sent while that is going through.
 - **A button that repeats down the list is named after its idea** for a screen reader and for an agent, such as "I want this: a shopping list". When the idea can't be read aloud in one line, or holds a [machine's id](machine-ids.md), the button keeps its own title.
 
 ## Words
