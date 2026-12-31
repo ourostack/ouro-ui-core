@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { readScreenCases, screenResults } from "../scripts/screen-conformance.mts";
-import { COMPONENTS, INPUT_COMPONENTS, validateTree, type Catalog } from "../src/composed.mts";
+import { COMPONENTS, INPUT_COMPONENTS, validateTree, type Catalog, type ComposedNode } from "../src/composed.mts";
 import type { ComponentSpec } from "../src/hx-specs.mts";
 import { fillColors, SCREEN_COMPONENTS, screenCatalog, screenEventProblems, screenPartProblems, screenTreeProblems, type ScreenPart } from "../src/screen.mts";
 
@@ -18,6 +18,19 @@ test("the rules give every screen case the problems it says", () => {
 
 test("the cases hold accepted and refused ones of each kind", () => {
   for (const list of [cases.catalogs, cases.trees, cases.events]) for (const ok of [true, false]) assert.ok((list as { problems: unknown[] }[]).some((c) => (c.problems.length === 0) === ok));
+});
+
+test("the shared appearance case also draws as an app's own screen, with no new styling props", async () => {
+  const { expect } = JSON.parse(await readFile(new URL("../standard/hx/a2ui/conformance/cases/appearance.json", import.meta.url), "utf8")) as { expect: { surfaces: { appearance: ComposedNode } } };
+  const catalog = screenCatalog();
+  const tree = expect.surfaces.appearance;
+  assert.deepEqual(screenTreeProblems(catalog, tree), []);
+  for (const [id, prop, value] of [["root", "radius", 18], ["section", "fontSize", 20], ["badge", "fill", "#dddde0"]] as const) {
+    const styled = structuredClone(tree);
+    const node = styled.id === id ? styled : styled.children.find((n) => n.id === id)!;
+    node.props[prop] = value;
+    assert.ok(screenTreeProblems(catalog, styled).some((p) => p.path.endsWith(`/props/${prop}`)), `${id}: ${prop} is a rendering rule, not a tree property`);
+  }
 });
 
 // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact. A tree has no press handler, so
