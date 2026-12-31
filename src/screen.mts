@@ -93,14 +93,32 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     events: { press: { description: "A person pressed the row, not a control in it." } },
   },
   "Screen.ItemGroup": {
-    description: "A list of rows, with a label over it, lines between them and what to say when there are none.",
+    description: "A list of rows, with a label over it, lines between them and what to show while there are none.",
     namedBy: "label",
+    alsoSpoken: ["loadingLabel"],
     props: {
       label: { description: "The words over the list, which are also its spoken name. A list that shows none has an @label.", type: { kind: "string" } },
       variant: { description: "divided draws a line between rows; plain draws none; outline puts the whole list in one bordered box.", type: { kind: "enum", values: ["divided", "plain", "outline"], default: "divided" } },
       ordered: { description: "The order matters, so assistive technology says each row's place.", type: { kind: "boolean", default: false } },
       empty: { description: "What to show in place of the list and its label when it has no rows, such as No recipes yet. Left out, a list with no rows shows only its label.", type: { kind: "string" } },
+      loading: { description: "The first rows are on their way: with none yet, the outlines of a few show in their place, and never the empty words. Once there are rows, it changes nothing.", type: { kind: "boolean", default: false } },
+      loadingLabel: { description: "What assistive technology says for the outlines, when Loading isn't right.", type: { kind: "string" } },
       children: { description: "Its rows, in order. Each child is one row: a Screen.Item, or a part that holds one.", type: { kind: "children" } },
+    },
+  },
+  "Screen.Empty": {
+    description: "What a page or a list shows when it has nothing in it: what is empty, what to do about it, and the button that does it.",
+    namedBy: "title",
+    slots: ["media"],
+    showsOnly: ["media"],
+    contentOnly: "Screen.Button",
+    props: {
+      title: { description: "What is empty, as a short heading, such as No recipes yet.", required: true, type: { kind: "string" } },
+      description: { description: "What the person can do about it, in a sentence.", type: { kind: "string" } },
+      variant: { description: "plain sits open on the page; outline draws a dashed edge around it, for a place that something will fill.", type: { kind: "enum", values: ["plain", "outline"], default: "plain" } },
+      align: { description: "center is for a page or a panel; start lines it up with the text around it.", type: { kind: "enum", values: ["center", "start"], default: "center" } },
+      media: { description: "The id of the child that goes over the title, such as the app's own art. Assistive technology skips it.", type: { kind: "string" } },
+      children: { description: "Its media, and the button that does something about it, usually one.", type: { kind: "children" } },
     },
   },
   "Screen.SwipeActions": {
