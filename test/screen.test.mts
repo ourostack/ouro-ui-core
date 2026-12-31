@@ -22,14 +22,17 @@ test("the cases hold accepted and refused ones of each kind", () => {
 
 // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact. A tree has no press handler, so
 // Screen.Item says it's pressable, and its slots are ids of its children. A part without slots has one place, its children.
+// Screen.SwipeActions' actions are buttons, so the spec's lists of labels are slots, and each button has its own tone, as that spec says.
 test("each of Ouro's screen parts has its component spec's props and events", async () => {
   for (const [name, part] of Object.entries(SCREEN_COMPONENTS)) {
     const file = name.replace("Screen.", "").replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
     const spec = (await component(`${file}.spec.json`)) as ComponentSpec;
+    const inSlots = spec.properties.filter((p) => part.slots?.includes(p.name)).map((p) => p.name);
+    const shared = spec.properties.filter((p) => p.type !== "action" && !inSlots.includes(p.name) && !(part.buttonsOnly && p.name === "tone"));
     const given = Object.entries(part.props).filter(([key]) => !["exact", "pressable", "children", ...(part.slots ?? [])].includes(key)).map(([key, p]) => [key, p.type.kind, "values" in p.type ? p.type.values : undefined, "default" in p.type ? p.type.default : undefined]);
-    for (const p of spec.properties.filter((p) => p.type !== "action")) assert.equal(part.props[p.name]?.required ?? false, p.required ?? false, `${name}'s ${p.name}`);
-    assert.deepEqual(given, spec.properties.filter((p) => p.type !== "action").map((p) => [p.name, p.type, p.values, p.default]), name);
-    assert.deepEqual([...(part.slots ?? []), ...(part.props.children ? [part.slots ? "content" : spec.slots[0]?.name] : [])].sort(), part.slots || part.props.children ? spec.slots.map((s) => s.name).sort() : [], `${name}'s slots`);
+    for (const p of shared) assert.equal(part.props[p.name]?.required ?? false, p.required ?? false, `${name}'s ${p.name}`);
+    assert.deepEqual(given, shared.map((p) => [p.name, p.type, p.values, p.default]), name);
+    assert.deepEqual([...(part.slots ?? []), ...(part.props.children ? [part.slots ? "content" : spec.slots[0]?.name] : [])].sort(), part.slots || part.props.children ? [...spec.slots.map((s) => s.name), ...inSlots].sort() : [], `${name}'s slots`);
     for (const [event, e] of Object.entries(part.events ?? {})) {
       const declared = spec.events.find((s) => s.name === event);
       assert.ok(declared, `${name}'s ${event} is in ${file}.spec.json`);
@@ -73,6 +76,11 @@ test("an app's own parts are refused for each thing they get wrong, and taken wh
     [part({ slots: ["children"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /slots lists its string and strings props/],
     [part({ slots: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /can't be both a slot and namedBy/],
     [part({ slots: ["options"], showsOnly: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /showsOnly lists some of its slots/],
+    [part({ slots: ["options"], buttonsOnly: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /buttonsOnly lists some of its slots/],
+    [part({ slots: ["options"], showsOnly: ["options"], buttonsOnly: ["options"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /showsOnly or buttonsOnly, not both/],
+    [part({ oneContent: true }), /oneContent is for a part with slots/],
+    [part({ oneContent: "yes" }), /oneContent is true or false/],
+    [part({ alsoSpoken: ["name"] }), /alsoSpoken lists string props/],
     [part({ namedBy: undefined, events: undefined, covers: true }), /covers the screen, so namedBy/],
     ...["disabled", "exact"].flatMap((key) => [{ kind: "boolean", default: true }, { kind: "string" }].map((type): [unknown, RegExp] => [part({ props: { ...props, [key]: { description: "A flag.", type } } }), new RegExp(`prop ${key} is a boolean that is false`)])),
     [part({ events: { change: { description: "Turned.", value: { edit: { description: "No number.", type: "boolean" } } } } }), /change's edit is a number/],
