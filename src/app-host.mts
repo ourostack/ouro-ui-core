@@ -5,7 +5,7 @@
 import { PRESS_ORIGINS, tooNestedAt, type ComposedNode, type TreeProblem } from "./composed.mts";
 import { screenTreeProblems, type ScreenCatalog, type ScreenEventMessage } from "./screen.mts";
 
-export const APP_HOST_VERSION = 2 as const;
+export const APP_HOST_VERSION = 3 as const;
 export const INT64_MIN = -(1n << 63n);
 export const INT64_MAX = (1n << 63n) - 1n;
 export type Timestamp = number | bigint;
@@ -130,8 +130,17 @@ export function stringifyAppHostCase(value: unknown): string {
   return stringify(value, (bytes) => `{"$bytes":${JSON.stringify(btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join("")))}}`);
 }
 
+export interface TimeZone {
+  name: string;
+  from: Timestamp;
+  until: Timestamp;
+  offsetSeconds: number;
+  transitions: { at: Timestamp; offsetSeconds: number }[];
+}
+
 export interface DeviceState {
-  timeZone: string;
+  timeZone: TimeZone;
+  firstDayOfWeek: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   language: string;
   network: "online" | "offline";
   textSize: number;
@@ -142,7 +151,9 @@ export type DeviceChange =
   | { change: "link"; value: string }
   | { change: "push"; value: Json }
   | { change: "back" }
-  | { change: "timeZone" | "language"; value: string }
+  | { change: "timeZone"; value: TimeZone }
+  | { change: "firstDayOfWeek"; value: DeviceState["firstDayOfWeek"] }
+  | { change: "language"; value: string }
   | { change: "network"; value: DeviceState["network"] }
   | { change: "textSize"; value: number }
   | { change: "reducedMotion"; value: boolean };
@@ -310,10 +321,29 @@ const answerValue: Check = (v, p, e) => {
   json(v, p, e);
 };
 
-const device = shape({ timeZone: text, language: text, network: oneOf("online", "offline"), textSize: positive, reducedMotion: bool });
+const offset: Check = (v, p, e) => {
+  if (typeof v !== "number" || !Number.isInteger(v) || Math.abs(v) >= 86400) problem(e, p, "expected whole offset seconds within a day");
+};
+const isTime = (v: unknown): v is number | bigint =>
+  typeof v === "bigint" ? v >= INT64_MIN && v <= INT64_MAX : typeof v === "number" && Number.isSafeInteger(v);
+const timeZone: Check = (v, p, e) => {
+  shape({ name: text, from: time, until: time, offsetSeconds: offset, transitions: array(shape({ at: time, offsetSeconds: offset })) })(v, p, e);
+  if (!object(v) || !isTime(v.from) || !isTime(v.until)) return;
+  if (BigInt(v.from) >= BigInt(v.until)) problem(e, p, "from must be before until");
+  if (!Array.isArray(v.transitions)) return;
+  let previous = BigInt(v.from);
+  for (const [index, transition] of v.transitions.entries()) {
+    if (!object(transition) || !isTime(transition.at)) continue;
+    const at = BigInt(transition.at);
+    if (at <= previous || at >= BigInt(v.until)) problem(e, `${p}.transitions[${index}].at`, "must be ordered strictly inside the interval");
+    previous = at;
+  }
+};
+const firstDayOfWeek = oneOf(1, 2, 3, 4, 5, 6, 7);
+const device = shape({ timeZone, firstDayOfWeek, language: text, network: oneOf("online", "offline"), textSize: positive, reducedMotion: bool });
 const envelope = { v: oneOf(APP_HOST_VERSION), now: time };
 const changes: Record<string, Check> = {
-  link: text, push: json, timeZone: text, language: text, network: oneOf("online", "offline"),
+  link: text, push: json, timeZone, firstDayOfWeek, language: text, network: oneOf("online", "offline"),
   textSize: positive, reducedMotion: bool,
 };
 const result: Check = (v, p, e) => {

@@ -5,17 +5,119 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   APP_HOST_VERSION, INT64_MAX, INT64_MIN, JOB_ERRORS, JOB_ERRORS_BY_KIND,
-  messageProblems, parseAppHostJson, replyProblems, replyTreeProblems, stringifyAppHostJson, unpackAppHostReply,
+  messageProblems, packAppHost, parseAppHostJson, replyProblems, replyTreeProblems, stringifyAppHostJson, unpackAppHostMessage, unpackAppHostReply,
   type AppHostPacket, type Json, type Message, type Reply,
 } from "../src/app-host.mts";
 import { screenCatalog } from "../src/screen.mts";
 
 const a = new Uint8Array([97]);
 const envelope = { v: APP_HOST_VERSION, now: 0 };
-const start: Message = {
+const london = {
+  name: "Europe/London", from: 1704067200000, until: 1735689600000, offsetSeconds: 0,
+  transitions: [{ at: 1711846800000, offsetSeconds: 3600 }, { at: 1729990800000, offsetSeconds: 0 }],
+};
+
+test("calendar context is complete, ordered and updated as a whole", () => {
+  const device = { ...start.device, timeZone: london, firstDayOfWeek: 1 };
+  assert.deepEqual(messageProblems({ ...start, device }), []);
+  assert.deepEqual(messageProblems({ ...envelope, type: "device", change: "timeZone", value: london }), []);
+  assert.deepEqual(messageProblems({ ...envelope, type: "device", change: "firstDayOfWeek", value: 7 }), []);
+  for (const zone of [
+    "Europe/London",
+    { ...london, name: "" },
+    { ...london, from: 0.5 },
+    { ...london, until: INT64_MAX + 1n },
+    { ...london, until: london.from },
+    { ...london, offsetSeconds: 1.5 },
+    { ...london, offsetSeconds: 86400 },
+    { ...london, offsetSeconds: -86400 },
+    { ...london, transitions: null },
+    { ...london, transitions: [...london.transitions].reverse() },
+    { ...london, transitions: [london.transitions[0], london.transitions[0]] },
+    { ...london, transitions: [{ at: london.until, offsetSeconds: 0 }] },
+    { ...london, transitions: [{ at: london.from, offsetSeconds: 0 }] },
+    { ...london, transitions: [{ at: london.transitions[0]!.at, offsetSeconds: 86400 }] },
+  ]) {
+    assert.notDeepEqual(messageProblems({ ...start, device: { ...device, timeZone: zone } }), []);
+    assert.notDeepEqual(messageProblems({ ...envelope, type: "device", change: "timeZone", value: zone }), []);
+  }
+  for (const firstDayOfWeek of [0, 8, 1.5, "1", null]) {
+    assert.notDeepEqual(messageProblems({ ...start, device: { ...device, firstDayOfWeek } }), []);
+    assert.notDeepEqual(messageProblems({ ...envelope, type: "device", change: "firstDayOfWeek", value: firstDayOfWeek }), []);
+  }
+  const { firstDayOfWeek: _first, ...withoutWeekStart } = device;
+  assert.notDeepEqual(messageProblems({ ...start, device: withoutWeekStart }), []);
+  assert.notDeepEqual(messageProblems({ ...start, v: 2 }), []);
+});
+
+test("calendar packets preserve signed 64-bit interval and transition timestamps", () => {
+  const zone = {
+    name: "UTC", from: INT64_MIN, until: INT64_MAX, offsetSeconds: 0,
+    transitions: [{ at: 9007199254740993n, offsetSeconds: 3600 }],
+  };
+  const messages: Message[] = [
+    { ...start, device: { ...start.device, timeZone: zone } },
+    { ...envelope, type: "device", change: "timeZone", value: zone },
+  ];
+  for (const message of messages) {
+    assert.deepEqual(messageProblems(message), []);
+    const decoded = unpackAppHostMessage(packAppHost(message));
+    assert.deepEqual(decoded, message);
+    assert.deepEqual(messageProblems(decoded), []);
+  }
+  for (const at of [zone.from, zone.until, 9007199254740992]) {
+    assert.notDeepEqual(messageProblems({
+      ...envelope, type: "device", change: "timeZone",
+      value: { ...zone, transitions: [{ at, offsetSeconds: 3600 }] },
+    }), []);
+  }
+});
+
+test("calendar offsets preserve local days and weeks at midnight and clock changes", () => {
+  const losAngeles = {
+    name: "America/Los_Angeles", from: london.from, until: london.until, offsetSeconds: -28800,
+    transitions: [{ at: 1710064800000, offsetSeconds: -25200 }, { at: 1730624400000, offsetSeconds: -28800 }],
+  };
+  const local = (zone: typeof london, instant: string) => {
+    const utc = Date.parse(instant);
+    const offset = zone.transitions.filter(({ at }) => at <= utc).at(-1)?.offsetSeconds ?? zone.offsetSeconds;
+    return new Date(utc + offset * 1000);
+  };
+  for (const zone of [london, losAngeles]) {
+    const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: zone.name, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    for (const { at } of zone.transitions) {
+      for (const instant of [at - 1, at, at + 1]) {
+        const shifted = local(zone, new Date(instant).toISOString());
+        const parts = Object.fromEntries(formatter.formatToParts(instant).map(({ type, value }) => [type, value]));
+        assert.equal(shifted.toISOString().slice(0, 16), `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`);
+      }
+    }
+  }
+  const day = (zone: typeof london, instant: string) => Math.floor(local(zone, instant).getTime() / 86400000);
+  const week = (zone: typeof london, instant: string, first: number) => {
+    const date = local(zone, instant);
+    return day(zone, instant) - ((date.getUTCDay() + 6 - (first - 1) + 7) % 7);
+  };
+  assert.equal(day(london, "2024-07-01T22:30:00Z") + 1, day(london, "2024-07-01T23:30:00Z"));
+  assert.equal(day(losAngeles, "2024-07-01T06:30:00Z") + 1, day(losAngeles, "2024-07-01T07:30:00Z"));
+  for (const [zone, before, after] of [
+    [london, "2024-03-31T00:30:00Z", "2024-04-01T00:30:00Z"],
+    [london, "2024-10-27T00:30:00Z", "2024-10-28T00:30:00Z"],
+    [losAngeles, "2024-03-10T08:30:00Z", "2024-03-11T07:30:00Z"],
+    [losAngeles, "2024-11-03T07:30:00Z", "2024-11-04T08:30:00Z"],
+  ] as const) assert.equal(day(zone, after) - day(zone, before), 1);
+  for (const zone of [london, losAngeles]) {
+    const saturday = "2024-06-29T12:00:00Z", sunday = "2024-06-30T12:00:00Z", monday = "2024-07-01T12:00:00Z";
+    assert.equal(week(zone, saturday, 1), week(zone, sunday, 1));
+    assert.notEqual(week(zone, sunday, 1), week(zone, monday, 1));
+    assert.notEqual(week(zone, saturday, 7), week(zone, sunday, 7));
+    assert.equal(week(zone, sunday, 7), week(zone, monday, 7));
+  }
+});
+const start: Extract<Message, { type: "start" }> = {
   ...envelope, type: "start", capabilities: ["request", "file-write"], link: null,
   seed: new Uint8Array(32),
-  device: { timeZone: "UTC", language: "en", network: "online", textSize: 1, reducedMotion: false },
+  device: { timeZone: { name: "UTC", from: -8640000000000000, until: 8640000000000000, offsetSeconds: 0, transitions: [] }, firstDayOfWeek: 7, language: "en", network: "online", textSize: 1, reducedMotion: false },
 };
 
 test("accepts every non-screen message and device change", () => {
@@ -29,7 +131,7 @@ test("accepts every non-screen message and device change", () => {
     { ...envelope, type: "device", change: "link", value: "app:open" },
     { ...envelope, type: "device", change: "push", value: { message: "hello" } },
     { ...envelope, type: "device", change: "back" },
-    { ...envelope, type: "device", change: "timeZone", value: "UTC" },
+    { ...envelope, type: "device", change: "timeZone", value: start.device.timeZone },
     { ...envelope, type: "device", change: "language", value: "en" },
     { ...envelope, type: "device", change: "network", value: "offline" },
     { ...envelope, type: "device", change: "textSize", value: 1.5 },
@@ -99,22 +201,22 @@ test("represents a brain's version refusal without accepting work in that reply"
 });
 
 test("back capability is optional and boolean", () => {
-  for (const reply of [{ v: 2 }, { v: 2, canBack: true }, { v: 2, canBack: false }]) {
+  for (const reply of [{ v: 3 }, { v: 3, canBack: true }, { v: 3, canBack: false }]) {
     assert.deepEqual(replyProblems(reply), []);
   }
-  for (const canBack of [null, 0, "true"]) assert.notDeepEqual(replyProblems({ v: 2, canBack }), []);
+  for (const canBack of [null, 0, "true"]) assert.notDeepEqual(replyProblems({ v: 3, canBack }), []);
 });
 
 test("parses and serializes signed 64-bit timestamps without rounding", () => {
-  const raw = '{"v":2,"now":9007199254740993,"type":"wake"}';
+  const raw = '{"v":3,"now":9007199254740993,"type":"wake"}';
   const parsed = parseAppHostJson(raw) as Message;
   assert.equal(parsed.now, 9007199254740993n);
   assert.deepEqual(messageProblems(parsed), []);
   assert.equal(stringifyAppHostJson(parsed as unknown as Json), raw);
   assert.deepEqual(messageProblems({ ...parsed, now: INT64_MIN }), []);
-  assert.deepEqual(replyProblems({ v: 2, wakeAt: INT64_MAX }), []);
+  assert.deepEqual(replyProblems({ v: 3, wakeAt: INT64_MAX }), []);
   assert.ok(messageProblems({ ...parsed, now: INT64_MIN - 1n }).length > 0);
-  assert.ok(replyProblems({ v: 2, wakeAt: INT64_MAX + 1n }).length > 0);
+  assert.ok(replyProblems({ v: 3, wakeAt: INT64_MAX + 1n }).length > 0);
   assert.ok(messageProblems(JSON.parse(raw)).length > 0);
   assert.throws(() => stringifyAppHostJson({ now: Number.MAX_SAFE_INTEGER + 1 } as never));
   assert.throws(() => stringifyAppHostJson({ bytes: a } as never));
@@ -211,7 +313,7 @@ test("a tree that can't be drawn leaves the rest of its reply good", () => {
     assert.ok(replyTreeProblems(catalog, reply as unknown as Parameters<typeof replyTreeProblems>[1]).length > 0);
   }
   // A whole number that parseAppHostJson had to keep as a bigint can't be in a screen, and mustn't make the check throw.
-  const huge = parseAppHostJson('{"v":2,"tree":{"id":"root","component":"Stack","props":{"gap":9007199254740993},"children":[]}}');
+  const huge = parseAppHostJson('{"v":3,"tree":{"id":"root","component":"Stack","props":{"gap":9007199254740993},"children":[]}}');
   assert.deepEqual(replyTreeProblems(catalog, huge as unknown as Parameters<typeof replyTreeProblems>[1]).map((p) => p.path), ["/props/gap"]);
   for (const reply of [null, 7, "reply", []]) assert.deepEqual(replyTreeProblems(catalog, reply as unknown as Parameters<typeof replyTreeProblems>[1]), []);
   assert.ok(replyProblems({ v: APP_HOST_VERSION, unsupportedVersion: 2, tree: add }).length > 0);
