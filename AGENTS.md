@@ -38,6 +38,11 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 - `src/turn.mts` is the import-free rule for a ring that turns to a stop, released as `dist/hx/ouro-turn.mts` with `standard/hx/turn.cases.json`. `pnpm tokens` checks the cases; bump their `version` when a case changes. The page is `standard/hx/turn.md` and the decision is `docs/decisions/2026-12-29-ring-and-turn.md`.
 - Turn is a preview: it may change without the support policy's 60 days' notice until an app has shipped with it on iPhone, Android and the web. Each kit vendors or ports it and passes the cases; drawing, input and feedback belong to the kit.
 
+## Idea board
+
+- `src/ideas.mts` is the import-free rule for "Got an idea?": how the board reads its page of ideas, and what it says. It is released as `dist/hx/ouro-ideas.mts` with `standard/hx/ideas.cases.json`, which holds every fixed sentence on the board and the cases. `pnpm tokens` checks the cases; bump their `version` when a word or a case changes. The page is `standard/hx/ideas.md` and the decision is `docs/decisions/2026-12-31-idea-board.md`.
+- A changed word is changed here first, then in each kit. The drawing, the calls to the app's service and the buttons belong to the kit.
+
 ## App host
 
 - `src/app-host.mts` holds the preview messages between an app's shared behaviour and its host; `standard/hx/app-host.cases.json` holds the host's cases, and `standard/hx/app-host.md` its rules in words. JavaScript hosts send with `packAppHost` and read with `unpackAppHostReply`, which keep bytes beside the JSON and signed 64-bit timestamps exact; ordinary `JSON.parse` rounds some of those. The reference host is for the cases, not for kits to ship. The decision is `docs/decisions/2026-12-29-app-host.md`. A person's events and the screens they act on come from `src/screen.mts`.
