@@ -186,7 +186,7 @@
       "type": "Ouro.UI.Windows.OuroReactionRing (not yet built)"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroReactionRing (not yet built)"
+      "type": "bot.ouro.ui.hx.OuroReactionRing"
     }
   }
 }

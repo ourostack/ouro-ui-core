@@ -178,7 +178,7 @@
       "type": "Ouro.UI.Windows.OuroReaction (not yet built)"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroReaction (not yet built)"
+      "type": "bot.ouro.ui.hx.OuroReaction"
     }
   }
 }
