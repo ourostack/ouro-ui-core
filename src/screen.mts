@@ -336,7 +336,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     description: "A whole screen: a bar with its title, and under it what it holds, which scrolls and can be refreshed. It is the root of its tree.",
     namedBy: "title",
     colors: ["fill"],
-    alsoSpoken: ["refreshLabel", "refreshingLabel"],
+    alsoSpoken: ["refreshLabel", "refreshingLabel", "moreLabel", "loadingMoreLabel"],
     props: {
       title: { description: "The page's name, in the bar.", required: true, type: { kind: "string" } },
       fill: { description: "A colour of the app's own for the bar, such as #6b3f1d, the same in light and dark. The kit draws what is on it black or white, whichever reads better.", type: { kind: "string" } },
@@ -345,9 +345,17 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       refreshing: { description: "What's new is on its way, whoever asked. The page can still be used, and can't be refreshed again.", type: { kind: "boolean", default: false } },
       refreshLabel: { description: "The name of the button or action that refreshes, when Refresh isn't right.", type: { kind: "string" } },
       refreshingLabel: { description: "What assistive technology says while it refreshes, when Refreshing isn't right.", type: { kind: "string" } },
+      more: { description: "Whether there is more to add after what it holds. near asks when a person comes near the end, press waits for them to press the button there, as after one that failed, and loading says it is on its way.", type: { kind: "enum", values: ["none", "near", "press", "loading"], default: "none" } },
+      moreLabel: { description: "The words on the button at the end, when Show more isn't right.", type: { kind: "string" } },
+      loadingMoreLabel: { description: "What assistive technology says while more is on its way, when Loading more isn't right.", type: { kind: "string" } },
+      show: { description: "The id of something in it to bring into view and point out, such as what a notification was about. Leave it out again after shown.", type: { kind: "string" } },
       children: { description: "What it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1.", type: { kind: "children" } },
     },
-    events: { refresh: { description: "A person asked for what's new." } },
+    events: {
+      refresh: { description: "A person asked for what's new." },
+      more: { description: "A person came near the end, or pressed the button there. Add what comes next, or say with more that there is none." },
+      shown: { description: "The kit brought what show names into view.", value: { part: { description: "The id it was given in show.", type: "string" } } },
+    },
   },
   "Screen.TabView": {
     description: "An app's main pages, one at a time, with the platform's own tabs to go between them. It is the root of its tree.",
@@ -477,6 +485,14 @@ function firstUsable(catalog: ScreenCatalog, node: unknown): string | undefined 
   return undefined;
 }
 
+/** Whether the node with this id is here, outside anything that shows over the page. */
+function scrollsWith(catalog: ScreenCatalog, node: unknown, id: string): boolean {
+  if (!isNode(node)) return false;
+  const part = own(catalog.components, node.component);
+  if (part?.covers || part?.floats) return false;
+  return node.id === id || node.children.some((c) => scrollsWith(catalog, c, id));
+}
+
 /**
  * Every problem in a screen's tree: what `validateTree` finds, an id used twice, and a part without a well-formed name.
  * An empty list means it renders.
@@ -499,6 +515,8 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     if (n.component === "Screen.Tab" && parent !== "Screen.TabView") problems.push({ path: `${at}/component`, message: "Screen.Tab is one tab of a Screen.TabView. Fix: put it in one." });
     // It floats over the window, so inside another part it would read as that part's: a row of a list, or part of a question.
     if (n.component === "Screen.Toast" && parent !== "Screen.Page") problems.push({ path: `${at}/component`, message: "Screen.Toast shows over the whole window. Fix: put it in the Screen.Page itself, beside what the page holds." });
+    const show = n.component === "Screen.Page" ? own(n.props, "show") : undefined;
+    if (typeof show === "string" && !n.children.some((c) => scrollsWith(catalog, c, show))) problems.push({ path: `${at}/props/show`, message: `show names ${JSON.stringify(show)}, which isn't something that scrolls with this page. Fix: name something in it, outside any sheet, question or toast, or leave it out.` });
     if (n.component === "Screen.TabView") problems.push(...tabProblems(n.children, n.props.current, at));
     if (n.component === "Screen.Tab" && n.children.length > 1) problems.push({ path: `${at}/children`, message: `Screen.Tab shows one page, and this has ${n.children.length}. Fix: give it one.` });
     if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && (tree.component === "Screen.Page" || tree.component === "Screen.TabView")) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
@@ -734,12 +752,16 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     if (node.component === "Screen.Toast" && event.event === "action" && node.props.actionLabel === undefined) return no("/id", `${JSON.stringify(event.id)} has no button.`);
     if (node.component === "Screen.EmojiPicker" && event.event === "pickPicture" && node.props.pictures !== true) return no("/id", `${JSON.stringify(event.id)} doesn't take pictures.`);
     if (node.component === "Screen.Item" && node.props.pressable !== true) return no("/id", `${JSON.stringify(event.id)} isn't pressable.`);
-    if (node.component === "Screen.Page" && node.props.refreshable !== true) return no("/id", `${JSON.stringify(event.id)} isn't refreshable.`);
-    if (node.component === "Screen.Page" && node.props.refreshing === true) return no("/id", `${JSON.stringify(event.id)} is refreshing.`);
+    if (node.component === "Screen.Page" && event.event === "refresh" && node.props.refreshable !== true) return no("/id", `${JSON.stringify(event.id)} isn't refreshable.`);
+    if (node.component === "Screen.Page" && event.event === "refresh" && node.props.refreshing === true) return no("/id", `${JSON.stringify(event.id)} is refreshing.`);
+    if (node.component === "Screen.Page" && event.event === "more" && node.props.more === "loading") return no("/id", `${JSON.stringify(event.id)} is loading more.`);
+    if (node.component === "Screen.Page" && event.event === "more" && node.props.more !== "near" && node.props.more !== "press") return no("/id", `${JSON.stringify(event.id)} has no more to load.`);
     const cover = topCover(catalog, tree);
     // Tabs that were free when the person chose one stay chosen, though a sheet has opened on the page they left.
     const wasFree = node.component === "Screen.TabView" && topCover(catalog, drawn) === undefined;
-    if (cover && !path.includes(cover) && !wasFree && !part!.floats) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
+    // The kit reports it; nobody pressed anything. Refused, the page would show the same thing again once the sheet had gone.
+    const reports = node.component === "Screen.Page" && event.event === "shown";
+    if (cover && !path.includes(cover) && !wasFree && !part!.floats && !reports) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
     const isExact = (n: ComposedNode): boolean => own(catalog.components, n.component)?.exact === true || n.props.exact === true;
     const before = pathTo(drawn, event.id);
     if (before.at(-1)?.component !== node.component) return no("/id", `${JSON.stringify(event.id)} wasn't on the screen the person acted on.`);
@@ -759,6 +781,8 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     const fault = fieldFault(field, node, own(value, key));
     if (fault) return no(`/value/${key}`, `${key} ${fault}`);
   }
+  // A late one must not put away what the app has asked for since.
+  if (node.component === "Screen.Page" && event.event === "shown" && value.part !== node.props.show) return no("/value/part", `part names ${JSON.stringify(value.part)}, which isn't what show names now.`);
   if (isTyping(part, event.event) && !EDIT.test(String(value.edit))) return no("/value/edit", "edit is a whole number from 0, of up to 15 digits.");
   if (node.component === "Screen.OtpField" && !CODE.test(value.text as string)) return no("/value/text", "text is up to six digits, 0 to 9.");
   return [];
