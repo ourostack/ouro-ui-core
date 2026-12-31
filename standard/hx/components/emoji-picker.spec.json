@@ -16,17 +16,37 @@
       "type": "string",
       "default": "Close",
       "description": "The close button's spoken name."
+    },
+    {
+      "name": "pictures",
+      "type": "boolean",
+      "default": false,
+      "description": "A genmoji or a sticker counts too, on a device that has them. Where there are none it changes nothing."
     }
   ],
   "slots": [],
   "events": [
     {
       "name": "pick",
-      "description": "The person chose an emoji, and the picker closed. It sends no close. One emoji is one character as a person counts it that shows as a picture, with any skin tone, join or flag it is made of. One that shows as text by default, such as ❤, comes with U+FE0F after it, so it is ❤️. Anything else, such as a letter or two emoji at once, is left alone: the picker stays open and sends nothing.",
+      "description": "The person chose an emoji, and the picker closed. It sends no close. One emoji is one character as a person counts it that shows as a picture, with any skin tone, join or flag it is made of. One that shows as text by default, such as ❤, comes with U+FE0F after it, so it is ❤️. Anything else, such as a letter, two emoji at once, or a genmoji or sticker without pictures, is left alone: the picker stays open and sends nothing.",
       "value": {
         "emoji": {
           "type": "string",
           "description": "The one emoji they chose, as text, in the skin tone they chose it in."
+        }
+      }
+    },
+    {
+      "name": "pickPicture",
+      "description": "With pictures, the person chose a genmoji or a sticker, and the picker closed. It sends no pick and no close. One that can't be read as a picture is left alone, as a letter is.",
+      "value": {
+        "picture": {
+          "type": "string",
+          "description": "What they chose, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background, the picture in the middle and scaled to fit. It is drawn afresh, so nothing else in the file goes with it, such as where a photo was taken. One that moves is its first frame."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the device says it shows, such as A cat in a hat, or no text when it doesn't say."
         }
       }
     },
@@ -169,7 +189,7 @@
     "apple": {
       "type": "OuroEmojiPicker (not yet built)",
       "deviations": [
-        "Apple gives apps no emoji picker, so a text box takes the emoji and is the first tab stop. It leaves supportsAdaptiveImageGlyph off, so genmoji aren't accepted. Choosing one, or a sticker, says that only an emoji can be used.",
+        "Apple gives apps no emoji picker, so a text box takes the emoji and is the first tab stop. With pictures it has supportsAdaptiveImageGlyph on and takes a genmoji or a sticker from the emoji keyboard; the picture's description is the genmoji's own contentDescription. Without pictures that is off, and choosing a genmoji or a sticker says that only an emoji can be used.",
         "On iPhone and iPad the box opens the emoji keyboard. Someone who has removed it gets the keyboard they have, and a line in the bar says how to add it.",
         "On the Mac an app can open the system's character window but can't close it. It may stay open after a choice, and closing it leaves the picker open. Pressing the text box opens it again, as the system's own shortcut does."
       ],
