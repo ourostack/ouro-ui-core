@@ -1,5 +1,5 @@
 {
-  "version": "0.18.0",
+  "version": "0.19.0",
   "claims": [
     {
       "id": "target.touch",
@@ -119,6 +119,7 @@
         "text-field",
         "otp-field",
         "avatar",
+        "picture",
         "page-header",
         "skeleton",
         "spinner",
@@ -261,6 +262,7 @@
         "text-field",
         "otp-field",
         "avatar",
+        "picture",
         "page-header",
         "skeleton",
         "spinner",
@@ -325,6 +327,7 @@
         "text-field",
         "otp-field",
         "avatar",
+        "picture",
         "page-header",
         "skeleton",
         "spinner",
@@ -389,6 +392,7 @@
         "item",
         "text-field",
         "otp-field",
+        "picture",
         "page-header",
         "progress",
         "description-list",
@@ -593,6 +597,7 @@
         "text-field",
         "otp-field",
         "avatar",
+        "picture",
         "page-header",
         "page",
         "tab-view",
