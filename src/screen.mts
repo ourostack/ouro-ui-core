@@ -142,6 +142,25 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       close: { description: "A person said no, with Cancel, Escape or the system's back. It counts even when the question has changed since they saw it." },
     },
   },
+  "Screen.Sheet": {
+    description: "A panel over the screen for a short task or a choice, such as picking an emoji, which a person can drag away. It takes no space where it is in the tree, nor a gap or a line. Leave it out of the tree to close it.",
+    namedBy: "title",
+    covers: true,
+    slots: ["footer"],
+    alsoSpoken: ["closeLabel"],
+    props: {
+      title: { description: "Names the panel for assistive technology and shows at its top.", required: true, type: { kind: "string" } },
+      hideTitle: { description: "Hides the title visually; it still names the panel.", type: { kind: "boolean", default: false } },
+      description: { description: "A short line under the title, read out when the panel opens.", type: { kind: "string" } },
+      closeLabel: { description: "The close button's spoken name, when Close isn't right.", type: { kind: "string" } },
+      height: { description: "How much of the window's height it opens to. content fits what it holds, up to the full height; partial opens to about 70% and a drag up takes it to the full height; full opens there. A change to it does nothing while the sheet is open, though a content sheet still grows and shrinks with what it holds.", type: { kind: "enum", values: ["content", "partial", "full"], default: "content" } },
+      footer: { description: "The ids of the children in its actions row, in order, the primary one last.", type: { kind: "strings" } },
+      children: { description: "Its actions row and its content. The content goes from the top down, laid out as in a vertical Stack, and scrolls when it is taller than the sheet. The title, the close button and the actions row stay in place, except at the accessibility text sizes, where they may scroll too.", type: { kind: "children" } },
+    },
+    events: {
+      close: { description: "A person closed it: dragged it away, or used the close button, Escape, the system's back or a press outside. It has gone from the window, so leave it out of the next tree. It stays closed until this is answered or refused, whatever trees arrive. After that, a tree that still holds it brings it back." },
+    },
+  },
   "Screen.Toast": {
     description: "A short message over the app that says what just happened, is read out once and goes by itself, with one button at most, such as Undo. It goes in the page itself and takes no space there. In a later tree it does nothing unless it has changed, and then it shows again. Leaving it out takes it away, so when a tab's page is left out, move a live one to the page that is showing.",
     namedBy: "message",
@@ -562,7 +581,8 @@ function fieldFault(field: ScreenEventField, node: ComposedNode, v: unknown): st
  * Why an event doesn't count, or an empty list when it does. `tree` is the newest one that passed `screenTreeProblems`,
  * read when the event's turn comes, after the app answered the one before. `drawn` is the tree that was on the screen
  * when the person acted, just as the app sent it; often it's the same one. On a page a kit kept for a tab whose page the
- * app has left out since, it's the last tree that held that page.
+ * app has left out since, it's the last tree that held that page. A
+ * sheet the kit had closed by then, because the person put it away, is left out of it: they no longer saw it.
  *
  * What is `exact` holds everything inside it: a button in a question counts only while the whole question is as it was.
  * Closing a `Screen.ConfirmDialog` counts even then, because saying no is always safe.
