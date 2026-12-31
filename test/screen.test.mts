@@ -23,7 +23,8 @@ test("the cases hold accepted and refused ones of each kind", () => {
 // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact. A tree has no press handler, so
 // Screen.Item says it's pressable, and its slots are ids of its children. A part without slots has one place, its children.
 // A prop of words has no default in a tree, so the kit has the spec's, such as Cancel.
-// Screen.TextField's value is text, with the edit it answers, because typing runs ahead of the app.
+// Screen.TextField's and Screen.OtpField's value is text, with the edit it answers, because typing runs ahead of the app.
+// Screen.OtpField is always six digits, so it leaves out the spec's length.
 // Screen.Sheet leaves out what only some kits' sheets have, a side and a sheet that isn't modal, and what a press outside does.
 // Screen.SwipeActions' actions are buttons, so the spec's lists of labels are slots, and each button has its own tone, as that spec says.
 test("each of Ouro's screen parts has its component spec's props and events", async () => {
@@ -31,8 +32,8 @@ test("each of Ouro's screen parts has its component spec's props and events", as
     const file = name.replace("Screen.", "").replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
     const spec = (await component(`${file}.spec.json`)) as ComponentSpec;
     const inSlots = spec.properties.filter((p) => part.slots?.includes(p.name)).map((p) => p.name);
-    const shared = spec.properties.filter((p) => p.type !== "action" && !(name === "Screen.TextField" && p.name === "value") && !(name === "Screen.Sheet" && ["closeOnOutsidePress", "side", "modal"].includes(p.name)) && !inSlots.includes(p.name) && !(part.buttonsOnly && p.name === "tone"));
-    const typed = name === "Screen.TextField";
+    const typed = ["Screen.TextField", "Screen.OtpField"].includes(name);
+    const shared = spec.properties.filter((p) => p.type !== "action" && !(typed && p.name === "value") && !(name === "Screen.OtpField" && p.name === "length") && !(name === "Screen.Sheet" && ["closeOnOutsidePress", "side", "modal"].includes(p.name)) && !inSlots.includes(p.name) && !(part.buttonsOnly && p.name === "tone"));
     if (typed) assert.deepEqual([part.props.text?.type, part.props.edit?.type], [{ kind: "string" }, { kind: "string" }]);
     const given = Object.entries(part.props).filter(([key]) => !(typed && ["text", "edit"].includes(key)) && !["exact", "pressable", "children", ...(part.slots ?? [])].includes(key)).map(([key, p]) => [key, p.type.kind, "values" in p.type ? p.type.values : undefined, "default" in p.type ? p.type.default : undefined]);
     for (const p of shared) assert.equal(part.props[p.name]?.required ?? false, p.required ?? false, `${name}'s ${p.name}`);
