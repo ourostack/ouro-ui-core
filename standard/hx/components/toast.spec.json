@@ -1,0 +1,275 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "toast",
+  "version": "1.0.0",
+  "summary": "A short message over the app that says what just happened, is read out once and goes by itself, with one button at most, such as Undo.",
+  "role": "group",
+  "properties": [
+    {
+      "name": "message",
+      "type": "string",
+      "required": true,
+      "description": "What happened, in a few words, such as \"Recipe saved\"."
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "A second line under the message."
+    },
+    {
+      "name": "tone",
+      "type": "enum",
+      "values": [
+        "primary",
+        "secondary",
+        "destructive",
+        "success",
+        "warning"
+      ],
+      "default": "secondary",
+      "description": "The colour role of its icon: a check for success, a problem for warning and destructive, information for primary. secondary has no icon."
+    },
+    {
+      "name": "actionLabel",
+      "type": "string",
+      "description": "The words on its one button, a short verb, such as Undo. Left out, there is no button."
+    },
+    {
+      "name": "closeLabel",
+      "type": "string",
+      "default": "Dismiss",
+      "description": "The spoken name of the button that dismisses it."
+    }
+  ],
+  "slots": [],
+  "events": [
+    {
+      "name": "action",
+      "description": "The person pressed its button. The toast goes, and sends no close."
+    },
+    {
+      "name": "close",
+      "description": "It went: the person dismissed it, or its time ran out."
+    }
+  ],
+  "states": [
+    {
+      "name": "rest",
+      "description": "One without a button goes after `seconds`; one with a button stays until it is dismissed. Up to `maximumVisible` show at once, the newest in front, and later ones wait their turn, a destructive one ahead of the others. A toast with the id of one that is here, and anything else about it changed, replaces it in place: it is read out again and its time starts over. One with nothing changed does nothing. It covers no part of a confirm question."
+    },
+    {
+      "name": "hover",
+      "description": "Its time doesn't run out while a pointer is over it or it is dragged. After that it stays for at least the time it had left."
+    },
+    {
+      "name": "focused",
+      "description": "Its time doesn't run out while the keyboard or assistive technology is on it. After that it stays for at least the time it had left."
+    },
+    {
+      "name": "pressed",
+      "description": "Its buttons scale to the press scale, never under reduced motion."
+    }
+  ],
+  "tokens": {
+    "surface": "popover",
+    "message": "popover-foreground",
+    "description": "muted-foreground",
+    "icon": "{tone}",
+    "edge": "border",
+    "action": "foreground"
+  },
+  "metrics": {
+    "buttonTarget": 44,
+    "seconds": 5,
+    "maximumVisible": 3
+  },
+  "claims": [
+    "announce.urgency",
+    "contrast.text",
+    "dismiss.reachable",
+    "focus.order",
+    "keyboard.operable",
+    "motion.reduced",
+    "name.spoken",
+    "name.well-formed",
+    "target.touch",
+    "text.reflows",
+    "theme.same-tree",
+    "toast.action-stays"
+  ],
+  "accessibility": {
+    "name": "Its message. As it shows, its message and description are read out once, and its buttons are not. A destructive one interrupts; the others wait.",
+    "keyboard": "It never takes focus by itself. Tab reaches its button, then the one that dismisses it. From a dialog that keeps focus inside, Tab after its last control goes to the toasts, and after theirs to the dialog's first; Shift+Tab goes the other way. When a toast that holds focus goes, focus goes to the next toast, or back to where it was.",
+    "web": "In a landmark named Notifications. Its words are read from a polite live region, or an assertive one when it is destructive.",
+    "apple": "A container named by its message, in a region named Notifications, and an announcement as it shows. VoiceOver's escape gesture dismisses it.",
+    "windows": "UI Automation ControlType.Group named by its message, and a notification event as it shows.",
+    "android": "A node with a pane title from its message and a live region, polite, or assertive when it is destructive, with a dismiss action."
+  },
+  "cases": [
+    {
+      "id": "saved",
+      "props": {
+        "message": "Recipe saved",
+        "tone": "success"
+      },
+      "person": "A small panel with a green check and the message, and a button to dismiss it. It goes after 5 seconds.",
+      "agent": {
+        "role": "group",
+        "name": "Recipe saved",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Recipe saved"
+          },
+          {
+            "role": "button",
+            "name": "Dismiss"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Dismiss"
+        }
+      ]
+    },
+    {
+      "id": "undo",
+      "props": {
+        "message": "Recipe deleted",
+        "actionLabel": "Undo"
+      },
+      "person": "The message, then Undo. It stays until it is dismissed.",
+      "agent": {
+        "role": "group",
+        "name": "Recipe deleted",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Recipe deleted"
+          },
+          {
+            "role": "button",
+            "name": "Undo"
+          },
+          {
+            "role": "button",
+            "name": "Dismiss"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Undo"
+        },
+        {
+          "role": "button",
+          "name": "Dismiss"
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "props": {
+        "message": "It didn't send",
+        "description": "Try again when you're online.",
+        "tone": "destructive"
+      },
+      "person": "A red icon, the message, and the second line under it in muted text.",
+      "agent": {
+        "role": "group",
+        "name": "It didn't send",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "It didn't send"
+          },
+          {
+            "role": "text",
+            "name": "Try again when you're online."
+          },
+          {
+            "role": "button",
+            "name": "Dismiss"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Dismiss"
+        }
+      ]
+    },
+    {
+      "id": "in-french",
+      "props": {
+        "message": "Recette supprimée",
+        "actionLabel": "Annuler",
+        "closeLabel": "Fermer"
+      },
+      "person": "The same as undo, with every word in French.",
+      "agent": {
+        "role": "group",
+        "name": "Recette supprimée",
+        "focusable": false,
+        "children": [
+          {
+            "role": "text",
+            "name": "Recette supprimée"
+          },
+          {
+            "role": "button",
+            "name": "Annuler"
+          },
+          {
+            "role": "button",
+            "name": "Fermer"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Annuler"
+        },
+        {
+          "role": "button",
+          "name": "Fermer"
+        }
+      ]
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "Toaster and toast() (registry/ouro/components/ouro/toast)",
+      "deviations": [
+        "It shows at the bottom, full width on a phone and at the end from 640 pixels, and a swipe down or sideways dismisses it.",
+        "The toast itself is still a tab stop before its buttons. It is to drop that and keep to each case's focus order: focus on a button already holds it, and F6 can go to it without one.",
+        "F6 goes to the newest toast.",
+        "The dismiss button is always named Dismiss (closeLabel is not yet built)."
+      ]
+    },
+    "apple": {
+      "type": "OuroToast",
+      "deviations": [
+        "It drops in at the top, where the system's own notices are, and a swipe up dismisses it.",
+        "One shows at a time at the accessibility text sizes, where a stack would hide the page.",
+        "Its time starts again from the full 5 seconds after it was held, where web's goes on from what was left.",
+        "Its action is in the primary colour, or destructive on a destructive toast.",
+        "The dismiss button is always named Dismiss (closeLabel is not yet built)."
+      ]
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroToast (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroToast (not yet built)"
+    }
+  }
+}

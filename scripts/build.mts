@@ -233,6 +233,7 @@ const a2uiCatalog = (await readFile(new URL("src/a2ui-catalog.mts", root), "utf8
 if (/from\s+["']\.\/(?!ouro-actions\.mts|ouro-a2ui\.mts)/.test(a2uiCatalog)) throw new Error("src/a2ui-catalog.mts imports a file the release doesn't ship. Fix: import only ./actions.mts and ./a2ui.mts.");
 files.set("a2ui/ouro-a2ui-catalog.mts", a2uiCatalog);
 files.set("hx/a2ui/catalog.json", await readFile(new URL("standard/hx/a2ui/catalog.json", root), "utf8"));
+files.set("hx/appearance.case.json", await readFile(new URL("standard/hx/a2ui/conformance/cases/appearance.json", root), "utf8"));
 
 // The standard's pages, so a release holds every rule, also one that is only words (standard/hx/opens-when-asked.md).
 for (const path of (await readdir(new URL("standard/", root), { recursive: true })).map((p) => p.split(sep).join("/")).filter((p) => p.endsWith(".md")).sort()) {

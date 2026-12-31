@@ -67,6 +67,16 @@ test("the shared cases cover the reader's place through layout and page changes"
   };
   assert.deepEqual(steps("split").at(-1), { do: "layout", target: "split", expect: { text: "middle", rows: "row-20" } });
   assert.deepEqual(steps("last-pane-wins").at(-1), { do: "layout", target: "single", expect: { single: "row-30" } });
+  assert.deepEqual(steps("text-pane-wins").at(-1), { do: "layout", target: "single", expect: { text: "middle" } });
+  assert.deepEqual(steps("restoration-keeps-last-pane").slice(2, 5), [
+    { do: "layout", target: "split", expect: { text: "middle", rows: "row-20" } },
+    { do: "layout", target: "fit", expect: { text: "all", rows: "row-20" } },
+    { do: "layout", target: "single", expect: { single: "row-20" } },
+  ]);
+  assert.deepEqual(steps("restoration-keeps-last-pane").slice(-2), [
+    { do: "layout", target: "split", expect: { text: "late", rows: "row-20" } },
+    { do: "layout", target: "single", expect: { text: "late" } },
+  ]);
   assert.deepEqual(steps("fitting-text").at(-1), { do: "layout", target: "split", expect: { text: "middle" } });
   assert.deepEqual(steps("past-text").at(-1), { do: "layout", target: "split", expect: { text: "middle", rows: "row-20" } });
   assert.deepEqual(steps("pause-on-way").at(-1), { do: "layout", target: "split", expect: { text: "late", rows: "row-20" } });

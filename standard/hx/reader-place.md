@@ -18,6 +18,10 @@ In `expect`, `text: middle`, `late` or `near-end` means the corresponding record
 
 Change the vector's `version` when a case changes. Core's [`reader-place.test.mts`](../../test/reader-place.test.mts) checks the required scenarios and expectations; each platform must run the cases against its own views to establish conformance.
 
+## Platform work
+
+Apple's related implementation is on [`a-line-of-text-keeps-its-place`](https://github.com/ourostack/ouro-ui-apple/tree/a-line-of-text-keeps-its-place); adoption of these shared cases is requested in [ourostack/ouro-ui-apple#978](https://github.com/ourostack/ouro-ui-apple/issues/978). View implementations and conformance runs are requested for [web](https://github.com/ourostack/ouro-ui/issues/7936), [Android](https://github.com/ourostack/ouro-ui-android/issues/278) and [Windows](https://github.com/ourostack/ouro-ui-windows/issues/224). These requests are not conformance results.
+
 ## Prior art
 
 - **Borrow:** Apple's [`ouroKeepsScroll`, `ouroScrollMark` and `ouroKeepsLine`](https://github.com/ourostack/ouro-ui-apple/blob/a-line-of-text-keeps-its-place/Sources/OuroHX/OuroHX.docc/Folding.md) describe marks, line retention, the last-scrolled pane and page lifetime. The proposed line behavior and its test status are tracked in [the originating report](https://github.com/ourostack/ouro-ui-core/issues/362).

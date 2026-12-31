@@ -135,7 +135,8 @@ function platformFocusOrderProblems(spec: ComponentSpec): string[] {
  * focus.order: a case's tab stops, in the order Tab reaches them. A named stop is a node of the agent tree, listed in
  * the order the tree reads, so focus never jumps against what a screen reader reads; a slot stop is one the case fills.
  * A button, a checkbox or a text box at the top of the tree is a stop unless the tree marks it focusable: false. With
- * ownControls, for a platform's own list, a control may be one the shared tree doesn't have.
+ * ownControls, for a platform's own list, a control may be one the shared tree doesn't have, and a text box may be
+ * several with names of their own, as web's boxes for a code are.
  */
 function focusOrderProblems(spec: ComponentSpec, c: ComponentSpec["cases"][number], stops: FocusStop[], at: string, ownControls: boolean): string[] {
   const problems: string[] = [];
@@ -162,7 +163,8 @@ function focusOrderProblems(spec: ComponentSpec, c: ComponentSpec["cases"][numbe
     else if (index < read) problems.push(`${at} reaches ${said} after something the agent tree reads after it. Fix: follow the tree's order, which is the order a screen reader reads.`);
     else read = index;
   }
-  if (c.agent.focusable !== false && CONTROL_ROLES.includes(c.agent.role) && !stops.some((s) => !("slot" in s) && s.role === c.agent.role && s.name === c.agent.name)) problems.push(`${at} leaves out the ${c.agent.role} "${c.agent.name}", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`);
+  const severalBoxes = ownControls && c.agent.role === "textbox";
+  if (c.agent.focusable !== false && CONTROL_ROLES.includes(c.agent.role) && !stops.some((s) => !("slot" in s) && s.role === c.agent.role && (severalBoxes || s.name === c.agent.name))) problems.push(`${at} leaves out the ${c.agent.role} "${c.agent.name}", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`);
   return problems;
 }
 

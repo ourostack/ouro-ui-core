@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "cases": [
     {
       "id": "split",
@@ -48,6 +48,20 @@
         { "do": "scroll-rows", "target": "row-30", "expect": { "rows": "row-30" } },
         { "do": "scroll-text", "target": "middle", "expect": { "text": "middle" } },
         { "do": "layout", "target": "single", "expect": { "text": "middle" } }
+      ]
+    },
+    {
+      "id": "restoration-keeps-last-pane",
+      "why": "restoring either pane during a layout change does not replace the last pane the person scrolled",
+      "steps": [
+        { "do": "scroll-text", "target": "middle", "expect": { "text": "middle" } },
+        { "do": "scroll-rows", "target": "row-20", "expect": { "single": "row-20" } },
+        { "do": "layout", "target": "split", "expect": { "text": "middle", "rows": "row-20" } },
+        { "do": "layout", "target": "fit", "expect": { "text": "all", "rows": "row-20" } },
+        { "do": "layout", "target": "single", "expect": { "single": "row-20" } },
+        { "do": "scroll-text", "target": "late", "expect": { "text": "late" } },
+        { "do": "layout", "target": "split", "expect": { "text": "late", "rows": "row-20" } },
+        { "do": "layout", "target": "single", "expect": { "text": "late" } }
       ]
     },
     {

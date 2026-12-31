@@ -41,6 +41,7 @@
   "dist/a2ui/ouro-a2ui.mts": "ouro-a2ui.mts",
   "dist/a2ui/ouro-a2ui-catalog.mts": "ouro-a2ui-catalog.mts",
   "dist/hx/a2ui/catalog.json": "ouro-hx-a2ui-catalog.json",
+  "dist/hx/appearance.case.json": "appearance.case.json",
   "dist/swatches.html": "swatches.html",
   "dist/dist-manifest.json": "dist-manifest.json"
 }

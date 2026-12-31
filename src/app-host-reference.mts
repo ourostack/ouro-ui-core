@@ -788,7 +788,7 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
   } else {
     if (reply.canBack !== undefined) host.canBack = reply.canBack;
     if (reply.tree) {
-      // A field that comes back numbers its edits from the start again.
+      // A field that comes back counts on from its tree's edit, so it can send the same words with the same number again.
       const before = host.tree;
       host.lastWords = Object.fromEntries(Object.entries(host.lastWords).filter(([id]) => !holds(reply.tree!, id) || (before !== null && holds(before, id))));
       host.tree = clone(reply.tree);

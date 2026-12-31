@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { readScreenCases, screenResults } from "../scripts/screen-conformance.mts";
-import { COMPONENTS, INPUT_COMPONENTS, validateTree, type Catalog } from "../src/composed.mts";
+import { COMPONENTS, INPUT_COMPONENTS, validateTree, type Catalog, type ComposedNode } from "../src/composed.mts";
 import type { ComponentSpec } from "../src/hx-specs.mts";
 import { fillColors, SCREEN_COMPONENTS, screenCatalog, screenEventProblems, screenPartProblems, screenTreeProblems, type ScreenPart } from "../src/screen.mts";
 
@@ -20,18 +20,37 @@ test("the cases hold accepted and refused ones of each kind", () => {
   for (const list of [cases.catalogs, cases.trees, cases.events]) for (const ok of [true, false]) assert.ok((list as { problems: unknown[] }[]).some((c) => (c.problems.length === 0) === ok));
 });
 
+test("the shared appearance case also validates as an app's own screen, with no new styling props", async () => {
+  const { expect } = JSON.parse(await readFile(new URL("../standard/hx/a2ui/conformance/cases/appearance.json", import.meta.url), "utf8")) as { expect: { surfaces: { appearance: ComposedNode } } };
+  const catalog = screenCatalog();
+  const tree = expect.surfaces.appearance;
+  assert.deepEqual(screenTreeProblems(catalog, tree), []);
+  for (const [id, prop, value] of [["root", "radius", 18], ["section", "fontSize", 20], ["badge", "fill", "#dddde0"]] as const) {
+    const styled = structuredClone(tree);
+    const node = styled.id === id ? styled : styled.children.find((n) => n.id === id)!;
+    node.props[prop] = value;
+    assert.ok(screenTreeProblems(catalog, styled).some((p) => p.path.endsWith(`/props/${prop}`)), `${id}: ${prop} is a rendering rule, not a tree property`);
+  }
+});
+
 // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact. A tree has no press handler, so
 // Screen.Item says it's pressable, and its slots are ids of its children. A part without slots has one place, its children.
+// A prop of words has no default in a tree, so the kit has the spec's, such as Cancel.
+// Screen.TextField's and Screen.OtpField's value is text, with the edit it answers, because typing runs ahead of the app.
+// Screen.OtpField is always six digits, so it leaves out the spec's length.
+// Screen.Sheet leaves out what only some kits' sheets have, a side and a sheet that isn't modal, and what a press outside does.
 // Screen.SwipeActions' actions are buttons, so the spec's lists of labels are slots, and each button has its own tone, as that spec says.
 test("each of Ouro's screen parts has its component spec's props and events", async () => {
   for (const [name, part] of Object.entries(SCREEN_COMPONENTS)) {
     const file = name.replace("Screen.", "").replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
     const spec = (await component(`${file}.spec.json`)) as ComponentSpec;
     const inSlots = spec.properties.filter((p) => part.slots?.includes(p.name)).map((p) => p.name);
-    const shared = spec.properties.filter((p) => p.type !== "action" && !inSlots.includes(p.name) && !(part.buttonsOnly && p.name === "tone"));
-    const given = Object.entries(part.props).filter(([key]) => !["exact", "pressable", "children", ...(part.slots ?? [])].includes(key)).map(([key, p]) => [key, p.type.kind, "values" in p.type ? p.type.values : undefined, "default" in p.type ? p.type.default : undefined]);
+    const typed = ["Screen.TextField", "Screen.OtpField"].includes(name);
+    const shared = spec.properties.filter((p) => p.type !== "action" && !(typed && p.name === "value") && !(name === "Screen.OtpField" && p.name === "length") && !(name === "Screen.Sheet" && ["closeOnOutsidePress", "side", "modal"].includes(p.name)) && !inSlots.includes(p.name) && !(part.buttonsOnly && p.name === "tone"));
+    if (typed) assert.deepEqual([part.props.text?.type, part.props.edit?.type], [{ kind: "string" }, { kind: "string" }]);
+    const given = Object.entries(part.props).filter(([key]) => !(typed && ["text", "edit"].includes(key)) && !["exact", "pressable", "children", ...(part.slots ?? [])].includes(key)).map(([key, p]) => [key, p.type.kind, "values" in p.type ? p.type.values : undefined, "default" in p.type ? p.type.default : undefined]);
     for (const p of shared) assert.equal(part.props[p.name]?.required ?? false, p.required ?? false, `${name}'s ${p.name}`);
-    assert.deepEqual(given, shared.map((p) => [p.name, p.type, p.values, p.default]), name);
+    assert.deepEqual(given, shared.map((p) => [p.name, p.type, p.values, p.type === "string" ? undefined : p.default]), name);
     assert.deepEqual([...(part.slots ?? []), ...(part.props.children ? [part.slots ? "content" : spec.slots[0]?.name] : [])].sort(), part.slots || part.props.children ? [...spec.slots.map((s) => s.name), ...inSlots].sort() : [], `${name}'s slots`);
     for (const [event, e] of Object.entries(part.events ?? {})) {
       const declared = spec.events.find((s) => s.name === event);

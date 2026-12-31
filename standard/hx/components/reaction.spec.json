@@ -1,21 +1,31 @@
 {
   "$schema": "./component.schema.json",
   "name": "reaction",
-  "version": "1.0.0",
-  "summary": "One reaction a person can give: an emoji they press to send it, or press again to take back.",
+  "version": "1.1.0",
+  "summary": "One reaction a person can give: an emoji or a small picture they press to send it, or press again to take back.",
   "role": "control",
   "properties": [
     {
       "name": "label",
       "type": "string",
       "required": true,
-      "description": "What it is, in words, such as \"Raised hands\". It's only spoken, because the emoji is what shows."
+      "description": "What it is, in words, such as \"Raised hands\". It's only spoken, because the emoji or the picture is what shows."
     },
     {
       "name": "emoji",
       "type": "string",
       "required": true,
-      "description": "The one emoji on it."
+      "description": "The one emoji on it. With a picture, it shows until the picture is there, and whenever it can't be shown."
+    },
+    {
+      "name": "picture",
+      "type": "string",
+      "description": "A picture to show instead of the emoji, by the path it was saved under. It is found, checked and drawn as picture.spec.json's file is, in a square as big as the picture metric. While the emoji shows, it is as big as the emoji metric, as on a reaction without a picture."
+    },
+    {
+      "name": "paper",
+      "type": "string",
+      "description": "A colour of the app's own behind the picture, drawn as picture.spec.json's paper is."
     },
     {
       "name": "mine",
@@ -40,7 +50,7 @@
   "states": [
     {
       "name": "rest",
-      "description": "The emoji alone; the person's own has a round accent fill behind it."
+      "description": "The emoji or the picture alone; the person's own has a round accent fill behind it."
     },
     {
       "name": "pressed",
@@ -61,7 +71,8 @@
   },
   "metrics": {
     "target": 50,
-    "emoji": 30
+    "emoji": 30,
+    "picture": 36
   },
   "claims": [
     "contrast.text",
@@ -75,7 +86,7 @@
     "theme.same-tree"
   ],
   "accessibility": {
-    "name": "Its label. The emoji is hidden from assistive technology.",
+    "name": "Its label. The emoji and the picture are hidden from assistive technology.",
     "keyboard": "A tab stop; Space or Enter presses it.",
     "web": "A button with aria-pressed, named by its label.",
     "apple": "A button named by its label, with the selected trait when it is the person's.",
@@ -134,6 +145,26 @@
         "focusable": false
       },
       "focusOrder": []
+    },
+    {
+      "id": "picture-waiting",
+      "props": {
+        "label": "Your drawing",
+        "emoji": "👀",
+        "picture": "pictures/7f3a.png",
+        "mine": true
+      },
+      "person": "A 👀 on a round accent fill, while no file has been written to that path.",
+      "agent": {
+        "role": "button",
+        "name": "Your drawing"
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Your drawing"
+        }
+      ]
     }
   ],
   "platforms": {

@@ -80,7 +80,7 @@
       "additionalProperties": { "type": "string", "pattern": "^(\\{tone\\}|[a-z]+[a-z0-9-]*)(-foreground)?$" }
     },
     "metrics": {
-      "description": "Sizes in points: CSS pixels on web, points on Apple, effective pixels on Windows.",
+      "description": "Sizes in points: CSS pixels on web, points on Apple, dp on Android, effective pixels on Windows. Multipliers are dimensionless.",
       "type": "object",
       "additionalProperties": { "type": "number" }
     },
