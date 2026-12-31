@@ -129,11 +129,10 @@ test("MCP annotations are web's effectAnnotations for each consent class", () =>
   assert.deepEqual(annotationsOf(shareShoppingList), { readOnlyHint: false, destructiveHint: true, openWorldHint: true });
 });
 
-test("the typed refusal is web's refused outcome with a person-only error, named by the label a person knows", () => {
+test("the typed refusal has web's outcome shape and names the action by id and label", () => {
   const problem = "You can't place an order or pay for the person; only they can. Ask the person, who does it with Place order on the shopping list";
   const message = `Place order: ${problem}.`;
-  // web's cli.ts answer to a person-only word under --json, outcome({ action, state: "refused", summary, error }), with
-  // the label in place of the command words in what a person reads.
+  // web's cli.ts outcome shape, with the id for the agent and the label in what a person reads.
   assert.deepEqual(refusal(placeGroceryOrder), {
     ax: "outcome/1",
     action: "place_grocery_order",
