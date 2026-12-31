@@ -40,6 +40,8 @@ Also draw the card spec's `titled-with-action`, `small-outline` and `plain` case
 
 Compare one screen on web, iPhone and Android before closing [the cross-kit issue](https://github.com/ourostack/ouro-ui-core/issues/386), recording any remaining difference and its reason. Windows adopts the same cases as part of its kit's work.
 
+Adoption is requested in ourostack/ouro-ui#7908 (web), ourostack/ouro-ui-apple#966 (Apple), ourostack/ouro-ui-android#276 (Android) and ourostack/ouro-ui-windows#222 (Windows). An issue is not proof that its kit has started or passed.
+
 ## Prior art
 
 - Web's [heading scale](https://github.com/ourostack/ouro-ui/blob/496fe59d5365343c63621c9f100359659b407ef9/registry/ouro/components/ouro/text/heading.tsx): **adopt** the three defaults, 30/24/20, without adding the standalone component's size setting to the tree.

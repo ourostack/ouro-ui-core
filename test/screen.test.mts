@@ -20,7 +20,7 @@ test("the cases hold accepted and refused ones of each kind", () => {
   for (const list of [cases.catalogs, cases.trees, cases.events]) for (const ok of [true, false]) assert.ok((list as { problems: unknown[] }[]).some((c) => (c.problems.length === 0) === ok));
 });
 
-test("the shared appearance case also draws as an app's own screen, with no new styling props", async () => {
+test("the shared appearance case also validates as an app's own screen, with no new styling props", async () => {
   const { expect } = JSON.parse(await readFile(new URL("../standard/hx/a2ui/conformance/cases/appearance.json", import.meta.url), "utf8")) as { expect: { surfaces: { appearance: ComposedNode } } };
   const catalog = screenCatalog();
   const tree = expect.surfaces.appearance;
