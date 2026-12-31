@@ -166,9 +166,11 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     description: "An app's main pages, one at a time, with the platform's own tabs to go between them. It is the root of its tree.",
     namedBy: "label",
     contentOnly: "Screen.Tab",
+    alsoSpoken: ["loadingLabel"],
     props: {
       label: { description: "What the tabs are for, such as Main. It is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
       current: { description: "The id of the tab that is showing.", required: true, type: { kind: "string" } },
+      loadingLabel: { description: "What assistive technology says while an empty page waits for the app, when Loading isn't right.", type: { kind: "string" } },
       children: { description: "Its two to five tabs, in order.", type: { kind: "children" } },
     },
     events: { select: { description: "A person chose another tab. The kit has shown it already.", value: { tab: { description: "The id of the tab they chose.", type: "string", names: "children" } } } },
@@ -500,7 +502,8 @@ function fieldFault(field: ScreenEventField, node: ComposedNode, v: unknown): st
 /**
  * Why an event doesn't count, or an empty list when it does. `tree` is the newest one that passed `screenTreeProblems`,
  * read when the event's turn comes, after the app answered the one before. `drawn` is the tree that was on the screen
- * when the person acted, just as the app sent it; often it's the same one.
+ * when the person acted, just as the app sent it; often it's the same one. On a page a kit kept for a tab whose page the
+ * app has left out since, it's the last tree that held that page.
  *
  * What is `exact` holds everything inside it: a button in a question counts only while the whole question is as it was.
  *
@@ -529,7 +532,9 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     if (node.component === "Screen.Page" && node.props.refreshable !== true) return no("/id", `${JSON.stringify(event.id)} isn't refreshable.`);
     if (node.component === "Screen.Page" && node.props.refreshing === true) return no("/id", `${JSON.stringify(event.id)} is refreshing.`);
     const cover = topCover(catalog, tree);
-    if (cover && !path.includes(cover)) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
+    // Tabs that were free when the person chose one stay chosen, though a sheet has opened on the page they left.
+    const wasFree = node.component === "Screen.TabView" && topCover(catalog, drawn)?.id !== cover?.id;
+    if (cover && !path.includes(cover) && !wasFree) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
     const isExact = (n: ComposedNode): boolean => own(catalog.components, n.component)?.exact === true || n.props.exact === true;
     const before = pathTo(drawn, event.id);
     if (before.at(-1)?.component !== node.component) return no("/id", `${JSON.stringify(event.id)} wasn't on the screen the person acted on.`);

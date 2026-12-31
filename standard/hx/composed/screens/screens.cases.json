@@ -218,9 +218,11 @@
     {"why":"Refreshing a page that is refreshing by now","screen":"a page, refreshing","event":{"id":"toilet","event":"refresh"},"problems":[{"path":"/id","message":"\"toilet\" is refreshing."}]},
     {"why":"Refreshing a page that can't be","screen":"a page that stays as it is","event":{"id":"toilet","event":"refresh"},"problems":[{"path":"/id","message":"\"toilet\" isn't refreshable."}]},
     {"why":"Choosing another tab","screen":"tabs","event":{"id":"main","event":"select","value":{"tab":"me"}},"problems":[]},
+    {"why":"Going back to the first tab before the app has answered","screen":"tabs","event":{"id":"main","event":"select","value":{"tab":"feed"}},"problems":[]},
+    {"why":"Choosing a tab just before a sheet opened on the page","screen":"tabs, behind a sheet","drawn":"tabs, one with a sheet","event":{"id":"main","event":"select","value":{"tab":"feed"}},"problems":[]},
     {"why":"Choosing a tab that has gone","screen":"tabs","event":{"id":"main","event":"select","value":{"tab":"shop"}},"problems":[{"path":"/value/tab","message":"tab names \"shop\", which isn't there now."}]},
     {"why":"A press on the page of the tab that is showing","screen":"tabs","event":{"id":"like","event":"press"},"problems":[]},
-    {"why":"A press on a page the person has left since","screen":"tabs, on another one","event":{"id":"like","event":"press"},"problems":[]},
+    {"why":"A press on a page the person has left since","screen":"tabs, on another one","drawn":"tabs","event":{"id":"like","event":"press"},"problems":[]},
     {"why":"A press while a tab that isn't showing holds a sheet","screen":"tabs, one with a sheet","event":{"id":"like","event":"press"},"problems":[]},
     {"why":"Choosing a tab from behind the sheet on its page","screen":"tabs, behind a sheet","event":{"id":"main","event":"select","value":{"tab":"feed"}},"problems":[{"path":"/id","message":"\"main\" is behind \"edit\"."}]}
   ]

@@ -15,7 +15,12 @@
       "name": "current",
       "type": "string",
       "required": true,
-      "description": "The id of the tab that is showing."
+      "description": "The id of the tab the app says is showing. While a select waits for its answer, the person may be on another one."
+    },
+    {
+      "name": "loadingLabel",
+      "type": "string",
+      "description": "What assistive technology says while an empty page waits. Default \"Loading\"."
     }
   ],
   "slots": [
@@ -27,7 +32,7 @@
   "events": [
     {
       "name": "select",
-      "description": "A person chose another tab. Choosing the current one again scrolls its page to the top and sends nothing.",
+      "description": "A person chose a tab other than the one on their screen, whatever current says. So somebody who goes back before the host has answered sends another. Choosing the one on their screen scrolls its page to the top and sends nothing.",
       "value": {
         "tab": {
           "type": "string",
@@ -43,7 +48,7 @@
     },
     {
       "name": "busy",
-      "description": "The chosen tab is marked and shows its page at once, without waiting for the host: the page the tree has for it, or the last one the tab showed, or an empty page in the theme's background. A spinner shows in an empty one after a second. Until the host has answered the newest select, a tree that names another tab changes the pages and doesn't move the person. After that the tree's current wins."
+      "description": "The chosen tab is marked and shows its page at once, without waiting for the host: the page the tree has for it, or the last one the tab showed, or an empty page in the theme's background. A spinner shows in an empty one after a second, and loadingLabel is said once when it does. A page the tab showed before can be used as usual: what a person does on it is checked against the last tree that held it, as the one they acted on. Until the host has answered or refused the newest select, a tree that names another tab changes the pages and doesn't move the person. After that the tree's current wins."
     },
     {
       "name": "focused",
@@ -74,7 +79,7 @@
     "keyboard": "Each tab is a tab stop, after what the page holds, and Enter or Space chooses it. Each page keeps its scroll place while another one shows, and so does the row a person was on when its page comes back in a later tree, found by its id. A page that isn't showing can't be reached by the keyboard or by assistive technology.",
     "web": "The page, then a <nav> named by the label: the TabBar's look on a narrow window, and from 768 CSS pixels a column at the start of the window. It stays after the page in the document in both. Hidden pages have the hidden attribute.",
     "apple": "The system's TabView with a selection, so the bar, its glass and the iPad's and the Mac's own places for it are the system's. The current symbol and word take the current colour.",
-    "windows": "A NavigationView named by the label, with LeftCompact panes in a narrow window and Left in a wide one, no back button and no settings item.",
+    "windows": "A NavigationView named by the label: PaneDisplayMode Top in a narrow window and Left in a wide one, so the words always show. No back button, menu button or settings item.",
     "android": "A Scaffold with a NavigationBar, a selectable group. A wide window has a NavigationRail at the start instead. Back goes from another tab to the first one, and from the first out of the app: the kit sends that as a select."
   },
   "cases": [
@@ -148,7 +153,7 @@
     "windows": {
       "type": "Ouro.UI.Windows.OuroTabView (not yet built)",
       "deviations": [
-        "The tabs are down the start side, where Windows apps have them. They are one tab stop, after the page as elsewhere, and the arrow keys move between them."
+        "The tabs are along the top of a narrow window and down the start side of a wide one, where Windows apps have them. They are one tab stop, after the page as elsewhere, and the arrow keys move between them."
       ],
       "focusOrder": {
         "three-pages": [
