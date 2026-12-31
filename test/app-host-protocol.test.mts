@@ -33,6 +33,48 @@ test("calendar context is complete, ordered and updated as a whole", () => {
     assert.notDeepEqual(messageProblems({ ...start, device: { ...device, firstDayOfWeek } }), []);
   }
 });
+
+test("calendar offsets preserve local days and weeks at midnight and clock changes", () => {
+  const losAngeles = {
+    name: "America/Los_Angeles", from: london.from, until: london.until, offsetSeconds: -28800,
+    transitions: [{ at: 1710064800000, offsetSeconds: -25200 }, { at: 1730624400000, offsetSeconds: -28800 }],
+  };
+  const local = (zone: typeof london, instant: string) => {
+    const utc = Date.parse(instant);
+    const offset = zone.transitions.filter(({ at }) => at <= utc).at(-1)?.offsetSeconds ?? zone.offsetSeconds;
+    return new Date(utc + offset * 1000);
+  };
+  for (const zone of [london, losAngeles]) {
+    const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: zone.name, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    for (const { at } of zone.transitions) {
+      for (const instant of [at - 1, at, at + 1]) {
+        const shifted = local(zone, new Date(instant).toISOString());
+        const parts = Object.fromEntries(formatter.formatToParts(instant).map(({ type, value }) => [type, value]));
+        assert.equal(shifted.toISOString().slice(0, 16), `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`);
+      }
+    }
+  }
+  const day = (zone: typeof london, instant: string) => Math.floor(local(zone, instant).getTime() / 86400000);
+  const week = (zone: typeof london, instant: string, first: number) => {
+    const date = local(zone, instant);
+    return day(zone, instant) - ((date.getUTCDay() + 6 - (first - 1) + 7) % 7);
+  };
+  assert.equal(day(london, "2024-07-01T22:30:00Z") + 1, day(london, "2024-07-01T23:30:00Z"));
+  assert.equal(day(losAngeles, "2024-07-01T06:30:00Z") + 1, day(losAngeles, "2024-07-01T07:30:00Z"));
+  for (const [zone, before, after] of [
+    [london, "2024-03-31T00:30:00Z", "2024-04-01T00:30:00Z"],
+    [london, "2024-10-27T00:30:00Z", "2024-10-28T00:30:00Z"],
+    [losAngeles, "2024-03-10T08:30:00Z", "2024-03-11T07:30:00Z"],
+    [losAngeles, "2024-11-03T07:30:00Z", "2024-11-04T08:30:00Z"],
+  ] as const) assert.equal(day(zone, after) - day(zone, before), 1);
+  for (const zone of [london, losAngeles]) {
+    const saturday = "2024-06-29T12:00:00Z", sunday = "2024-06-30T12:00:00Z", monday = "2024-07-01T12:00:00Z";
+    assert.equal(week(zone, saturday, 1), week(zone, sunday, 1));
+    assert.notEqual(week(zone, sunday, 1), week(zone, monday, 1));
+    assert.notEqual(week(zone, saturday, 7), week(zone, sunday, 7));
+    assert.equal(week(zone, sunday, 7), week(zone, monday, 7));
+  }
+});
 const start: Extract<Message, { type: "start" }> = {
   ...envelope, type: "start", capabilities: ["request", "file-write"], link: null,
   seed: new Uint8Array(32),
