@@ -102,6 +102,8 @@ test("an app's own parts are refused for each thing they get wrong, and taken wh
     [part({ oneContent: "yes" }), /oneContent is true or false/],
     [part({ alsoSpoken: ["name"] }), /alsoSpoken lists string props/],
     [part({ colors: ["options"] }), /colors lists string props/],
+    [part({ colors: ["name"] }), /colors lists string props/],
+    [part({ namedBy: undefined, events: undefined, slots: ["name"], colors: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /colors lists string props/],
     [part({ namedBy: undefined, events: undefined, covers: true }), /covers the screen, so namedBy/],
     ...["disabled", "exact"].flatMap((key) => [{ kind: "boolean", default: true }, { kind: "string" }].map((type): [unknown, RegExp] => [part({ props: { ...props, [key]: { description: "A flag.", type } } }), new RegExp(`prop ${key} is a boolean that is false`)])),
     [part({ events: { change: { description: "Turned.", value: { edit: { description: "No number.", type: "boolean" } } } } }), /change's edit is a number/],

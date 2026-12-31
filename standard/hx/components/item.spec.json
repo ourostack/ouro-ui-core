@@ -51,7 +51,7 @@
     {
       "name": "fill",
       "type": "string",
-      "description": "A colour of the app's own behind the row, such as #4eac63, the same in light and dark. The words are black or white, whichever reads better on it, and core's fillColors gives them and the row's hover and pressed shades. plain fills the row's whole width with square corners, so filled rows in a plain list touch; outline fills its box and draws no border. Either way what is in the row starts 16 points in. Everything in the row is drawn in those two colours: the title, the description, other words, symbols and the edges of outline and plain buttons in the words' colour, and the icon tile, badges, cards and solid or soft buttons as a surface of the words' colour with the fill's colour on it. A picture and an emoji keep their own. What opens over the page, such as a menu or a ring, is drawn as anywhere else. When the person asked for more contrast, fillColors is asked for it too; when the system sets its own colours, as with forced colours on the web and Windows, they win and there is no fill."
+      "description": "A colour of the app's own behind the row, such as #4eac63, the same in light and dark. The words are black or white, whichever reads better on it. How everything in and around the row is drawn: standard/hx/fills.md."
     }
   ],
   "slots": [
@@ -236,7 +236,7 @@
       "slots": {
         "actions": "React"
       },
-      "person": "A green row, edge to edge, with its name, its time in the same black, a black tile, and a black React button with green words.",
+      "person": "A green row, edge to edge, with its name and time in black, a black tile, and a shut ring's round button at the end, black with a green smiling face.",
       "agent": {
         "role": "group",
         "name": "Maya",
@@ -245,6 +245,28 @@
       "focusOrder": [
         {
           "slot": "actions"
+        }
+      ]
+    },
+    {
+      "id": "filled-with-card",
+      "props": {
+        "title": "Leo",
+        "description": "2 hours ago",
+        "fill": "#51554d"
+      },
+      "slots": {
+        "content": "Like"
+      },
+      "person": "A dark row with white words. Under them is a white card with dark words in it, a dark badge with white words, and an outline Like button with a dark edge and dark words.",
+      "agent": {
+        "role": "group",
+        "name": "Leo",
+        "focusable": false
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
         }
       ]
     },

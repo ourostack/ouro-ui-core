@@ -341,7 +341,7 @@ export interface FillColors {
 /**
  * The words on `fill` and its shades under a pointer and held down. Black or white is always at least 4.58 to 1 on any
  * colour, and the words keep 4.5 on every shade, or 7 with `moreContrast`, for a person who asked their device for it.
- * Every step is in whole numbers but the contrast, so a port gives the same bytes. It throws when `fill` isn't `#rrggbb`.
+ * The contrast is in 64-bit floats and everything else in whole numbers, so a port that does the same gives the same bytes; with 32-bit ones some shades go the other way. It throws when `fill` isn't `#rrggbb`.
  */
 export function fillColors(fill: string, moreContrast = false): FillColors {
   if (!HEX.test(fill)) throw new Error(`${JSON.stringify(fill)} isn't # and six hex digits, such as #4eac63.`);
