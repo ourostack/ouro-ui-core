@@ -1,0 +1,170 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "empty",
+  "version": "1.0.0",
+  "summary": "What a page, a list or a search shows when it has nothing in it: what is empty, what to do about it, and the button that does it.",
+  "role": "group",
+  "properties": [
+    {
+      "name": "title",
+      "type": "string",
+      "required": true,
+      "description": "What is empty, as a short heading, such as \"No recipes yet\"."
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "What the person can do about it, in a sentence."
+    },
+    {
+      "name": "variant",
+      "type": "enum",
+      "values": [
+        "plain",
+        "outline"
+      ],
+      "default": "plain",
+      "description": "plain sits open on the page; outline draws a dashed edge around it, for a place that something will fill."
+    },
+    {
+      "name": "align",
+      "type": "enum",
+      "values": [
+        "center",
+        "start"
+      ],
+      "default": "center",
+      "description": "center is for a page or a panel; start lines it up with the text around it."
+    }
+  ],
+  "slots": [
+    {
+      "name": "media",
+      "description": "What goes over the title, such as the app's own art, at its own size.",
+      "decorative": true
+    },
+    {
+      "name": "content",
+      "description": "The button that does something about it, usually one. Several sit side by side where they fit, and otherwise one under the other."
+    }
+  ],
+  "events": [],
+  "states": [
+    {
+      "name": "rest",
+      "description": "The media, the title, the description and the buttons, from the top down. What isn't given leaves no space, nor its gap. It fills the width of what it's in, with its words at most maximumTextWidth wide at the text sizes below the accessibility ones. align places the media, the words and the buttons in that width, and an outline goes round all of it, with the theme's xl radius. Beside them is paddingInline, or nothing when it is plain and aligned to the start, so its words line up with the text around it. It may rise into place as it arrives, never under reduced motion."
+    }
+  ],
+  "tokens": {
+    "title": "foreground",
+    "description": "muted-foreground",
+    "edge": "border"
+  },
+  "metrics": {
+    "outlineWidth": 1,
+    "paddingBlock": 32,
+    "paddingInline": 24,
+    "mediaGap": 16,
+    "descriptionGap": 8,
+    "actionGap": 20,
+    "betweenActions": 8,
+    "maximumTextWidth": 340
+  },
+  "claims": [
+    "contrast.text",
+    "focus.order",
+    "keyboard.operable",
+    "motion.reduced",
+    "name.spoken",
+    "name.well-formed",
+    "target.touch",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "Its title, a heading one level under the page's title. The description is read after it, and the media never.",
+    "keyboard": "It is not a tab stop. Its buttons are.",
+    "web": "A <div> with an <h2> and a <p>; the media is aria-hidden.",
+    "apple": "The title has the header trait; the media is hidden from VoiceOver.",
+    "windows": "UI Automation ControlType.Group named by its title, which is a heading at level 2; the media is out of the control view.",
+    "android": "The title has the heading semantic; the media has no semantics."
+  },
+  "cases": [
+    {
+      "id": "with-art-and-a-button",
+      "props": {
+        "title": "No recipes yet",
+        "description": "Start by creating your first recipe."
+      },
+      "slots": {
+        "media": "A drawing of a pot",
+        "content": "Create recipe"
+      },
+      "person": "A drawing of a pot, the title under it, the sentence in muted text, then the button, all centred.",
+      "agent": {
+        "role": "group",
+        "name": "No recipes yet",
+        "focusable": false,
+        "children": [
+          {
+            "role": "heading",
+            "name": "No recipes yet"
+          },
+          {
+            "role": "text",
+            "name": "Start by creating your first recipe."
+          },
+          {
+            "role": "button",
+            "name": "Create recipe"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Create recipe"
+        }
+      ]
+    },
+    {
+      "id": "only-words",
+      "props": {
+        "title": "No results"
+      },
+      "person": "The title alone, with no space left for what isn't there.",
+      "agent": {
+        "role": "group",
+        "name": "No results",
+        "focusable": false,
+        "children": [
+          {
+            "role": "heading",
+            "name": "No results"
+          }
+        ]
+      },
+      "focusOrder": []
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "Empty (registry/ouro/components/ouro/empty)",
+      "deviations": [
+        "Used on its own it draws the outline unless told not to, its heading is level 3 unless told otherwise, and icon draws a symbol in a muted circle. Its space above and below is 40, the description is 6 under the title and the buttons 16 under that, and its words have no maximum width. In a screen it has this spec's metrics, it is plain unless told otherwise, its heading is level 2, and the media is drawn as it is, with no circle."
+      ]
+    },
+    "apple": {
+      "type": "OuroEmptyState",
+      "deviations": [
+        "Its alignment says leading for start. Used on its own it can also draw a system symbol, which sits closer to the title than media does."
+      ]
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroEmpty (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroEmpty (not yet built)"
+    }
+  }
+}
