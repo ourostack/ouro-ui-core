@@ -1,0 +1,144 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "reacted-by",
+  "version": "1.0.0",
+  "summary": "Who reacted one way to something: an emoji or a small picture, with their names beside it.",
+  "role": "label",
+  "properties": [
+    {
+      "name": "label",
+      "type": "string",
+      "required": true,
+      "description": "What it says, in words, with the names in the order they show: \"Raised hands from Sam and Priya\". It's only spoken."
+    },
+    {
+      "name": "emoji",
+      "type": "string",
+      "required": true,
+      "description": "The one emoji they reacted with, as big as the names' line. With a picture, it shows until the picture is there, and whenever it can't be shown."
+    },
+    {
+      "name": "names",
+      "type": "string",
+      "required": true,
+      "description": "Who reacted, as it shows: \"Sam, Priya\". Names too long for one line wrap inside the pill and are never cut short."
+    },
+    {
+      "name": "picture",
+      "type": "string",
+      "description": "A picture to show instead of the emoji, by the path it was saved under. When it's read, what counts as damaged, and how it's turned and fitted are as for picture.spec.json's file. It's in a square of metrics.picture that grows with the text. The square is there from the start. Until the picture can be shown, the emoji is in the middle of it, as big as it is without a picture."
+    },
+    {
+      "name": "paper",
+      "type": "string",
+      "description": "A colour of the app's own behind the picture, as picture.spec.json's paper is."
+    },
+    {
+      "name": "mine",
+      "type": "boolean",
+      "default": false,
+      "description": "The person is one of them, so it stands out."
+    }
+  ],
+  "slots": [],
+  "events": [],
+  "states": [
+    {
+      "name": "rest",
+      "description": "A pill as wide as what it holds and no wider than its line, with the names in small bold text after the emoji or picture. The middle of the emoji or picture is level with the first line of names. The person's own is filled with the accent and has an edge in the colour of its words, so it still shows on a row that is hovered or pressed, whose fill is the accent too; anybody else's has a fainter edge and no fill. The corners are 14 points at every text size. That gives round ends to a one-line pill with an emoji and no picture at the standard text size; a taller one, with larger text, a picture or more lines, keeps the same corners. The pill doesn't change size when the picture takes the emoji's place. It's words, not a control: nothing about it changes under a pointer or when pressed, and in a pressable row a press on it presses the row. In a row with a colour of its own, the person's is a surface with no edge and anybody else's is an outline (standard/hx/fills.md)."
+    }
+  ],
+  "tokens": {
+    "text": "foreground",
+    "edge": "border",
+    "mineFill": "accent",
+    "mineEdge": "accent-foreground",
+    "mineText": "accent-foreground"
+  },
+  "metrics": {
+    "minHeight": 28,
+    "paddingX": 10,
+    "paddingY": 4,
+    "gap": 5,
+    "picture": 26
+  },
+  "claims": [
+    "contrast.text",
+    "focus.order",
+    "name.spoken",
+    "name.well-formed",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "Its label, as one element. The emoji, the picture and the names are hidden from assistive technology. A kit checks that the label is well formed, and doesn't compare it with the names on show: a language joins names its own way when it speaks them (\"Sam and Priya\" for \"Sam, Priya\"), and this is no control for anybody to call by what it shows.",
+    "web": "A <span> whose text for screen readers is its label; what shows is aria-hidden.",
+    "apple": "One element with the static text trait, named by its label; never a button.",
+    "windows": "UI Automation ControlType.Text named by its label, not keyboard focusable.",
+    "android": "One node with its label as the content description, no role, not clickable and not focusable."
+  },
+  "cases": [
+    {
+      "id": "rest",
+      "props": {
+        "label": "Raised hands from Sam and Priya",
+        "emoji": "🙌",
+        "names": "Sam, Priya"
+      },
+      "person": "A pill with an edge: 🙌, then Sam, Priya.",
+      "agent": {
+        "role": "text",
+        "name": "Raised hands from Sam and Priya",
+        "focusable": false
+      },
+      "focusOrder": []
+    },
+    {
+      "id": "mine",
+      "props": {
+        "label": "Raised hands from you and Sam",
+        "emoji": "🙌",
+        "names": "You, Sam",
+        "mine": true
+      },
+      "person": "A pill filled with the accent, with an edge in the colour of its words: 🙌, then You, Sam.",
+      "agent": {
+        "role": "text",
+        "name": "Raised hands from you and Sam",
+        "focusable": false
+      },
+      "focusOrder": []
+    },
+    {
+      "id": "picture-waiting",
+      "props": {
+        "label": "A drawing from Sam",
+        "emoji": "👀",
+        "names": "Sam",
+        "picture": "pictures/7f3a.png",
+        "paper": "#f4e6d0"
+      },
+      "person": "A pill with an edge: 👀, then Sam, while no file has been written to that path.",
+      "agent": {
+        "role": "text",
+        "name": "A drawing from Sam",
+        "focusable": false
+      },
+      "focusOrder": []
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "ReactedBy (not yet built)"
+    },
+    "apple": {
+      "type": "OuroReactedBy (not yet built)"
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroReactedBy (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroReactedBy (not yet built)"
+    }
+  }
+}

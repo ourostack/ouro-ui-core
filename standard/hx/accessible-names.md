@@ -24,7 +24,7 @@ Voice control matches what a person says, not how it is spelled. The comparison 
 - Combining marks are dropped, so an accent, a Hebrew point or a Thai vowel sign doesn't change a word: "Résumé" is "resume". W3C's algorithm turns a mark into a space instead, which splits "Résumé" into two words, so it doesn't match "Resume".
 - A word is a run of letters that have case, and digits. Anything else ends a word: a space, a hyphen, an apostrophe or other punctuation, so "Don't" and "Don’t" are the same two words.
 - A letter of a script without case, such as Chinese, Japanese, Thai, Hebrew or Arabic, is a word by itself. Such a script may not put spaces between words, and W3C's algorithm leaves the split to each language's rules, where axe-core uses the browser's word breaker; a letter at a time gives every kit the same words without a dictionary.
-- The words shown must appear in the name as a run of whole words, in their order: "Add" is not in "Address", and "Send message" is not in "Message send".
+- The words shown must appear in the name as a run of whole words, in their order: "Add" is not in "Address", and "Send message" is not in "Message send". A ReactedBy's names aren't compared with its label ([its spec](components/reacted-by.spec.json) says why).
 
 ## Machine ids
 

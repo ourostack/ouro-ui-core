@@ -319,6 +319,19 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       children: { description: "The reactions, clockwise from the top, and what is in the middle.", type: { kind: "children" } },
     },
   },
+  "Screen.ReactedBy": {
+    description: "Who reacted one way to something: the emoji or a small picture, with their names beside it. It is only shown and can't be pressed; Screen.ReactionRing is for reacting. Put several in a horizontal Stack, which wraps.",
+    namedBy: "label",
+    colors: ["paper"],
+    props: {
+      label: { description: "What it says, in words, with the names in the order they show, such as Raised hands from Sam and Priya. It is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
+      emoji: { description: "The one emoji they reacted with. With a picture, it shows until the picture is there, and whenever it can't be shown.", required: true, type: { kind: "string" } },
+      names: { description: "Who reacted, as it shows, such as Sam, Priya.", required: true, type: { kind: "string" } },
+      picture: { description: "A picture to show instead of the emoji, by the path it was saved under, as in Screen.Picture's file.", type: { kind: "string" } },
+      paper: { description: "A colour of the app's own behind the picture, as Screen.Picture's paper is.", type: { kind: "string" } },
+      mine: { description: "The person is one of them, so it stands out. Say so in the label and the names too.", type: { kind: "boolean", default: false } },
+    },
+  },
   "Screen.Page": {
     description: "A whole screen: a bar with its title, and under it what it holds, which scrolls and can be refreshed. It is the root of its tree.",
     namedBy: "title",
