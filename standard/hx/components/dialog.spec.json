@@ -63,7 +63,7 @@
   "slots": [
     {
       "name": "content",
-      "description": "The body; it scrolls when taller than the screen. When the title and the footer leave it too little room, as large text in a short window does, the whole panel scrolls, so a person can read all of it and reach the close button and every action."
+      "description": "The body; it scrolls when the panel is taller than the room it has, which is what the window leaves once the safe areas and an open keyboard are taken off. When the title, the description and the footer leave the body too little of that room, as large text in a short window does, the whole panel scrolls, so a person can read all of it and reach the close button and every action. When the panel fits, nothing scrolls."
     },
     {
       "name": "footer",
