@@ -58,7 +58,7 @@
   "states": [
     {
       "name": "rest",
-      "description": "Open, with focus inside. When it is taller than the room it has, which is what the window leaves once the safe areas and an open keyboard are taken off, it scrolls, so a person can read all of its title and description and reach both buttons. When it fits, nothing scrolls. No toast covers its title, its description or its buttons."
+      "description": "Open, with focus inside. When it is taller than the room it has, which is what the window leaves once the safe areas and an open keyboard are taken off, it scrolls, so a person can read all of its title and description and reach both buttons. One that fits stays whole and still, and looks as it would without this rule. No toast covers its title, its description or its buttons."
     },
     {
       "name": "pressed",
