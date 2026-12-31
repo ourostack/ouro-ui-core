@@ -116,7 +116,7 @@
     "theme.same-tree"
   ],
   "accessibility": {
-    "name": "Its title; a pressable row is described by its description too.",
+    "name": "Its title; a pressable row is described by its description too. Words in its content are not part of its name, and may be beside the button instead of inside it.",
     "keyboard": "A pressable row is one tab stop; Enter and Space press it. Controls in its content, then in its actions, are their own tab stops, and pressing one never presses the row. A tap on anything else in the content presses the row.",
     "web": "A <div> (or li, article); with href the title's link stretches over the row.",
     "apple": "With onPress, one button named by its title, with its description as its value; what is in its content and actions stays its own: controls are pressed alone, and words are read after the row.",
