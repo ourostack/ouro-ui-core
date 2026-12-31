@@ -354,7 +354,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     events: {
       refresh: { description: "A person asked for what's new." },
       more: { description: "A person came near the end, or pressed the button there. Add what comes next, or say with more that there is none." },
-      shown: { description: "The kit brought what show names into view.", value: { part: { description: "The id it was given in show.", type: "string" } } },
+      shown: { description: "The kit is done with what show names: it is in view and marked, or the person scrolled elsewhere first.", value: { part: { description: "The id it was given in show.", type: "string" } } },
     },
   },
   "Screen.TabView": {
@@ -485,12 +485,15 @@ function firstUsable(catalog: ScreenCatalog, node: unknown): string | undefined 
   return undefined;
 }
 
-/** Whether the node with this id is here, outside anything that shows over the page. */
+/** Whether the node with this id is here and always drawn: outside what shows over the page, a swipe's buttons and what a ring opens. */
 function scrollsWith(catalog: ScreenCatalog, node: unknown, id: string): boolean {
   if (!isNode(node)) return false;
   const part = own(catalog.components, node.component);
   if (part?.covers || part?.floats) return false;
-  return node.id === id || node.children.some((c) => scrollsWith(catalog, c, id));
+  if (node.id === id) return true;
+  if (node.component === "Screen.ReactionRing") return false;
+  const hidden = (part?.buttonsOnly ?? []).flatMap((slot) => own(node.props, slot));
+  return node.children.some((c) => isNode(c) && !hidden.includes(c.id) && scrollsWith(catalog, c, id));
 }
 
 /**
@@ -516,7 +519,7 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     // It floats over the window, so inside another part it would read as that part's: a row of a list, or part of a question.
     if (n.component === "Screen.Toast" && parent !== "Screen.Page") problems.push({ path: `${at}/component`, message: "Screen.Toast shows over the whole window. Fix: put it in the Screen.Page itself, beside what the page holds." });
     const show = n.component === "Screen.Page" ? own(n.props, "show") : undefined;
-    if (typeof show === "string" && !n.children.some((c) => scrollsWith(catalog, c, show))) problems.push({ path: `${at}/props/show`, message: `show names ${JSON.stringify(show)}, which isn't something that scrolls with this page. Fix: name something in it, outside any sheet, question or toast, or leave it out.` });
+    if (typeof show === "string" && !n.children.some((c) => scrollsWith(catalog, c, show))) problems.push({ path: `${at}/props/show`, message: `show names ${JSON.stringify(show)}, which isn't something this page always shows. Fix: name something in it, outside any sheet, question, toast, swipe or ring, or leave it out.` });
     if (n.component === "Screen.TabView") problems.push(...tabProblems(n.children, n.props.current, at));
     if (n.component === "Screen.Tab" && n.children.length > 1) problems.push({ path: `${at}/children`, message: `Screen.Tab shows one page, and this has ${n.children.length}. Fix: give it one.` });
     if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && (tree.component === "Screen.Page" || tree.component === "Screen.TabView")) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
@@ -759,7 +762,7 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     const cover = topCover(catalog, tree);
     // Tabs that were free when the person chose one stay chosen, though a sheet has opened on the page they left.
     const wasFree = node.component === "Screen.TabView" && topCover(catalog, drawn) === undefined;
-    // The kit reports it; nobody pressed anything. Refused, the page would show the same thing again once the sheet had gone.
+    // The kit reports it; nobody pressed anything. Refused, the app would keep asking for what the person has seen.
     const reports = node.component === "Screen.Page" && event.event === "shown";
     if (cover && !path.includes(cover) && !wasFree && !part!.floats && !reports) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
     const isExact = (n: ComposedNode): boolean => own(catalog.components, n.component)?.exact === true || n.props.exact === true;
