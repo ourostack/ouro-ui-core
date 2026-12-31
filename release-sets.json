@@ -2,7 +2,7 @@
   "$comment": "Written by node scripts/release-sets.mts from each Ouro UI repository's newest release; never edit it. `set` is the release set when every part of every kit meets one core line, else null, and `behind` lists what keeps it from existing.",
   "kits": {
     "web": {
-      "tag": "v1.3.1487",
+      "tag": "v1.3.1488",
       "core": {
         "tokens": "v1.18.13",
         "tree": "v1.18.12",
