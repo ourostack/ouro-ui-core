@@ -96,7 +96,7 @@
         { "do": "layout", "target": "split", "expect": { "text": "top", "rows": "row-1" } },
         { "do": "scroll-text", "target": "middle", "expect": { "text": "middle" } },
         { "do": "scroll-rows", "target": "row-20", "expect": { "rows": "row-20" } },
-        { "do": "next", "expect": { "text": "top", "rows": "row-1" } },
+        { "do": "next", "expect": { "layout": "split", "text": "top", "rows": "row-1" } },
         { "do": "layout", "target": "single", "expect": { "text": "top" } }
       ]
     },
@@ -108,7 +108,7 @@
         { "do": "scroll-text", "target": "middle", "expect": { "text": "middle" } },
         { "do": "scroll-rows", "target": "row-20", "expect": { "rows": "row-20" } },
         { "do": "leave", "expect": { "page": "closed" } },
-        { "do": "open", "expect": { "text": "top", "rows": "row-1" } }
+        { "do": "open", "expect": { "layout": "split", "text": "top", "rows": "row-1" } }
       ]
     },
     {
@@ -116,7 +116,7 @@
       "why": "a new step opened on one page also starts at the top after splitting",
       "steps": [
         { "do": "scroll-text", "target": "middle", "expect": { "text": "middle" } },
-        { "do": "next", "expect": { "text": "top" } },
+        { "do": "next", "expect": { "layout": "single", "text": "top" } },
         { "do": "layout", "target": "split", "expect": { "text": "top", "rows": "row-1" } }
       ]
     }

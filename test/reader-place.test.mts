@@ -14,6 +14,9 @@ test("reader-place cases have distinct names and observable results", () => {
   assert.equal(new Set(vector.cases.map((c) => c.id)).size, vector.cases.length);
   for (const c of vector.cases) {
     assert.ok(c.steps.length, c.id);
+    let layout = "single";
+    let open = true;
+    const anchors = new Set<string>();
     for (const step of c.steps) {
       const targets: Record<string, (string | undefined)[]> = {
         "scroll-text": ["middle", "late", "near-end", "top"],
@@ -25,6 +28,17 @@ test("reader-place cases have distinct names and observable results", () => {
         open: [undefined],
       };
       assert.ok(targets[step.do]?.includes(step.target), `${c.id}: ${step.do} ${step.target}`);
+      if (step.do === "open") {
+        assert.equal(open, false, c.id);
+        open = true;
+      } else {
+        assert.equal(open, true, c.id);
+      }
+      if (step.do === "leave") open = false;
+      if (step.do === "layout") layout = step.target!;
+      if (step.do === "bounce") assert.notEqual(layout, "single", c.id);
+      if (step.do === "scroll-text" && step.target !== "top") anchors.add(step.target!);
+      if (step.do === "next") anchors.clear();
       assert.ok(step.expect && Object.keys(step.expect).length, c.id);
       for (const [key, value] of Object.entries(step.expect)) {
         const values: Record<string, string[]> = {
@@ -32,8 +46,14 @@ test("reader-place cases have distinct names and observable results", () => {
           rows: ["row-1", "row-20", "row-30"],
           single: ["row-20", "row-30"],
           page: ["closed"],
+          layout: ["single", "split", "fit"],
         };
         assert.ok(values[key]?.includes(value), `${c.id}: ${key} ${value}`);
+        if (key === "text" && !["top", "all"].includes(value)) assert.ok(anchors.has(value), `${c.id}: ${value} not recorded`);
+        if (key === "rows") assert.notEqual(layout, "single", c.id);
+        if (key === "single") assert.equal(layout, "single", c.id);
+        if (key === "layout") assert.equal(value, layout, c.id);
+        if (key === "page") assert.equal(open, false, c.id);
       }
     }
   }
@@ -57,12 +77,12 @@ test("the shared cases cover the reader's place through layout and page changes"
   ]);
   assert.deepEqual(steps("top").at(-1), { do: "layout", target: "split", expect: { text: "top" } });
   assert.deepEqual(steps("next-step").slice(-2), [
-    { do: "next", expect: { text: "top", rows: "row-1" } },
+    { do: "next", expect: { layout: "split", text: "top", rows: "row-1" } },
     { do: "layout", target: "single", expect: { text: "top" } },
   ]);
-  assert.deepEqual(steps("reopen").at(-1), { do: "open", expect: { text: "top", rows: "row-1" } });
+  assert.deepEqual(steps("reopen").at(-1), { do: "open", expect: { layout: "split", text: "top", rows: "row-1" } });
   assert.deepEqual(steps("next-step-single").slice(-2), [
-    { do: "next", expect: { text: "top" } },
+    { do: "next", expect: { layout: "single", text: "top" } },
     { do: "layout", target: "split", expect: { text: "top", rows: "row-1" } },
   ]);
 });
