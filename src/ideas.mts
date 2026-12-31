@@ -608,11 +608,11 @@ export function runIdeasCase({ do: what, with: given }: Pick<IdeasCase, "do" | "
       }
       return {
         open: page.open,
-        yours: page.yours.map(({ id, words, state, given, answer, line, drawing, spot, unseen, update, canChange }) => ({
-          id, words, state, given, answer: answer ?? null, line: line ?? null, drawing: drawn(drawing), spot: spot ?? null, unseen, update, canChange,
+        yours: page.yours.map(({ id, words, state, given, answer, line, drawing, spot, unseen, update, canChange, ...extra }) => ({
+          id, words, state, given, answer: answer ?? null, line: line ?? null, drawing: drawn(drawing), spot: spot ?? null, unseen, update, canChange, ...extra,
         })),
-        others: page.others.map(({ id, words, place, answer, line, drawing, wanted, count, canReport, spot, unseen, update }) => ({
-          id, words: words ?? null, place, answer: answer ?? null, line: line ?? null, drawing: drawn(drawing), wanted, count: count ?? null, canReport, spot: spot ?? null, unseen, update,
+        others: page.others.map(({ id, words, place, answer, line, drawing, wanted, count, canReport, spot, unseen, update, ...extra }) => ({
+          id, words: words ?? null, place, answer: answer ?? null, line: line ?? null, drawing: drawn(drawing), wanted, count: count ?? null, canReport, spot: spot ?? null, unseen, update, ...extra,
         })),
         new: page.new ?? null,
         readBy: page.readBy ?? null,

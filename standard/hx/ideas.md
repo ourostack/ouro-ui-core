@@ -6,6 +6,12 @@ The idea board is a screen any app can put in, where the people who use the app 
 
 An app gives the board its name and a few calls to the app's own service: get the page, send an idea, answer a question about one, change its words, take one down, take everything back, want one, report one, and say what the person has seen. It can also give the address or bytes of a drawing by its name. A kit never takes a picture from the page of ideas itself, so nothing on the page can make the board call somewhere else: without that call, a drawing's words show in its place. The board stores nothing and calls nothing else. An app that gives none of this has no board: its row doesn't show, and no request is made.
 
+The first reply to a call can be lost, so the app's service makes each one safe to run twice:
+
+- **A send with an id it already has** gives back that idea, and makes no second one.
+- **A take-down of an idea that hasn't arrived** succeeds, and the idea stays down if it arrives later. Otherwise a slow send could bring back a picture the person took off.
+- **A refusal is told apart from a call that failed.** After a refusal the board knows the service said no. After anything else it treats the call as one that may have arrived.
+
 ## The screens
 
 - **The row**, where the app's settings or menu are, says "Got an idea?". When there is news it says what, such as "There's an answer". It has a dot only while something the person sent or wanted has news they haven't seen, so a question they saw and left unanswered is still named, without the dot. Pressing it goes back to words they were changing, or else to the first question for them, or else to the place of the finished idea it names, when the app can go there. Otherwise it opens the board. Nothing opens until the person presses.
@@ -32,7 +38,7 @@ What it shows:
 
 What it does with a page:
 
-- **A page from a newer service is read for what this version knows.** A missing or null field takes its default. An idea with an unknown state, or a field of the wrong kind, is left out, never guessed at. A drawing, a new thing or a list of readers that can't be read is left out by itself. A page whose `open`, `yours` or `others` is of the wrong kind is no page. The board says it didn't load and offers to try again, unless it already has a page, which it then keeps showing.
+- **A page from a newer service is read for what this version knows.** A missing or null field takes its default. A field it doesn't know is dropped, so a sender's name never reaches a screen or an agent. An idea with an unknown state, or a field of the wrong kind, is left out, never guessed at. A drawing, a new thing or a list of readers that can't be read is left out by itself. A page whose `open`, `yours` or `others` is of the wrong kind is no page. The board says it didn't load and offers to try again, unless it already has a page, which it then keeps showing.
 - **What the person has seen is told in the state the service sent**, not the one the board shows for it. Showing the board tells it for every idea with news, whether or not the person wanted it.
 
 What the buttons do:
