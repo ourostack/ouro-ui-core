@@ -161,6 +161,20 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       close: { description: "A person closed it: dragged it away, or used the close button, Escape, the system's back or a press outside. It has gone from the window, so leave it out of the next tree. It stays closed until this is answered or refused, whatever trees arrive. After that, a tree that still holds it brings it back." },
     },
   },
+  "Screen.EmojiPicker": {
+    description: "Every emoji the platform has, over the screen, for choosing one. Each platform shows its own picker. It takes no space where it is in the tree, nor a gap or a line. Leave it out of the tree to close it.",
+    namedBy: "label",
+    covers: true,
+    alsoSpoken: ["closeLabel"],
+    props: {
+      label: { description: "What the emoji is for, such as Add a reaction. It names the picker and is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
+      closeLabel: { description: "The close button's spoken name, when Close isn't right.", type: { kind: "string" } },
+    },
+    events: {
+      pick: { description: "A person chose an emoji. The picker has gone, so leave it out of the next tree.", value: { emoji: { description: "The one emoji they chose, as text, in the skin tone they chose it in.", type: "string" } } },
+      close: { description: "A person closed it without choosing. It has gone, so leave it out of the next tree." },
+    },
+  },
   "Screen.Toast": {
     description: "A short message over the app that says what just happened, is read out once and goes by itself, with one button at most, such as Undo. It goes in the page itself and takes no space there. In a later tree it does nothing unless it has changed, and then it shows again. Leaving it out takes it away, so when a tab's page is left out, move a live one to the page that is showing.",
     namedBy: "message",

@@ -1,0 +1,158 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "emoji-picker",
+  "version": "1.0.0",
+  "summary": "Every emoji the platform has, for choosing one.",
+  "role": "group",
+  "properties": [
+    {
+      "name": "label",
+      "type": "string",
+      "required": true,
+      "description": "What the emoji is for, such as Add a reaction. It names the picker and is only spoken."
+    },
+    {
+      "name": "closeLabel",
+      "type": "string",
+      "default": "Close",
+      "description": "The close button's spoken name."
+    }
+  ],
+  "slots": [],
+  "events": [
+    {
+      "name": "pick",
+      "description": "The person chose an emoji, and the picker closed. It sends no close. Whatever isn't one emoji, such as a sticker or two at once, is left alone: the picker stays open and sends nothing.",
+      "value": {
+        "emoji": {
+          "type": "string",
+          "description": "The one emoji they chose, as text, in the skin tone they chose it in."
+        }
+      }
+    },
+    {
+      "name": "close",
+      "description": "The person closed it without choosing: with the close button, Escape, the system's back or a press outside."
+    }
+  ],
+  "states": [
+    {
+      "name": "rest",
+      "description": "Open. The emoji are the platform's whole set in its own order, with its own groups, skin tones and search where it has them. The kit brings them, so the app passes none, and each has a name in the person's language."
+    },
+    {
+      "name": "focused",
+      "description": "The emoji the keyboard or assistive technology is on has a focus ring, and its name is spoken."
+    },
+    {
+      "name": "pressed",
+      "description": "An emoji and the close button scale to the press scale, never under reduced motion."
+    }
+  ],
+  "tokens": {
+    "surface": "popover",
+    "group": "muted-foreground",
+    "focus": "ring",
+    "close": "muted-foreground",
+    "edge": "border"
+  },
+  "metrics": {
+    "cornerRadius": 16,
+    "emojiTarget": 44,
+    "closeTarget": 44
+  },
+  "claims": [
+    "contrast.text",
+    "dismiss.reachable",
+    "focus.order",
+    "focus.returns",
+    "keyboard.operable",
+    "motion.reduced",
+    "name.spoken",
+    "name.well-formed",
+    "target.touch",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "Its label. Each emoji is a button with the platform's name for it.",
+    "keyboard": "Focus starts in the picker and stays there, except that Tab also reaches a toast that is showing. The platform's own picker decides how the arrow keys and Tab go through the emoji, so the cases leave those stops out. Tab reaches the close button after them, and Escape closes it. When it closes, focus goes back to what opened it.",
+    "web": "A role=\"dialog\" named by its label, aria-modal. The emoji are in a grid the arrow keys move through, one tab stop in all.",
+    "apple": "A container named by its label, over the system's emoji keyboard on iPhone and iPad, or the system's character panel on the Mac.",
+    "windows": "UI Automation ControlType.Pane named by its label, with a Close button.",
+    "android": "A node with a pane title from its label, over AndroidX's EmojiPickerView, and a Close button with the dismiss action."
+  },
+  "cases": [
+    {
+      "id": "add-a-reaction",
+      "props": {
+        "label": "Add a reaction"
+      },
+      "person": "The platform's own emoji, over the screen, with a button to close them.",
+      "agent": {
+        "role": "group",
+        "name": "Add a reaction",
+        "focusable": false,
+        "children": [
+          {
+            "role": "button",
+            "name": "Close"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Close"
+        }
+      ]
+    },
+    {
+      "id": "in-french",
+      "props": {
+        "label": "Ajouter une réaction",
+        "closeLabel": "Fermer"
+      },
+      "person": "The same, with its name and close button in French.",
+      "agent": {
+        "role": "group",
+        "name": "Ajouter une réaction",
+        "focusable": false,
+        "children": [
+          {
+            "role": "button",
+            "name": "Fermer"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Fermer"
+        }
+      ]
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "EmojiPicker (registry/ouro/components/ouro/emoji-picker)",
+      "deviations": [
+        "The app passes the emoji in categories today. It is to bring the whole Unicode set itself, with names in the page's language, fetched when it first opens.",
+        "It opens beside a trigger from 640 pixels and as a bottom sheet below. From a tree it has no trigger, so it opens beside what had focus."
+      ]
+    },
+    "apple": {
+      "type": "OuroEmojiPicker (not yet built)",
+      "deviations": [
+        "iOS gives apps no emoji picker, so it opens the emoji keyboard, with the close button in a bar over it. Genmoji and stickers show there too, and choosing one does nothing.",
+        "Someone who has removed the emoji keyboard gets the keyboard they have, with a line that says how to add it."
+      ]
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroEmojiPicker (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroEmojiPicker (not yet built)"
+    }
+  }
+}
