@@ -104,6 +104,7 @@
       "appliesTo": [
         "button",
         "sheet",
+        "toast",
         "badge",
         "card",
         "item",

@@ -38,6 +38,8 @@ export interface ScreenPart extends ComponentSpec {
   namedBy?: string;
   /** While it is in the tree, everything outside it is behind it, as behind a sheet. The last one in the tree is on top. */
   covers?: boolean;
+  /** It shows over the whole window, above whatever covers it, so what a person does to it counts there too. */
+  floats?: boolean;
   /** What a person does to it, or to anything in it, counts only while it is just as they saw it, as for a confirm question. A node's own `exact` prop asks for the same. */
   exact?: boolean;
   /** Its `string` and `strings` props that say which of its children go in a place of their own, by id. The rest are its content. */
@@ -138,6 +140,24 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     events: {
       confirm: { description: "A person said yes. Leave the question out of the next tree, or set busy until it is done." },
       close: { description: "A person said no, with Cancel, Escape or the system's back. It counts even when the question has changed since they saw it." },
+    },
+  },
+  "Screen.Toast": {
+    description: "A short message over the app that says what just happened, is read out once and goes by itself, with one button at most, such as Undo. It goes in the page itself and takes no space there. Each id shows once, until its words change or a tree leaves it out.",
+    namedBy: "message",
+    floats: true,
+    exact: true,
+    alsoSpoken: ["actionLabel", "closeLabel"],
+    props: {
+      message: { description: "What happened, in a few words, such as Recipe saved.", required: true, type: { kind: "string" } },
+      description: { description: "A second line under the message.", type: { kind: "string" } },
+      tone: { description: "The colour role of its icon; secondary has none. A destructive one interrupts a screen reader.", type: { kind: "enum", values: ["primary", "secondary", "destructive", "success", "warning"], default: "secondary" } },
+      actionLabel: { description: "The words on its one button, a short verb, such as Undo. With one, it stays until a person dismisses it.", type: { kind: "string" } },
+      closeLabel: { description: "The spoken name of the button that dismisses it, when Dismiss isn't right.", type: { kind: "string" } },
+    },
+    events: {
+      action: { description: "A person pressed its button. It has gone, so leave it out of the next tree." },
+      close: { description: "It went: a person dismissed it, or its time ran out. Leave it out of the next tree." },
     },
   },
   "Screen.SwipeActions": {
@@ -347,6 +367,8 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     if (n.component === "Screen.Page" && at !== "" && parent !== "Screen.Tab") problems.push({ path: `${at}/component`, message: "Screen.Page is a whole screen, so it holds the others. Fix: make it the root, or a tab's page." });
     if (n.component === "Screen.TabView" && at !== "") problems.push({ path: `${at}/component`, message: "Screen.TabView is an app's whole window, so it holds the others. Fix: make it the root." });
     if (n.component === "Screen.Tab" && parent !== "Screen.TabView") problems.push({ path: `${at}/component`, message: "Screen.Tab is one tab of a Screen.TabView. Fix: put it in one." });
+    // It floats over the window, so inside another part it would read as that part's: a row of a list, or part of a question.
+    if (n.component === "Screen.Toast" && parent !== "Screen.Page") problems.push({ path: `${at}/component`, message: "Screen.Toast shows over the whole window. Fix: put it in the Screen.Page itself, beside what the page holds." });
     if (n.component === "Screen.TabView") problems.push(...tabProblems(n.children, n.props.current, at));
     if (n.component === "Screen.Tab" && n.children.length > 1) problems.push({ path: `${at}/children`, message: `Screen.Tab shows one page, and this has ${n.children.length}. Fix: give it one.` });
     if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && (tree.component === "Screen.Page" || tree.component === "Screen.TabView")) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
@@ -567,13 +589,14 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     if (node.props.disabled === true) return no("/id", `${JSON.stringify(event.id)} is disabled.`);
     if (node.component === "Screen.Button" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
     if (node.component === "Screen.ConfirmDialog" && event.event === "confirm" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
+    if (node.component === "Screen.Toast" && event.event === "action" && node.props.actionLabel === undefined) return no("/id", `${JSON.stringify(event.id)} has no button.`);
     if (node.component === "Screen.Item" && node.props.pressable !== true) return no("/id", `${JSON.stringify(event.id)} isn't pressable.`);
     if (node.component === "Screen.Page" && node.props.refreshable !== true) return no("/id", `${JSON.stringify(event.id)} isn't refreshable.`);
     if (node.component === "Screen.Page" && node.props.refreshing === true) return no("/id", `${JSON.stringify(event.id)} is refreshing.`);
     const cover = topCover(catalog, tree);
     // Tabs that were free when the person chose one stay chosen, though a sheet has opened on the page they left.
     const wasFree = node.component === "Screen.TabView" && topCover(catalog, drawn) === undefined;
-    if (cover && !path.includes(cover) && !wasFree) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
+    if (cover && !path.includes(cover) && !wasFree && !part!.floats) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
     const isExact = (n: ComposedNode): boolean => own(catalog.components, n.component)?.exact === true || n.props.exact === true;
     const before = pathTo(drawn, event.id);
     if (before.at(-1)?.component !== node.component) return no("/id", `${JSON.stringify(event.id)} wasn't on the screen the person acted on.`);
