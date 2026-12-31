@@ -28,7 +28,8 @@ export async function lookThemes(release: string): Promise<LookThemes> {
   for (const theme of THEMES) {
     const tokens = await resolve(await layered(theme));
     const hex = (id: string, mode: "light" | "dark") => rgbaToHex(dtcgToRgba(tokens.get(id)![mode] as DtcgColor));
-    const seen = (mode: "light" | "dark") => ({ background: hex("background", mode), primary: hex("primary", mode) });
+    // Cookbook's main button is its own `sj-action`, as Apple's kit reads it too (OuroTheme.action).
+    const seen = (mode: "light" | "dark") => ({ background: hex("background", mode), primary: hex("primary", mode), ...(tokens.has("sj-action") ? { action: hex("sj-action", mode) } : {}) });
     themes[theme] = { css: setIn(web.get(`web/themes/${theme}.css`)!), seen: { light: seen("light"), dark: seen("dark") } };
   }
   return { release, colors: APPLE_COLORS, themes };

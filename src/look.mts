@@ -19,8 +19,8 @@ export interface LookThemes {
   themes: Record<string, {
     /** What the theme's stylesheet sets on the web. */
     css: Modes<Record<string, string>>;
-    /** The two colours a picture is read for. */
-    seen: Modes<{ background: string; primary: string }>;
+    /** What a picture is read for: the page's colour and the main button's. `action` is the button's where it isn't the primary. */
+    seen: Modes<{ background: string; primary: string; action?: string }>;
   }>;
 }
 
@@ -61,6 +61,7 @@ export function readLook(text: string, built: LookThemes = BUILT): Look {
     return given as Record<string, string>;
   };
   const [light, dark] = [colors("light"), colors("dark")];
+  if (light.primary && built.themes[file.theme as string]?.seen.light.action) wrong.push(`${file.theme}'s main button has a colour that isn't its "primary", so a look can't change it. Fix: start from another theme.`);
   // A colour changed in one mode alone would leave the theme's own beside it in the other.
   for (const [mode, has, other] of [["dark", dark, light], ["light", light, dark]] as const) {
     for (const name of Object.keys(other)) if (!(name in has)) wrong.push(`"${name}" has no ${mode} colour. Fix: give it one in both.`);
@@ -97,13 +98,18 @@ export function webLook(look: Look, built: LookThemes = BUILT): string {
   const generic = /^(?:-apple-system|BlinkMacSystemFont|(?:ui-)?(?:sans-serif|serif|monospace|rounded)|system-ui|cursive)$/;
   const shape = {
     ...(look.radius === undefined ? {} : { "--radius": `${look.radius / 16}rem` }),
-    ...(look.controlRadius === undefined ? {} : { "--ouro-control-radius": `${look.controlRadius}px` }),
+    ...(look.controlRadius === undefined ? {} : {
+      "--ouro-control-radius": `${look.controlRadius}px`,
+      // A capsule's corner, as Cookbook draws it. No control is 200 pixels tall.
+      ...(look.controlRadius >= 100 ? { "--ouro-control-corner-shape": "superellipse(1.05)" } : {}),
+    }),
     ...(look.heading === undefined ? {} : { "--font-heading": look.heading.map((f) => (generic.test(f) ? f : `"${f}"`)).join(", ") }),
   };
   const block = (selector: string, values: Record<string, string>) => `${selector} {\n${Object.entries(values).map(([name, value]) => `  ${name}: ${value};\n`).join("")}}\n`;
-  const light: Record<string, string> = { ...css.light, ...own("light"), ...shape };
   // Fontsource's variable fonts, which `shadcn init` installs, are called "Geist Variable" and so on.
-  light["--font-heading"] = light["--font-heading"]!.replace(/"([^"]+)"/g, (all, name: string) => (name.endsWith(" Variable") ? all : `"${name} Variable", ${all}`));
+  const fontsource = (value: string) => value.replace(/"([^"]+)"/g, (all, name: string) => (name.endsWith(" Variable") ? all : `"${name} Variable", ${all}`));
+  // A theme may set its corners and fonts in both modes, so the app's go in both.
+  const values = (mode: "light" | "dark") => Object.fromEntries(Object.entries({ ...css[mode], ...own(mode), ...shape }).map(([name, value]) => [name, name.startsWith("--font-") ? fontsource(value) : value]));
   return `/* ${made(built)} */
 
 @theme inline {
@@ -111,8 +117,8 @@ export function webLook(look: Look, built: LookThemes = BUILT): string {
 }
 
 /* Each selector is doubled so that the look wins over the starter colours \`shadcn init\` leaves in the app's own stylesheet. */
-${block(":root:root", light)}
-${block(".dark.dark", { ...css.dark, ...own("dark") })}`;
+${block(":root:root", values("light"))}
+${block(".dark.dark", values("dark"))}`;
 }
 
 /** `OuroTheme.app`, for `.ouroTheme(.app)`. */
@@ -214,35 +220,39 @@ export function colorsIn(png: Uint8Array): { size: number; counts: Map<number, n
 
 const hexOf = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
 
-/** How much of a picture is a colour. A phone's screenshot can be a step or two out. */
-function share({ size, counts }: ReturnType<typeof colorsIn>, hex: string): number {
-  const want = parseInt(hex.slice(1), 16);
-  let found = 0;
-  for (const [color, count] of counts) {
-    if ([16, 8, 0].every((shift) => Math.abs(((color >> shift) & 255) - ((want >> shift) & 255)) <= 3)) found += count;
-  }
-  return found / size;
-}
+/** Whether two colours are the same. A phone's screenshot can be a step or two out. */
+const same = (a: number, b: number) => [16, 8, 0].every((shift) => Math.abs(((a >> shift) & 255) - ((b >> shift) & 255)) <= 3);
+const number = (hex: string) => parseInt(hex.slice(1), 16);
 
-/** Where pictures of the app don't show its look. Each needs something in the main colour on it, such as a button. */
+/** Where pictures of the app don't show its look. Each is mostly page, and one in light and one in dark has a main button at rest: a held or hovered one is another shade. */
 export function unseen(look: Look, pictures: { name: string; png: Uint8Array }[], built: LookThemes = BUILT): string[] {
   const wrong: string[] = [];
-  const modes = new Set<string>();
+  const shown = { light: [] as string[], dark: [] as string[] };
+  const buttons = new Set<string>();
+  const colors = (mode: "light" | "dark") => ({ ...built.themes[look.theme]!.seen[mode], ...look[mode] });
+  const button = (mode: "light" | "dark") => [colors(mode).action, colors(mode).primary].filter((c) => c !== undefined);
   for (const { name, png } of pictures) {
-    const read = colorsIn(png);
-    const colors = (mode: "light" | "dark") => ({ ...built.themes[look.theme]!.seen[mode], ...look[mode] });
-    const page = { light: share(read, colors("light").background), dark: share(read, colors("dark").background) };
-    const mode = page.dark > page.light ? "dark" : "light";
-    const most = [...read.counts].sort((a, b) => b[1] - a[1]).map(([color]) => hexOf(color));
-    if (page[mode] < 0.02) {
-      wrong.push(`${name}: its page is ${most[0]}. The look's is ${colors("light").background} in light and ${colors("dark").background} in dark.`);
+    let read: ReturnType<typeof colorsIn>;
+    try {
+      read = colorsIn(png);
+    } catch (error) {
+      wrong.push(`${name} ${(error as Error).message}.`);
       continue;
     }
-    modes.add(mode);
-    const { primary } = colors(mode);
-    if (share(read, primary) < 0.0005) wrong.push(`${name}: the look's main colour in ${mode}, ${primary}, isn't in it. After the page, what it has most of is ${most.slice(1, 4).join(", ")}.`);
+    const most = [...read.counts].sort((a, b) => b[1] - a[1]).map(([color]) => color);
+    const mode = (["light", "dark"] as const).find((mode) => same(most[0] ?? 0, number(colors(mode).background)));
+    if (!mode) {
+      wrong.push(`${name}: its page is ${hexOf(most[0] ?? 0)}. The look's is ${colors("light").background} in light and ${colors("dark").background} in dark.`);
+      continue;
+    }
+    const drawn = [...read.counts].reduce((sum, [color, count]) => sum + (button(mode).some((hex) => same(color, number(hex))) ? count : 0), 0);
+    if (drawn >= read.size * 0.0005) buttons.add(mode);
+    shown[mode].push(`${name}: after the page, what it has most of is ${most.slice(1, 4).map(hexOf).join(", ")}.`);
   }
-  for (const mode of ["light", "dark"]) if (!wrong.length && !modes.has(mode)) wrong.push(`None of the pictures is ${mode}. Fix: give one of each.`);
+  for (const mode of ["light", "dark"] as const) {
+    if (shown[mode].length && !buttons.has(mode)) wrong.push(`The main button's colour in ${mode}, ${button(mode).join(" or ")}, isn't in any of these:`, ...shown[mode]);
+    if (!shown[mode].length && !wrong.length) wrong.push(`None of the pictures is ${mode}. Fix: give one of each.`);
+  }
   return wrong;
 }
 
@@ -280,8 +290,8 @@ function run([command, file, ...rest]: string[]): void {
   write("--web", () => webLook(look));
   write("--swift", () => swiftLook(look));
   write("--kotlin", () => kotlinLook(look, to.get("--package")!));
-  if (to.has("--kotlin") && (look.heading || look.controlRadius !== undefined)) {
-    console.error("Android has no heading font or control corners of an app's own yet, so its look leaves those out.");
+  if (to.has("--kotlin") && (look.heading || look.controlRadius !== undefined || look.theme !== "pearl")) {
+    console.error("Android draws headings in the system's font and controls with the look's radius for now, whatever else the look says.");
   }
 }
 

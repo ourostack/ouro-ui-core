@@ -22,14 +22,17 @@ The first page made this way was Pearl on the phones and grey with smaller corne
   "radius": 20,
   "control-radius": 9999,
   "font-heading": ["Avenir Next", "ui-rounded", "system-ui"],
-  "light": { "background": "#fcf5eb", "primary": "#71421d", "primary-foreground": "#fcf5eb" },
-  "dark": { "background": "#1e140e", "primary": "#d9a272", "primary-foreground": "#24160d" }
+  "light": { "background": "#fcf5eb", "card": "#fffaf3", "primary": "#71421d", "primary-foreground": "#fcf5eb" },
+  "dark": { "background": "#1e140e", "card": "#2a1c13", "primary": "#d9a272", "primary-foreground": "#24160d" }
 }
 ```
 
+- Whatever it doesn't list stays the theme's, borders and quiet text included, so read through those too.
 - Colours have the names shadcn's variables have, without `--`, and each is given for light and for dark.
-- `radius` and `control-radius` are in pixels, points and dp. A control radius of half a control's height or more makes it a capsule.
-- `font-heading` names fonts, the one to try first at the front. The app still has to ship them. Body text keeps each platform's own font.
+- `radius` and `control-radius` are in pixels, points and dp. A control radius of 100 or more makes every control a capsule.
+- `font-heading` names fonts, the one to try first at the front. Body text keeps each platform's own font.
+- The app ships the fonts itself, a named theme's heading font included. On the web, Fontsource's variable packages have the names it looks for.
+- Cookbook's main button has a colour that isn't its `primary`, so a look that starts from Cookbook can't change `primary`.
 
 ## Making each platform's theme
 
@@ -47,9 +50,13 @@ node ouro-look.mts write look.json --kotlin android/app/src/main/kotlin/com/exam
 | Apple | `.ouroTheme(.app)` on the root |
 | Android | `OuroTheme(AppLook) { … }` round the content |
 
-Leave what it makes out of git, as you would any build's output. A platform that skips the step then doesn't build, because its look isn't there.
+Run it from the script that already builds each platform, before the build: on the web, `"build": "node ouro-look.mts write ../look.json --web src/look.css && vite build"`. Leave what it makes out of git, as you would any build's output. A platform that skips the step then doesn't build, because its look isn't there.
 
-Android draws the colours and `radius`. It has no heading font or control corners of an app's own yet, and the command says so when a look sets them. Windows isn't made yet.
+The web follows the `dark` class, as shadcn does, so the page has to set that from the system's setting. The phones follow the system by themselves.
+
+The web's values come from this release of core, and the phones' from the release their kit was built with, so take updates to all of them together.
+
+Android draws the colours and `radius`. It has no heading fonts or control corners yet, and the command says so. Windows isn't made yet.
 
 ## Seeing it
 
@@ -59,7 +66,7 @@ After a platform takes its pictures, in light and in dark:
 node ouro-look.mts seen look.json web/pictures/*.png
 ```
 
-It fails when a picture's page isn't the look's background, when the look's `primary` is nowhere in it, or when none of them is light or none is dark. So give it a screen with something in the main colour, such as a button. It reads two colours, because everything else comes from the same file. It doesn't compare layout, fonts or corners: people and [the same-screen reading](same-screen.md) do that.
+It fails when the colour a picture has most of isn't the look's `background`, when no light one or no dark one has the main button's colour in it, or when they're all one or the other. So give it screens that are mostly page, one of each with a main button that nobody is pressing or pointing at. It reads those two colours because everything else comes from the same file. It doesn't compare layout, fonts or corners: a person, or [the same-screen reading](same-screen.md), does that.
 
 ## Prior art
 

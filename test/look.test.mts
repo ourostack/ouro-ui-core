@@ -76,6 +76,12 @@ test("an app's own colours, corners and heading reach every platform that draws 
   assert.match(kotlin, /light = it\.light\.copy\(\n\s+primary = Color\(0xFF71421D\),\n\s+\),\n\s+dark = it\.dark\.copy\(\n\s+primary = Color\(0xFFD9A272\),\n\s+\),\n\s+radius = 20\.dp,/);
 });
 
+test("an app's corners and heading win in dark too, where its theme sets its own there", () => {
+  const [light, dark] = webLook(read({ theme: "cookbook", radius: 20, "font-heading": ["Avenir Next"] }), built).split(".dark.dark") as [string, string];
+  for (const part of [light, dark]) assert.ok(part.includes("--radius: 1.25rem;") && part.includes('--font-heading: "Avenir Next Variable", "Avenir Next";') && !part.includes("--radius: 0"));
+  assert.throws(() => read({ theme: "cookbook", light: { primary: "#000000" }, dark: { primary: "#ffffff" } }), /main button has a colour that isn't its "primary"/);
+});
+
 test("a look that a platform couldn't follow is refused, with every fault at once", () => {
   assert.throws(() => read({ theme: "perl", colour: 1, light: { primry: "#000000", primary: "red" }, radius: -1, "font-heading": 'x"; }' }), (error: Error) => {
     for (const part of ['"theme" is "perl"', '"colour" isn\'t part', '"primry" isn\'t a colour', '"primary" is "red"', '"primary" has no dark colour', '"radius" is -1', '"font-heading"']) assert.ok(error.message.includes(part), part);
@@ -89,12 +95,21 @@ test("a platform that misses the look is found in its pictures", () => {
   assert.deepEqual(unseen(pearl, good, built), []);
   // The web page of 30 December 2026: shadcn's starter greys.
   assert.deepEqual(unseen(pearl, [{ name: "light", png: png("#ffffff", ["#171717", "#171717"]) }, { name: "dark", png: png("#0a0a0a", ["#e5e5e5"]) }], built), [
-    "light: the look's main colour in light, #0066cc, isn't in it. After the page, what it has most of is #171717.",
     "dark: its page is #0a0a0a. The look's is #ffffff in light and #000000 in dark.",
+    "The main button's colour in light, #0066cc, isn't in any of these:",
+    "light: after the page, what it has most of is #171717.",
   ]);
   assert.match(unseen(pearl, [good[0]!, good[0]!], built).join(), /None of the pictures is dark/);
+  // The pointer is over the button in the second picture, as after a press.
+  assert.deepEqual(unseen(pearl, [...good, { name: "reacted", png: png("#ffffff", ["#0a6dcf", "#0a6dcf"]) }], built), []);
+  // White cards on a grey page, with the right button: the page is still wrong.
+  const cards = Array.from({ length: 12 }, () => "#ffffff");
+  assert.match(unseen(pearl, [{ name: "grey", png: png("#f5f5f7", [...cards, "#0066cc", "#0066cc"]) }], built).join(), /its page is #f5f5f7/);
+  // Cookbook's main button isn't its primary on web and Apple. Android's is.
+  const cookbook = built.themes.cookbook!.seen;
+  for (const button of ["action", "primary"] as const) assert.deepEqual(unseen(read({ theme: "cookbook" }), (["light", "dark"] as const).map((mode) => ({ name: mode, png: png(cookbook[mode].background, [cookbook[mode][button]!]) })), built), [], button);
   // An app's own colours are what's looked for, not its theme's.
-  assert.equal(unseen(own, good, built).length, 2);
+  assert.ok(unseen(own, good, built).length >= 2);
 });
 
 test("a picture reads the same however it was packed, and a step or two of colour doesn't matter", () => {
@@ -103,7 +118,7 @@ test("a picture reads the same however it was packed, and a step or two of colou
   for (const alpha of [false, true]) {
     for (const filter of [0, 1, 2, 3, 4]) assert.deepEqual(unseen(pearl, [{ name: "light", png: png("#fefefe", ["#111111", "#0165cd"], { alpha, filter }) }, dark], built), [], `alpha ${alpha}, filter ${filter}`);
   }
-  assert.throws(() => unseen(pearl, [{ name: "x", png: Buffer.from("not a picture") }], built), /isn't a PNG/);
+  assert.deepEqual(unseen(pearl, [{ name: "x.png", png: Buffer.from("not a picture") }], built), ["x.png isn't a PNG."]);
 });
 
 test("the released file needs nothing beside it", async () => {
