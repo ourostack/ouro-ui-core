@@ -26,7 +26,7 @@
     {
       "name": "picture",
       "type": "string",
-      "description": "A picture to show instead of the emoji, by the path it was saved under. When it's read, what counts as damaged, and how it's turned and fitted are as for picture.spec.json's file. It's in a square of metrics.picture that grows with the text."
+      "description": "A picture to show instead of the emoji, by the path it was saved under. When it's read, what counts as damaged, and how it's turned and fitted are as for picture.spec.json's file. It's in a square of metrics.picture that grows with the text. The square is there from the start. Until the picture can be shown, the emoji is in the middle of it, as big as it is without a picture."
     },
     {
       "name": "paper",
@@ -45,13 +45,14 @@
   "states": [
     {
       "name": "rest",
-      "description": "A pill as wide as what it holds and no wider than its line, with the names in small bold text after the emoji or picture. The middle of the emoji or picture is level with the first line of names. The person's own is filled with the accent; anybody else's has an edge and no fill. The corners are half its least height, so a pill of one line at the standard text size has round ends, and one that grew keeps the same corners. A picture is in the pill from the start, so the pill doesn't change size when it takes the emoji's place. It's words, not a control: nothing about it changes under a pointer or when pressed, and in a pressable row a press on it presses the row. In a row with a colour of its own, the person's is a surface and anybody else's is an outline (standard/hx/fills.md)."
+      "description": "A pill as wide as what it holds and no wider than its line, with the names in small bold text after the emoji or picture. The middle of the emoji or picture is level with the first line of names. The person's own is filled with the accent and has an edge in the colour of its words, so it still shows on a row that is hovered or pressed, whose fill is the accent too; anybody else's has a fainter edge and no fill. The corners are half its least height, 14 points at the standard text size. That gives round ends to a pill of one line with an emoji and no picture; a taller one, with a picture or more lines, keeps the same corners. The pill doesn't change size when the picture takes the emoji's place. It's words, not a control: nothing about it changes under a pointer or when pressed, and in a pressable row a press on it presses the row. In a row with a colour of its own, the person's is a surface with no edge and anybody else's is an outline (standard/hx/fills.md)."
     }
   ],
   "tokens": {
     "text": "foreground",
     "edge": "border",
     "mineFill": "accent",
+    "mineEdge": "accent-foreground",
     "mineText": "accent-foreground"
   },
   "metrics": {
@@ -70,7 +71,7 @@
     "theme.same-tree"
   ],
   "accessibility": {
-    "name": "Its label, as one element. The emoji, the picture and the names are hidden from assistive technology.",
+    "name": "Its label, as one element. The emoji, the picture and the names are hidden from assistive technology. A kit checks that the label is well formed, and doesn't compare it with the names on show: a language joins names its own way when it speaks them (\"Sam and Priya\" for \"Sam, Priya\"), and this is no control for anybody to call by what it shows.",
     "web": "A <span> whose text for screen readers is its label; what shows is aria-hidden.",
     "apple": "One element with the static text trait, named by its label; never a button.",
     "windows": "UI Automation ControlType.Text named by its label, not keyboard focusable.",
@@ -100,7 +101,7 @@
         "names": "You, Sam",
         "mine": true
       },
-      "person": "A pill filled with the accent: 🙌, then You, Sam.",
+      "person": "A pill filled with the accent, with an edge in the colour of its words: 🙌, then You, Sam.",
       "agent": {
         "role": "text",
         "name": "Raised hands from you and Sam",

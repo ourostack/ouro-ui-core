@@ -14,7 +14,7 @@ const specs = await Promise.all(names.map(read)) as ComponentSpec[];
 const validate = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors: true }).compile(schema);
 
 test("each component a platform has built or specified has a spec", () => {
-  assert.deepEqual(names, ["avatar.spec.json", "badge.spec.json", "button.spec.json", "card.spec.json", "checkbox.spec.json", "composer.spec.json", "confirm-dialog.spec.json", "conversation-list.spec.json", "description-list.spec.json", "dialog.spec.json", "drawing-pad.spec.json", "emoji-picker.spec.json", "empty.spec.json", "field.spec.json", "immersive-controls.spec.json", "item-group.spec.json", "item.spec.json", "message-list.spec.json", "message.spec.json", "page-header.spec.json", "page.spec.json", "picture.spec.json", "progress.spec.json", "reacted-by.spec.json", "reaction-bar.spec.json", "reaction-ring.spec.json", "reaction.spec.json", "reorderable.spec.json", "segmented-control.spec.json", "select.spec.json", "separator.spec.json", "sheet.spec.json", "sidebar.spec.json", "skeleton.spec.json", "spinner.spec.json", "swipe-actions.spec.json", "switch.spec.json", "sync-status.spec.json", "tab-bar.spec.json", "tab-view.spec.json", "tab.spec.json", "table.spec.json", "tabs.spec.json", "text-field.spec.json", "toast.spec.json", "update-surface.spec.json"]);
+  assert.deepEqual(names, ["avatar.spec.json", "badge.spec.json", "button.spec.json", "card.spec.json", "checkbox.spec.json", "composer.spec.json", "confirm-dialog.spec.json", "conversation-list.spec.json", "description-list.spec.json", "dialog.spec.json", "drawing-pad.spec.json", "emoji-picker.spec.json", "empty.spec.json", "field.spec.json", "immersive-controls.spec.json", "item-group.spec.json", "item.spec.json", "message-list.spec.json", "message.spec.json", "otp-field.spec.json", "page-header.spec.json", "page.spec.json", "picture.spec.json", "progress.spec.json", "reacted-by.spec.json", "reaction-bar.spec.json", "reaction-ring.spec.json", "reaction.spec.json", "reorderable.spec.json", "segmented-control.spec.json", "select.spec.json", "separator.spec.json", "sheet.spec.json", "sidebar.spec.json", "skeleton.spec.json", "spinner.spec.json", "swipe-actions.spec.json", "switch.spec.json", "sync-status.spec.json", "tab-bar.spec.json", "tab-view.spec.json", "tab.spec.json", "table.spec.json", "tabs.spec.json", "text-field.spec.json", "toast.spec.json", "update-surface.spec.json"]);
   for (const s of specs) assert.ok((HX_COMPONENTS as readonly string[]).includes(s.name), s.name);
   for (const [i, s] of specs.entries()) assert.equal(`${s.name}.spec.json`, names[i]);
 });
@@ -144,6 +144,13 @@ test("a platform whose Tab stops differ lists its own for that case and says why
   // The schema holds a platform's stops to the same shape as a case's.
   own["own-failed"] = [{ role: "heading", name: "Not sent" }];
   assert.equal(validate(message), false);
+});
+
+test("a platform may draw one text box as several with their own names, and still has to list one", () => {
+  const code = structuredClone(specs.find((s) => s.name === "otp-field")!);
+  assert.deepEqual(checkSpec(code, claims), []);
+  code.platforms!["web"]!.focusOrder!["wrong-code"] = [];
+  assert.deepEqual(checkSpec(code, claims), [`otp-field: web's focus order for case wrong-code leaves out the textbox "Six-digit code", which takes focus. Fix: list it, or mark it focusable: false if Tab passes it by.`]);
 });
 
 test("the checker holds each case's focus order to its agent tree, in the order the tree reads (focus.order)", () => {
