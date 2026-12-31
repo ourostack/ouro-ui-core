@@ -16,7 +16,7 @@ The first reply to a call can be lost, so the app's service makes each one safe 
 
 ## The screens
 
-- **The row**, where the app's settings or menu are, says "Got an idea?". When there is news it says what, such as "There's an answer". It has a dot only while something the person sent or wanted has news they haven't seen, so a question they saw and left unanswered is still named, without the dot. Pressing it goes back to words they were changing, or else to the question it names, or else to the place of the finished idea it names, when the app can go there. Otherwise it opens the board, at the newest of what they haven't seen. Nothing opens until the person presses.
+- **The row**, where the app's settings or menu are, says "Got an idea?". When there is news it says what, such as "There's an answer". It has a dot only while something the person sent or wanted has news they haven't seen, so when a question they saw and left is all there is, it is still named, without the dot. Pressing it goes back to words they were changing, or else to the question it names, or else to the place of the finished idea it names, when the app can go there. Otherwise it opens the board where the news it names is on screen, or at the top when there is none. Nothing opens until the person presses.
 - **The board** starts with a paper to write on. Under it are the person's own ideas with what came of each, then what is new, what is being built, and other people's ideas. There are no tabs and no filters.
 - **The question** comes when the app isn't sure it understood: "Is this what you meant?", with the drawing or line it has in mind. The answers stay in one place while the drawing loads, so nobody presses the wrong one. A person says yes, changes their words, or leaves it. Once a new page says the idea is no longer a question, it can't be answered again.
 - **The spot** is the place in the app where something new went in. Somebody taken there for their own idea, or one they wanted, is told so. Anybody else gets one line, "New: {name}", which counts as seen when it shows and stays until they leave.
@@ -41,7 +41,7 @@ What it shows:
 What it does with a page:
 
 - **A page from a newer service is read for what this version knows.** A missing or null field takes its default. A field it doesn't know is dropped, so a sender's name never reaches a screen or an agent. An idea with an unknown state, or a field of the wrong kind, is left out, never guessed at. A drawing, a new thing or a list of readers that can't be read is left out by itself. A page whose `open`, `yours` or `others` is of the wrong kind is no page. The board says it didn't load and offers to try again, unless it already has a page, which it then keeps showing.
-- **What the person has seen is told in the state the service sent**, not the one the board shows for it. An idea's news is told once the idea has been on screen, whether or not the person wanted it. News further down the board than they went stays news, and so does news a search is hiding.
+- **What the person has seen is told in the state the service sent**, not the one the board shows for it. An idea's news is told once the idea has been on screen, whether or not the person wanted it. A question's is told once the question itself has been on screen, with its drawing or the words in its place; its row on the board isn't enough. News further down the board than they went stays news, and so does news a search is hiding.
 
 What the buttons do:
 
