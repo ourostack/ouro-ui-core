@@ -46,6 +46,7 @@ standard/hx/components.claims.json  the same claims as data, published as dist/h
 standard/hx/behaviour.md          Ouro HX: the behaviour cases each kit replays on its Button, Switch, Select, Dialog and Sheet, with inputs from a pointer, the keyboard and assistive technology
 src/replay.mts                    the comparison of what a kit observes as it replays a case with what the case says, with its cases in standard/hx/replay.cases.json
 standard/hx/turn.md               Ouro HX: the preview rule for a ring that turns to a stop, with its cases in standard/hx/turn.cases.json
+standard/hx/reader-place.md       Ouro HX: keeping a reader's place across layouts, with shared cases
 src/turn.mts                      the import-free Turn rule
 standard/hx/look.md               Ouro HX: an app's look is chosen once, in one file every platform's theme is made from
 src/look.mts                      makes them, and checks that each platform's pictures show the look
@@ -90,6 +91,7 @@ docs/decisions/                   decision records, with their history from ouro
 - `dist/hx/components.claims.json`: Ouro HX's component claims, byte for byte, which each platform's tests prove.
 - `dist/hx/ouro-replay.mts` and `dist/hx/replay.cases.json`: Ouro HX's comparison of what a kit observes as it replays a spec's behaviour cases with what each case says, byte for byte from `src/replay.mts`, and the cases every kit's copy of it passes ([the behaviour cases](standard/hx/behaviour.md)).
 - `dist/hx/ouro-turn.mts` and `dist/hx/turn.cases.json`: the preview ring-and-turn rule and its cases ([the rule](standard/hx/turn.md)).
+- `dist/hx/reader-place.cases.json`: the shared reader-place cases ([the rule](standard/hx/reader-place.md)).
 - `dist/hx/ouro-look.mts`: writes web's CSS, Android's Kotlin and Apple's Swift from an app's one look, and checks that each platform's pictures show it ([how](standard/hx/look.md)).
 - `dist/hx/ouro-ideas.mts` and `dist/hx/ideas.cases.json`: the idea board's rule, words and cases ([the page](standard/hx/ideas.md)).
 - `dist/hx/ouro-accessible-name.mts` and `dist/hx/accessible-names.cases.json`: Ouro HX's accessible-name rule, byte for byte from `src/accessible-name.mts`, and the cases every kit's copy of it passes ([the rule](standard/hx/accessible-names.md)).

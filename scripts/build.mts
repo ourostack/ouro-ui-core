@@ -12,6 +12,7 @@
 //   dist/hx/replay.cases.json     the comparison's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/hx/ouro-turn.mts         Ouro HX's ring and turn rule, byte for byte from src/turn.mts
 //   dist/hx/turn.cases.json       the rule's cases, byte for byte from standard/hx/
+//   dist/hx/reader-place.cases.json  the reader-place cases, byte for byte from standard/hx/
 //   dist/hx/ouro-look.mts         writes each platform's theme from an app's one look, and checks its pictures: src/look.mts with every theme's values in it
 //   dist/hx/ouro-ideas.mts        Ouro HX's idea board: how it reads its page and what it says, byte for byte from src/ideas.mts
 //   dist/hx/ideas.cases.json      its words and cases, byte for byte from standard/hx/
@@ -163,6 +164,7 @@ for (const c of turnVector.cases) {
   if (differences.length) throw new Error(`standard/hx/turn.cases.json: the rule doesn't give the case "${c.why}" its expected result: ${differences.join(", ")}. Fix: the rule or the case.`);
 }
 files.set("hx/turn.cases.json", turnCases);
+files.set("hx/reader-place.cases.json", await readFile(new URL("standard/hx/reader-place.cases.json", root), "utf8"));
 files.set("hx/ouro-look.mts", await renderLook(tag));
 files.set("hx/ouro-ideas.mts", await vendored("src/ideas.mts", []));
 const ideasCases = await readFile(new URL("standard/hx/ideas.cases.json", root), "utf8");

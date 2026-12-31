@@ -11,6 +11,7 @@
   "dist/hx/replay.cases.json": "replay.cases.json",
   "dist/hx/ouro-turn.mts": "ouro-turn.mts",
   "dist/hx/turn.cases.json": "turn.cases.json",
+  "dist/hx/reader-place.cases.json": "reader-place.cases.json",
   "dist/hx/ouro-look.mts": "ouro-look.mts",
   "dist/hx/ouro-ideas.mts": "ouro-ideas.mts",
   "dist/hx/ideas.cases.json": "ideas.cases.json",

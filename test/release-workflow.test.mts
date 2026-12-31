@@ -26,7 +26,7 @@ const attestsWhatItUploads = (text: string): boolean =>
 
 test("every dist file the README names is a release asset", () => {
   assert.deepEqual(missingReadmeFiles(readme, assets), []);
-  for (const path of ["dist/hx/ouro-turn.mts", "dist/hx/turn.cases.json", "dist/actions/ouro-actions-android.mts"]) {
+  for (const path of ["dist/hx/ouro-turn.mts", "dist/hx/turn.cases.json", "dist/hx/reader-place.cases.json", "dist/actions/ouro-actions-android.mts"]) {
     const { [path]: _, ...without } = assets;
     assert.deepEqual(missingReadmeFiles(readme, without), [path]);
   }
@@ -49,6 +49,7 @@ test("the build refuses a release that leaves out, misplaces or renames any down
 });
 
 test("the release stages, attests and uploads the same files, including the zip", () => {
+  assert.match(workflow, /reader-place\.cases\.json.*standard\/hx\/reader-place\.md/);
   assert.match(workflow, /rm -rf release-assets\n\s+mkdir release-assets\n\s+\(cd dist && zip -qr "\.\.\/release-assets\/ouro-ui-core-\$GITHUB_REF_NAME-dist\.zip" \.\)\n\s+node scripts\/release-assets\.mts\n/);
   assert.ok(attestsWhatItUploads(workflow));
   for (const narrower of ["release-assets/*.mts", "release-assets/*.json"]) {
