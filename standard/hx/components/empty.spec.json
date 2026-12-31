@@ -151,7 +151,7 @@
     "web": {
       "type": "Empty (registry/ouro/components/ouro/empty)",
       "deviations": [
-        "Used on its own it draws the outline unless told not to, its heading is level 3 unless told otherwise, and icon draws a symbol in a muted circle. In a screen it is plain unless told otherwise, its heading is level 2, and the media is drawn as it is, with no circle."
+        "Used on its own it draws the outline unless told not to, its heading is level 3 unless told otherwise, and icon draws a symbol in a muted circle. Its space above and below is 40, the description is 6 under the title and the buttons 16 under that, and its words have no maximum width. In a screen it has this spec's metrics, it is plain unless told otherwise, its heading is level 2, and the media is drawn as it is, with no circle."
       ]
     },
     "apple": {
