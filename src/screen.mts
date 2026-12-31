@@ -158,7 +158,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       refreshing: { description: "What's new is on its way, whoever asked. The page can still be used, and can't be refreshed again.", type: { kind: "boolean", default: false } },
       refreshLabel: { description: "The name of the button or action that refreshes, when Refresh isn't right.", type: { kind: "string" } },
       refreshingLabel: { description: "What assistive technology says while it refreshes, when Refreshing isn't right.", type: { kind: "string" } },
-      children: { description: "What it holds, from the top down.", type: { kind: "children" } },
+      children: { description: "What it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1.", type: { kind: "children" } },
     },
     events: { refresh: { description: "A person asked for what's new." } },
   },
@@ -285,6 +285,7 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     const part = own(catalog.components, n.component);
     // It fills the window and scrolls, so inside anything else it would have no height.
     if (n.component === "Screen.Page" && at !== "") problems.push({ path: `${at}/component`, message: "Screen.Page is a whole screen, so it holds the others. Fix: make it the root." });
+    if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && tree.component === "Screen.Page") problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
     if (part?.namedBy !== undefined) {
       const words = own(n.props, part.namedBy);
       const label = own(n.props, "@label");

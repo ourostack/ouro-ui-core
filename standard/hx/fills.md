@@ -1,6 +1,6 @@
-# A row in the app's own colour
+# A row or a bar in the app's own colour
 
-An app can give a row a colour of its own: `fill` on an [Item](components/item.spec.json), one `#rrggbb` that is the same in light and dark. This page says how a kit draws everything in that row.
+An app can give a row or a page's bar a colour of its own: `fill` on an [Item](components/item.spec.json) or a [Page](components/page.spec.json), one `#rrggbb` that is the same in light and dark. This page says how a kit draws everything on it. It is written for a row; [a page's bar](#a-pages-bar) says what differs there.
 
 ## Two colours
 
@@ -27,3 +27,10 @@ Everything in the row uses only those two colours, whatever its tone:
 - A `plain` row is filled across its whole width with square corners. An `outline` row fills its box and has no border. In both, what is in the row starts 16 points in.
 - In an ItemGroup, `plain` puts filled rows edge to edge. `divided` leaves out the line above and below a filled row. `outline` clips the rows to the group's corners.
 - The button that opens a SwipeActions menu, drawn at the end of the row, belongs to the row here: its symbol and focus ring are in the words' colour, on no surface. The actions a swipe shows are behind the row and keep their own tones.
+
+## A page's bar
+
+- The title, the refresh button's symbol and the spinner in that button are in the words' colour, on no surface.
+- The colour runs on behind the status bar, whose clock and symbols are black or white like the words. There is no line under the bar.
+- The bar itself is never hovered or pressed, so it doesn't use those two shades. The refresh button follows "When something is used".
+- A spinner under the bar is on the page, so it has the theme's colours. So does everything else the page holds.

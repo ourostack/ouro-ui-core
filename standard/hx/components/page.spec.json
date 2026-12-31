@@ -9,12 +9,12 @@
       "name": "title",
       "type": "string",
       "required": true,
-      "description": "The page's name, in the middle of the bar. It is the page's one level-1 heading."
+      "description": "The page's name, in the middle of the bar. It is the page's one level-1 heading, so a Heading in the page is level 2 or 3."
     },
     {
       "name": "fill",
       "type": "string",
-      "description": "A colour of the app's own for the bar, as #rrggbb, the same in light and dark. The bar's words, symbols and spinner are black or white, whichever fillColors gives. Left out, the bar has the theme's colours."
+      "description": "A colour of the app's own for the bar, such as #6b3f1d, the same in light and dark. How the bar is drawn on it: standard/hx/fills.md. Left out, the bar has the theme's colours."
     },
     {
       "name": "layout",
@@ -24,7 +24,7 @@
         "edge"
       ],
       "default": "inset",
-      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side."
+      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, cards, images, alerts, fields and separators fill the width, and anything else keeps its own from the leading edge."
     },
     {
       "name": "refreshable",
@@ -64,19 +64,19 @@
   "states": [
     {
       "name": "rest",
-      "description": "The page fills the window. The bar stays at the top while what is under it scrolls, and its colour also fills the space behind the status bar, a notch and a title bar; the clock and the other status symbols are in the bar's words' colour, black or white. A title too long for its line wraps and the bar grows; it is never cut short. The words clear every unsafe area, and so do the first and last things the page holds once scrolled to; rows with the edge layout still fill the width. The page alone scrolls, up and down, and it can always be pulled when it is refreshable, even when everything fits. A kit adds no other scrolling or margin around it. The keyboard never covers the field being typed in. Under more contrast, the bar uses the fill that fillColors gives for it, and where the system sets its own colours they win."
+      "description": "The page fills the window. The bar stays at the top while what is under it scrolls, and its colour also fills the space behind the status bar, a notch and a title bar. On a bar with a fill, the clock and the other status symbols are black or white like its words. A line under the bar parts it from the page; a bar with a fill has none. A title too long for its line wraps and the bar grows; it is never cut short. The words clear every unsafe area, and so do the first and last things the page holds once scrolled to; rows with the edge layout still fill the width. The page alone scrolls, up and down, and it can always be pulled when it is refreshable, even when everything fits. A kit adds no other scrolling or margin around it. The keyboard never covers the field being typed in."
     },
     {
       "name": "pressed",
-      "description": "The page pulled down: the platform's own refresh spinner follows the finger under the bar. Let go before the platform's own distance, it goes back and nothing is sent."
+      "description": "The page pulled down: the platform's own refresh spinner follows the finger under the bar. Let go before the platform's own distance, it goes back and nothing is sent. The refresh button held down has the platform's own press feedback."
     },
     {
       "name": "focused",
-      "description": "The refresh button's focus ring, in the bar's words' colour, 2 points outside it."
+      "description": "The refresh button's focus ring, 2 points outside it: the theme's, or on a bar with a fill the words' colour."
     },
     {
       "name": "busy",
-      "description": "A spinner turns under the bar, or in the refresh button where there is one, and the button, action and keys do nothing. The button keeps focus if it had it. It starts as soon as a person asks, and stays until the host has answered and refreshing is false. New rows then appear without moving what the person is reading: someone at the very top stays there and sees the new ones, and anyone lower keeps the row they were on in the same place, found by its id."
+      "description": "A spinner turns in the refresh button, in its symbol's colour, or where there is no button under the bar, in the theme's primary whatever the bar's fill, and the button, action and keys do nothing. The button keeps focus if it had it. It starts as soon as a person asks, and stays until the host has answered and refreshing is false. New rows then appear without moving what the person is reading: someone at the very top stays there and sees the new ones, and anyone lower keeps the row they were on in the same place, found by its id."
     }
   ],
   "tokens": {
@@ -85,7 +85,8 @@
     "barLine": "border",
     "pageFill": "background",
     "spinner": "primary",
-    "focus": "ring"
+    "focus": "ring",
+    "refreshIcon": "foreground"
   },
   "metrics": {
     "barHeight": 44,
@@ -133,6 +134,35 @@
           {
             "role": "text",
             "name": "Dark at night"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "slot": "content"
+        }
+      ]
+    },
+    {
+      "id": "button-keeps-its-width",
+      "props": {
+        "title": "Album"
+      },
+      "slots": {
+        "content": "Share"
+      },
+      "person": "The bar with Album in the middle. Under it a Share button, as wide as its words need, at the leading margin.",
+      "agent": {
+        "role": "group",
+        "name": "Album",
+        "children": [
+          {
+            "role": "heading",
+            "name": "Album"
+          },
+          {
+            "role": "button",
+            "name": "Share"
           }
         ]
       },
@@ -238,7 +268,7 @@
     "apple": {
       "type": "OuroPage (not yet built)",
       "deviations": [
-        "iPhone and iPad touch users get no refresh button in the bar: the pull and the accessibility action do the same.",
+        "iPhone and iPad show the refresh button in the bar only with a pointer: for touch, the pull and the accessibility action do the same. A case's focus order is the one with the button; without it, the content comes first.",
         "The system's bar holds one line. A title that doesn't fit on it at the person's text size is drawn in full as the page's first line instead, as its heading, and scrolls with the page."
       ]
     },
@@ -249,7 +279,19 @@
       "type": "bot.ouro.ui.hx.OuroPage (not yet built)",
       "deviations": [
         "No refresh button in the bar: the pull and the accessibility action do the same."
-      ]
+      ],
+      "focusOrder": {
+        "own-colour-refreshable": [
+          {
+            "slot": "content"
+          }
+        ],
+        "refreshing": [
+          {
+            "slot": "content"
+          }
+        ]
+      }
     }
   }
 }
