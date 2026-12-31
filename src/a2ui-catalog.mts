@@ -6,6 +6,7 @@
 //   node ouro-a2ui-catalog.mts catalog [<actions.mts>] <catalog.json> [--id <catalogId>]   write the catalog
 //   node ouro-a2ui-catalog.mts check [<actions.mts>] <catalog.json> [--id <catalogId>]     fail when it drifted
 //   node ouro-a2ui-catalog.mts validate <catalog.json> <messages.json>   fail, in A2UI's error format, on a bad stream
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -208,7 +209,7 @@ export async function main(argv: readonly string[], io: { out(s: string): void; 
   return 2;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2), { out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) }).then(
     (code) => process.exit(code),
     (error: unknown) => {

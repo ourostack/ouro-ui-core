@@ -19,6 +19,7 @@
 //   node ouro-actions-windows.mts generate <actions.mts> <dir>   write every Windows projection into <dir>
 //   node ouro-actions-windows.mts check <actions.mts> <dir>      fail when <dir> differs from what generate writes
 // The declarations module names its Windows options as `export const windows = { scheme, server, version }`.
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -252,7 +253,7 @@ export async function main(argv: readonly string[], io: { out(s: string): void; 
   return 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2), { out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) }).then(
     (code) => process.exit(code),
     (error: unknown) => {

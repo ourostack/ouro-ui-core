@@ -13,6 +13,7 @@
 //   node ouro-actions.mts generate <actions.mts> <dir>      write every projection into <dir>
 //   node ouro-actions.mts check <actions.mts> <dir>         fail when <dir> differs from what generate writes
 //   node ouro-actions.mts compare-mcp <actions.mts> <tools.json>  fail when a live MCP tools/list differs
+import { existsSync, realpathSync } from "node:fs";
 import { readdir, readFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -1796,7 +1797,7 @@ export async function main(argv: readonly string[], io: { out(s: string): void; 
   return 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2), { out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) }).then(
     (code) => process.exit(code),
     (error: unknown) => {

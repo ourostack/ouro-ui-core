@@ -1,0 +1,36 @@
+name: Linked folder
+
+# Starts each command an app vendors through a linked folder (test/linked-folder.test.mts) on Windows, whose links are
+# junctions, and on macOS, whose own temp folder is one. CI's tests run the same file on Linux.
+on:
+  pull_request:
+    paths:
+      - src/**
+      - test/linked-folder.test.mts
+      - .github/workflows/linked-folder.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  commands:
+    name: commands (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test test/linked-folder.test.mts

@@ -4,7 +4,7 @@
 //
 // Apps run the released copy, `ouro-look.mts`, which holds every theme's values and needs only Node, so this imports
 // nothing but node: modules.
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
@@ -298,7 +298,7 @@ function run([command, file, ...rest]: string[]): void {
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     run(process.argv.slice(2));
   } catch (error) {
