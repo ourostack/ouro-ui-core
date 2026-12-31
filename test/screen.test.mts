@@ -21,7 +21,7 @@ test("the cases hold accepted and refused ones of each kind", () => {
 });
 
 // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact. A tree has no press handler, so
-// Screen.Item says it's pressable, and its slots are ids of its children.
+// Screen.Item says it's pressable, and its slots are ids of its children. A part without slots has one place, its children.
 test("each of Ouro's screen parts has its component spec's props and events", async () => {
   for (const [name, part] of Object.entries(SCREEN_COMPONENTS)) {
     const file = name.replace("Screen.", "").replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
@@ -29,7 +29,7 @@ test("each of Ouro's screen parts has its component spec's props and events", as
     const given = Object.entries(part.props).filter(([key]) => !["exact", "pressable", "children", ...(part.slots ?? [])].includes(key)).map(([key, p]) => [key, p.type.kind, "values" in p.type ? p.type.values : undefined, "default" in p.type ? p.type.default : undefined]);
     for (const p of spec.properties.filter((p) => p.type !== "action")) assert.equal(part.props[p.name]?.required ?? false, p.required ?? false, `${name}'s ${p.name}`);
     assert.deepEqual(given, spec.properties.filter((p) => p.type !== "action").map((p) => [p.name, p.type, p.values, p.default]), name);
-    assert.deepEqual([...(part.slots ?? []), ...(part.props.children ? ["content"] : [])].sort(), part.slots || part.props.children ? spec.slots.map((s) => s.name).sort() : [], `${name}'s slots`);
+    assert.deepEqual([...(part.slots ?? []), ...(part.props.children ? [part.slots ? "content" : spec.slots[0]?.name] : [])].sort(), part.slots || part.props.children ? spec.slots.map((s) => s.name).sort() : [], `${name}'s slots`);
     for (const [event, e] of Object.entries(part.events ?? {})) {
       const declared = spec.events.find((s) => s.name === event);
       assert.ok(declared, `${name}'s ${event} is in ${file}.spec.json`);
