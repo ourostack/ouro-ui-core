@@ -44,7 +44,7 @@
   "states": [
     {
       "name": "rest",
-      "description": "The current tab's page fills the window and the tabs stay in view, at the bottom of a narrow window and where the platform puts them in a wide one. What a page holds scrolls clear of them, the last thing too. They hide while the on-screen keyboard is up. A bar with a fill of the app's own colours the page's bar, not the tabs."
+      "description": "The current tab's page fills the window and the tabs stay on screen, at the bottom of a narrow window and where the platform puts them in a wide one. What a page holds scrolls clear of them, the last thing too. They hide while the on-screen keyboard is up. A bar with a fill of the app's own colours the page's bar, not the tabs."
     },
     {
       "name": "busy",
@@ -79,7 +79,7 @@
     "keyboard": "Each tab is a tab stop, after what the page holds, and Enter or Space chooses it. Each page keeps its scroll place while another one shows, and so does the row a person was on when its page comes back in a later tree, found by its id. A page that isn't showing can't be reached by the keyboard or by assistive technology.",
     "web": "The page, then a <nav> named by the label: the TabBar's look on a narrow window, and from 768 CSS pixels a column at the start of the window. It stays after the page in the document in both. Hidden pages have the hidden attribute.",
     "apple": "The system's TabView with a selection, so the bar, its glass and the iPad's and the Mac's own places for it are the system's. The current symbol and word take the current colour.",
-    "windows": "A NavigationView named by the label: PaneDisplayMode Top in a narrow window and Left in a wide one, so the words always show. No back button, menu button or settings item.",
+    "windows": "A NavigationView named by the label: PaneDisplayMode Top in a narrow window and Left in a wide one, so the words show beside the symbols. No back button, menu button or settings item.",
     "android": "A Scaffold with a NavigationBar, a selectable group. A wide window has a NavigationRail at the start instead. Back goes from another tab to the first one, and from the first out of the app: the kit sends that as a select."
   },
   "cases": [
@@ -153,7 +153,7 @@
     "windows": {
       "type": "Ouro.UI.Windows.OuroTabView (not yet built)",
       "deviations": [
-        "The tabs are along the top of a narrow window and down the start side of a wide one, where Windows apps have them. They are one tab stop, after the page as elsewhere, and the arrow keys move between them."
+        "The tabs are along the top of a narrow window and down the start side of a wide one, where Windows apps have them. They are one tab stop, after the page as elsewhere, and the arrow keys move between them. Tabs that don't fit a narrow window go in the control's own overflow menu, which the arrow keys reach too."
       ],
       "focusOrder": {
         "three-pages": [

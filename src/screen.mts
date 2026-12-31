@@ -533,7 +533,7 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     if (node.component === "Screen.Page" && node.props.refreshing === true) return no("/id", `${JSON.stringify(event.id)} is refreshing.`);
     const cover = topCover(catalog, tree);
     // Tabs that were free when the person chose one stay chosen, though a sheet has opened on the page they left.
-    const wasFree = node.component === "Screen.TabView" && topCover(catalog, drawn)?.id !== cover?.id;
+    const wasFree = node.component === "Screen.TabView" && topCover(catalog, drawn) === undefined;
     if (cover && !path.includes(cover) && !wasFree) return no("/id", `${JSON.stringify(event.id)} is behind ${JSON.stringify(cover.id)}.`);
     const isExact = (n: ComposedNode): boolean => own(catalog.components, n.component)?.exact === true || n.props.exact === true;
     const before = pathTo(drawn, event.id);
