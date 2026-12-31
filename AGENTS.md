@@ -43,6 +43,11 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 - `standard/hx/look.md` is the rule: an app drawn on several platforms from one description chooses its look once, in one file, and every platform's theme is made from it. `src/look.mts` makes them and reads each platform's pictures for the look. It imports only `node:` modules; the build writes every theme's values into the released `ouro-look.mts` (`src/look-release.mts`), so an app needs no other file.
 - When you add something a look can set, write it for web, Apple and Android together, or have the command say which platform leaves it out.
 
+## Idea board
+
+- `src/ideas.mts` is the import-free rule for "Got an idea?": how the board reads its page of ideas, and what it says. It is released as `dist/hx/ouro-ideas.mts` with `standard/hx/ideas.cases.json`, which holds every fixed sentence on the board and the cases. `pnpm tokens` checks the cases; bump their `version` when a word or a case changes. The page is `standard/hx/ideas.md` and the decision is `docs/decisions/2026-12-31-idea-board.md`.
+- A changed word is changed here first, then in each kit. The drawing, the calls to the app's service and the buttons belong to the kit.
+
 ## App host
 
 - `src/app-host.mts` holds the preview messages between an app's shared behaviour and its host; `standard/hx/app-host.cases.json` holds the host's cases, and `standard/hx/app-host.md` its rules in words. JavaScript hosts send with `packAppHost` and read with `unpackAppHostReply`, which keep bytes beside the JSON and signed 64-bit timestamps exact; ordinary `JSON.parse` rounds some of those. The reference host is for the cases, not for kits to ship. The decision is `docs/decisions/2026-12-29-app-host.md`. A person's events and the screens they act on come from `src/screen.mts`.
@@ -54,7 +59,7 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 ## Accessible names
 
 - `standard/hx/accessible-names.md` is the rule, and `name.well-formed` its claim: a name a screen reader speaks is one line, holds a letter or a number, includes the words its control shows, in their order, and holds no machine id. `standard/hx/accessible-names.cases.json` is its test vector, for every kit's copy; bump its `version` when a case changes.
-- `src/accessible-name.mts` is the rule's source, released as `dist/hx/ouro-accessible-name.mts`. `src/actions.mts`, `src/composed.mts` and `src/chat-choice.mts` can't import it, so each carries its block byte for byte: edit the source, run `pnpm hx:names`, and commit the copies; a test fails when one differs.
+- `src/accessible-name.mts` is the rule's source, released as `dist/hx/ouro-accessible-name.mts`. `src/actions.mts`, `src/composed.mts`, `src/chat-choice.mts` and `src/ideas.mts` can't import it, so each carries its block byte for byte: edit the source, run `pnpm hx:names`, and commit the copies; a test fails when one differs.
 - Core refuses a malformed name wherever it builds a control: `defineAction`, `validateTree` (so the A2UI and MCP Apps adapters too), `loadCatalog`, `approvalCard`, `choiceCard`, and `checkSpec` for the specs' cases. Each kit enforces it in its own constructors and tests; the page links each kit's issue.
 
 ## A theme never changes the tree

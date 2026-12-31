@@ -13,6 +13,8 @@
 //   dist/hx/ouro-turn.mts         Ouro HX's ring and turn rule, byte for byte from src/turn.mts
 //   dist/hx/turn.cases.json       the rule's cases, byte for byte from standard/hx/
 //   dist/hx/ouro-look.mts         writes each platform's theme from an app's one look, and checks its pictures: src/look.mts with every theme's values in it
+//   dist/hx/ouro-ideas.mts        Ouro HX's idea board: how it reads its page and what it says, byte for byte from src/ideas.mts
+//   dist/hx/ideas.cases.json      its words and cases, byte for byte from standard/hx/
 //   dist/hx/ouro-app-host.mts     the preview app-host protocol
 //   dist/hx/app-host.cases.json   its cases, byte for byte from standard/hx/
 //   dist/hx/ouro-accessible-name.mts  Ouro HX's accessible-name rule, byte for byte from src/accessible-name.mts, for kits and apps to vendor
@@ -55,6 +57,7 @@ import { checkSpec, type ComponentSpec } from "../src/hx-specs.mts";
 import { replayDifferences, type BehaviourStep, type ReplayDifference, type StepObservation } from "../src/replay.mts";
 import { readScreenCases, screenResults } from "./screen-conformance.mts";
 import { turnCaseDifferences, type TurnCases } from "../src/turn.mts";
+import { ideasCaseDifferences, type IdeasCases } from "../src/ideas.mts";
 import { checkReferenceCases, type ReferenceCases } from "../src/app-host-reference.mts";
 import { parseAppHostCases } from "../src/app-host.mts";
 import { SAME_TREE_SETTINGS, caseReadings, treeDifferences, type SameTreeCase } from "../src/same-tree.mts";
@@ -161,6 +164,13 @@ for (const c of turnVector.cases) {
 }
 files.set("hx/turn.cases.json", turnCases);
 files.set("hx/ouro-look.mts", await renderLook(tag));
+files.set("hx/ouro-ideas.mts", await vendored("src/ideas.mts", []));
+const ideasCases = await readFile(new URL("standard/hx/ideas.cases.json", root), "utf8");
+for (const c of (JSON.parse(ideasCases) as IdeasCases).cases) {
+  const differences = ideasCaseDifferences(c);
+  if (differences.length) throw new Error(`standard/hx/ideas.cases.json: the rule doesn't give the case "${c.why}" its expected result: ${differences.join(", ")}. Fix: the rule or the case.`);
+}
+files.set("hx/ideas.cases.json", ideasCases);
 const appHost = (await readFile(new URL("src/app-host.mts", root), "utf8"))
   .replaceAll('from "./composed.mts"', 'from "../composed/ouro-composed.mts"')
   .replaceAll('from "./screen.mts"', 'from "../composed/ouro-screen.mts"');

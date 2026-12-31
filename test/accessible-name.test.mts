@@ -5,6 +5,7 @@ import { loadCatalog } from "../src/a2ui.mts";
 import { machineIdIn, nameFault, nameProblems, nameWords, type NameProblem } from "../src/accessible-name.mts";
 import * as actions from "../src/actions.mts";
 import * as chatChoice from "../src/chat-choice.mts";
+import * as ideas from "../src/ideas.mts";
 import * as composed from "../src/composed.mts";
 import { mcpAppTreeResult } from "../src/mcp-app.mts";
 import { nameRuleBlock, nameRuleCopies } from "../scripts/hx-names.mts";
@@ -76,14 +77,15 @@ test("nameFault says what is wrong and the fix, after the name's own field, and 
   assert.match(nameFault("Address", "Add")!, /^leaves out "Add", the words it shows, so voice control can't find it by what a person sees\. Fix: include those words in their order, best at the start\.$/);
 });
 
-test("the action model, the composed tree and the choice card carry the rule byte for byte, since none may import it (pnpm hx:names)", async () => {
+test("the action model, the composed tree, the choice card and the idea board carry the rule byte for byte, since none may import it (pnpm hx:names)", async () => {
   const copies = await nameRuleCopies();
-  assert.deepEqual(copies.map((c) => c.file), ["src/actions.mts", "src/composed.mts", "src/chat-choice.mts"]);
+  assert.deepEqual(copies.map((c) => c.file), ["src/actions.mts", "src/composed.mts", "src/chat-choice.mts", "src/ideas.mts"]);
   for (const c of copies) assert.ok(c.same, `${c.file} differs from src/accessible-name.mts. Fix: pnpm hx:names.`);
   for (const c of vector.cases) {
     assert.deepEqual(actions.nameProblems(c.name, c.visible), c.problems, `actions.mts: ${c.why}`);
     assert.deepEqual(composed.nameProblems(c.name, c.visible), c.problems, `composed.mts: ${c.why}`);
     assert.deepEqual(chatChoice.nameProblems(c.name, c.visible), c.problems, `chat-choice.mts: ${c.why}`);
+    assert.deepEqual(ideas.nameProblems(c.name, c.visible), c.problems, `ideas.mts: ${c.why}`);
   }
 });
 
