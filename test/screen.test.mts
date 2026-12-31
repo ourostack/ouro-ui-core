@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { readScreenCases, screenResults } from "../scripts/screen-conformance.mts";
 import { COMPONENTS, INPUT_COMPONENTS, validateTree, type Catalog } from "../src/composed.mts";
 import type { ComponentSpec } from "../src/hx-specs.mts";
-import { SCREEN_COMPONENTS, screenCatalog, screenEventProblems, screenPartProblems, screenTreeProblems, type ScreenPart } from "../src/screen.mts";
+import { fillColors, SCREEN_COMPONENTS, screenCatalog, screenEventProblems, screenPartProblems, screenTreeProblems, type ScreenPart } from "../src/screen.mts";
 
 const { cases } = await readScreenCases();
 const component = async (name: string) => JSON.parse(await readFile(new URL(`../standard/hx/components/${name}`, import.meta.url), "utf8"));
@@ -21,15 +21,18 @@ test("the cases hold accepted and refused ones of each kind", () => {
 });
 
 // Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact. A tree has no press handler, so
-// Screen.Item says it's pressable, and its slots are ids of its children.
+// Screen.Item says it's pressable, and its slots are ids of its children. A part without slots has one place, its children.
+// Screen.SwipeActions' actions are buttons, so the spec's lists of labels are slots, and each button has its own tone, as that spec says.
 test("each of Ouro's screen parts has its component spec's props and events", async () => {
   for (const [name, part] of Object.entries(SCREEN_COMPONENTS)) {
     const file = name.replace("Screen.", "").replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
     const spec = (await component(`${file}.spec.json`)) as ComponentSpec;
+    const inSlots = spec.properties.filter((p) => part.slots?.includes(p.name)).map((p) => p.name);
+    const shared = spec.properties.filter((p) => p.type !== "action" && !inSlots.includes(p.name) && !(part.buttonsOnly && p.name === "tone"));
     const given = Object.entries(part.props).filter(([key]) => !["exact", "pressable", "children", ...(part.slots ?? [])].includes(key)).map(([key, p]) => [key, p.type.kind, "values" in p.type ? p.type.values : undefined, "default" in p.type ? p.type.default : undefined]);
-    for (const p of spec.properties.filter((p) => p.type !== "action")) assert.equal(part.props[p.name]?.required ?? false, p.required ?? false, `${name}'s ${p.name}`);
-    assert.deepEqual(given, spec.properties.filter((p) => p.type !== "action").map((p) => [p.name, p.type, p.values, p.default]), name);
-    assert.deepEqual([...(part.slots ?? []), ...(part.props.children ? ["content"] : [])].sort(), part.slots || part.props.children ? spec.slots.map((s) => s.name).sort() : [], `${name}'s slots`);
+    for (const p of shared) assert.equal(part.props[p.name]?.required ?? false, p.required ?? false, `${name}'s ${p.name}`);
+    assert.deepEqual(given, shared.map((p) => [p.name, p.type, p.values, p.default]), name);
+    assert.deepEqual([...(part.slots ?? []), ...(part.props.children ? [part.slots ? "content" : spec.slots[0]?.name] : [])].sort(), part.slots || part.props.children ? [...spec.slots.map((s) => s.name), ...inSlots].sort() : [], `${name}'s slots`);
     for (const [event, e] of Object.entries(part.events ?? {})) {
       const declared = spec.events.find((s) => s.name === event);
       assert.ok(declared, `${name}'s ${event} is in ${file}.spec.json`);
@@ -37,6 +40,23 @@ test("each of Ouro's screen parts has its component spec's props and events", as
       assert.deepEqual(types(e.value), types(declared.value), `${name}'s ${event}`);
     }
   }
+});
+
+// Every seventeenth step of each channel, and every grey, where black and white words come closest to being as good as each other.
+test("words on a colour of the app's own are readable at rest, under a pointer and held down", () => {
+  const channel = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const light = (hex: string) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => sum + weight * channel(parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255), 0.05);
+  const contrast = (a: string, b: string) => Math.max(light(a), light(b)) / Math.min(light(a), light(b));
+  const byte = (n: number) => n.toString(16).padStart(2, "0");
+  const steps = Array.from({ length: 16 }, (_, i) => byte(i * 17));
+  const colors = [...steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`))), ...Array.from({ length: 256 }, (_, i) => `#${byte(i).repeat(3)}`)];
+  for (const color of colors) for (const [moreContrast, least] of [[false, 4.5], [true, 7]] as const) {
+    const { fill, words, hover, pressed } = fillColors(color, moreContrast);
+    if (!moreContrast) assert.equal(fill, color);
+    assert.equal(new Set([fill, hover, pressed]).size, 3, `${color}'s shades can be told apart`);
+    for (const shade of [fill, hover, pressed]) assert.ok(contrast(words, shade) >= least, `${words} on ${shade}, from ${color}`);
+  }
+  assert.throws(() => fillColors("green"), /isn't #/);
 });
 
 test("a screen's catalog holds what only shows things, Ouro's parts and the app's", () => {
@@ -73,6 +93,17 @@ test("an app's own parts are refused for each thing they get wrong, and taken wh
     [part({ slots: ["children"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /slots lists its string and strings props/],
     [part({ slots: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /can't be both a slot and namedBy/],
     [part({ slots: ["options"], showsOnly: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /showsOnly lists some of its slots/],
+    [part({ slots: ["options"], buttonsOnly: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /buttonsOnly lists some of its slots/],
+    [part({ slots: ["options"], showsOnly: ["options"], buttonsOnly: ["options"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /showsOnly or buttonsOnly, not both/],
+    [part({ oneContent: true }), /oneContent is for a part with slots/],
+    [part({ contentOnly: "Reaction", props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /contentOnly is the name of a screen part/],
+    [part({ contentOnly: "Screen.Reaction" }), /contentOnly is the name of a screen part, .*, and it has a children prop/],
+    [part({ contentOnly: "Screen.Reactoin", props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /contentOnly is the name of a screen part/],
+    [part({ oneContent: "yes" }), /oneContent is true or false/],
+    [part({ alsoSpoken: ["name"] }), /alsoSpoken lists string props/],
+    [part({ colors: ["options"] }), /colors lists string props/],
+    [part({ colors: ["name"] }), /colors lists string props/],
+    [part({ namedBy: undefined, events: undefined, slots: ["name"], colors: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /colors lists string props/],
     [part({ namedBy: undefined, events: undefined, covers: true }), /covers the screen, so namedBy/],
     ...["disabled", "exact"].flatMap((key) => [{ kind: "boolean", default: true }, { kind: "string" }].map((type): [unknown, RegExp] => [part({ props: { ...props, [key]: { description: "A flag.", type } } }), new RegExp(`prop ${key} is a boolean that is false`)])),
     [part({ events: { change: { description: "Turned.", value: { edit: { description: "No number.", type: "boolean" } } } } }), /change's edit is a number/],
@@ -130,4 +161,13 @@ test("a component's spec says what each event sends", () => {
   const spec = (value: unknown) => ({ ...button, events: [{ name: "press", description: "Pressed.", value }] });
   assert.ok(validate(spec({ order: { type: "strings", description: "The new order." } })), JSON.stringify(validate.errors));
   for (const wrong of [{}, { order: { type: "object", description: "The new order." } }, { order: { type: "strings" } }, { Order: { type: "strings", description: "The new order." } }]) assert.ok(!validate(spec(wrong)), JSON.stringify(wrong));
+});
+
+test("every symbol a tab can name has one on all four platforms", async () => {
+  const page = await readFile(new URL("../standard/hx/icons.md", import.meta.url), "utf8");
+  const icon = SCREEN_COMPONENTS["Screen.Tab"]!.props.icon!.type;
+  assert.ok(icon.kind === "enum");
+  const rows = page.split("\n").filter((l) => l.startsWith("| `") && !l.startsWith("| `icon`")).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
+  assert.deepEqual(rows.map((r) => r[0]), icon.values.map((v) => `\`${v}\``));
+  for (const r of rows) assert.ok(r.length === 6 && r.every((c) => c !== "" && c !== "``"), r.join(" | "));
 });

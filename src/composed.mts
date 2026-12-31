@@ -282,7 +282,7 @@ export function agentPressProblem(cat: Catalog, name: unknown): { message: strin
 // ---------------------------------------------------------------------------------------------------------------
 
 // ---- Ouro HX's accessible-name rule (standard/hx/accessible-names.md). src/accessible-name.mts is its source, and
-// ---- pnpm hx:names copies it into src/actions.mts, src/composed.mts and src/chat-choice.mts byte for byte. Begin.
+// ---- pnpm hx:names copies it into src/actions.mts, src/composed.mts, src/chat-choice.mts and src/ideas.mts byte for byte. Begin.
 
 /** What can be wrong with an accessible name, in the order the rule checks it. */
 export type NameProblem = "empty" | "not-one-line" | "no-letter-or-number" | "machine-id" | "visible-words-missing";

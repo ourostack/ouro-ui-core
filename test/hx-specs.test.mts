@@ -14,7 +14,7 @@ const specs = await Promise.all(names.map(read)) as ComponentSpec[];
 const validate = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors: true }).compile(schema);
 
 test("each component a platform has built or specified has a spec", () => {
-  assert.deepEqual(names, ["avatar.spec.json", "badge.spec.json", "button.spec.json", "card.spec.json", "checkbox.spec.json", "composer.spec.json", "confirm-dialog.spec.json", "conversation-list.spec.json", "description-list.spec.json", "dialog.spec.json", "field.spec.json", "immersive-controls.spec.json", "item-group.spec.json", "item.spec.json", "message-list.spec.json", "message.spec.json", "page-header.spec.json", "progress.spec.json", "reaction-bar.spec.json", "reorderable.spec.json", "segmented-control.spec.json", "select.spec.json", "separator.spec.json", "sheet.spec.json", "sidebar.spec.json", "skeleton.spec.json", "spinner.spec.json", "swipe-actions.spec.json", "switch.spec.json", "sync-status.spec.json", "tab-bar.spec.json", "table.spec.json", "tabs.spec.json", "text-field.spec.json", "update-surface.spec.json"]);
+  assert.deepEqual(names, ["avatar.spec.json", "badge.spec.json", "button.spec.json", "card.spec.json", "checkbox.spec.json", "composer.spec.json", "confirm-dialog.spec.json", "conversation-list.spec.json", "description-list.spec.json", "dialog.spec.json", "field.spec.json", "immersive-controls.spec.json", "item-group.spec.json", "item.spec.json", "message-list.spec.json", "message.spec.json", "page-header.spec.json", "page.spec.json", "progress.spec.json", "reaction-bar.spec.json", "reaction-ring.spec.json", "reaction.spec.json", "reorderable.spec.json", "segmented-control.spec.json", "select.spec.json", "separator.spec.json", "sheet.spec.json", "sidebar.spec.json", "skeleton.spec.json", "spinner.spec.json", "swipe-actions.spec.json", "switch.spec.json", "sync-status.spec.json", "tab-bar.spec.json", "tab-view.spec.json", "tab.spec.json", "table.spec.json", "tabs.spec.json", "text-field.spec.json", "update-surface.spec.json"]);
   for (const s of specs) assert.ok((HX_COMPONENTS as readonly string[]).includes(s.name), s.name);
   for (const [i, s] of specs.entries()) assert.equal(`${s.name}.spec.json`, names[i]);
 });
@@ -209,7 +209,7 @@ test("focus.order covers exactly the specified components, keyboard.operable eac
   assert.deepEqual(applies("focus.order"), specs.map((s) => s.name).sort());
   // Empty, Alert and Toast have no spec yet, and each draws a button.
   assert.deepEqual(applies("keyboard.operable"), [...specs.filter((s) => s.events.length > 0).map((s) => s.name), "empty", "alert", "toast"].sort());
-  assert.deepEqual(applies("focus.returns"), ["confirm-dialog", "conversation-list", "dialog", "reorderable", "select", "sheet", "swipe-actions"]);
+  assert.deepEqual(applies("focus.returns"), ["confirm-dialog", "conversation-list", "dialog", "reaction-ring", "reorderable", "select", "sheet", "swipe-actions"]);
 });
 
 test("Button, Dialog, Select, Sheet and Switch have behaviour cases, and the schema refuses a malformed one", () => {

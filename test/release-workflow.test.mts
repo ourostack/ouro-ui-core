@@ -26,7 +26,7 @@ const attestsWhatItUploads = (text: string): boolean =>
 
 test("every dist file the README names is a release asset", () => {
   assert.deepEqual(missingReadmeFiles(readme, assets), []);
-  for (const path of ["dist/hx/ouro-turn.mts", "dist/hx/turn.cases.json", "dist/actions/ouro-actions-android.mts"]) {
+  for (const path of ["dist/hx/ouro-turn.mts", "dist/hx/turn.cases.json", "dist/hx/reader-place.cases.json", "dist/actions/ouro-actions-android.mts"]) {
     const { [path]: _, ...without } = assets;
     assert.deepEqual(missingReadmeFiles(readme, without), [path]);
   }
