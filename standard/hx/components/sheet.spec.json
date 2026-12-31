@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "sheet",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "summary": "A panel that slides in from an edge and is dragged back to dismiss, the touch form of a dialog.",
   "role": "group",
   "properties": [
@@ -33,6 +33,17 @@
       "type": "boolean",
       "default": true,
       "description": "Whether a press outside the sheet closes it. With modal false the default is false."
+    },
+    {
+      "name": "height",
+      "type": "enum",
+      "values": [
+        "content",
+        "partial",
+        "full"
+      ],
+      "default": "content",
+      "description": "How much of the window's height it opens to. content fits what it holds, up to the full height; partial opens to about 70% and a drag up takes it to the full height; full opens there. It changes nothing on a left or right sheet, which is as tall as the window."
     },
     {
       "name": "side",
@@ -343,20 +354,28 @@
     "web": {
       "type": "Sheet (registry/ouro/components/ouro/sheet)",
       "deviations": [
-        "snapPoints (resting heights) is web's and Apple's detents; not yet in the spec."
+        "Web takes its resting heights as snapPoints, and height is not yet built."
       ]
     },
     "apple": {
-      "type": ".ouroSheet(isPresented:title:description:hideTitle:detents:closeLabel:onDismiss:content:footer:) (ouro-ui-apple)"
+      "type": ".ouroSheet(isPresented:title:description:hideTitle:detents:closeLabel:onDismiss:content:footer:) (ouro-ui-apple)",
+      "deviations": [
+        "Apple takes its resting heights as detents, and height is not yet built.",
+        "It always comes from the bottom and is always modal (side, modal and closeOnOutsidePress are not yet built)."
+      ]
     },
     "windows": {
       "type": "Ouro.UI.Windows.OuroSheet",
       "deviations": [
-        "No drag to dismiss with a mouse; a touch screen drags it, and the close button and Escape always close it."
+        "No drag to dismiss with a mouse; a touch screen drags it, and the close button and Escape always close it.",
+        "height is not yet built: every sheet fits its content."
       ]
     },
     "android": {
-      "type": "OuroSheet"
+      "type": "OuroSheet",
+      "deviations": [
+        "height is not yet built: every sheet fits its content."
+      ]
     }
   }
 }

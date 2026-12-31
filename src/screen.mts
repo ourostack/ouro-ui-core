@@ -142,6 +142,25 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       close: { description: "A person said no, with Cancel, Escape or the system's back. It counts even when the question has changed since they saw it." },
     },
   },
+  "Screen.Sheet": {
+    description: "A panel over the screen for a short task or a choice, such as picking an emoji, which a person can drag away. It takes no space where it is in the tree, nor a gap or a line. Leave it out of the tree to close it.",
+    namedBy: "title",
+    covers: true,
+    slots: ["footer"],
+    alsoSpoken: ["closeLabel"],
+    props: {
+      title: { description: "Names the panel for assistive technology and shows at its top.", required: true, type: { kind: "string" } },
+      hideTitle: { description: "Hides the title visually; it still names the panel.", type: { kind: "boolean", default: false } },
+      description: { description: "A short line under the title, read out when the panel opens.", type: { kind: "string" } },
+      closeLabel: { description: "The close button's spoken name, when Close isn't right.", type: { kind: "string" } },
+      height: { description: "How much of the window's height it opens to. content fits what it holds, up to the full height; partial opens to about 70% and a drag up takes it to the full height; full opens there.", type: { kind: "enum", values: ["content", "partial", "full"], default: "content" } },
+      footer: { description: "The ids of the children in its actions row, in order, the primary one last.", type: { kind: "strings" } },
+      children: { description: "Its actions row and its content. The content scrolls when it is taller than the sheet.", type: { kind: "children" } },
+    },
+    events: {
+      close: { description: "A person closed it: dragged it away, or used the close button, Escape, the system's back or a press outside. It has gone from the window, so leave it out of the next tree. A tree that still holds it brings it back." },
+    },
+  },
   "Screen.Toast": {
     description: "A short message over the app that says what just happened, is read out once and goes by itself, with one button at most, such as Undo. It goes in the page itself and takes no space there. In a later tree it does nothing unless it has changed, and then it shows again. Leaving it out takes it away, so when a tab's page is left out, move a live one to the page that is showing.",
     namedBy: "message",
