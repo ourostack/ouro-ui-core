@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "dialog",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "A centered panel over the page that asks for the person's attention for a task, and becomes a bottom sheet on a phone.",
   "role": "group",
   "properties": [
@@ -63,7 +63,7 @@
   "slots": [
     {
       "name": "content",
-      "description": "The body; it scrolls when taller than the screen."
+      "description": "The body; it scrolls when taller than the screen. When the title and the footer leave it too little room, as large text in a short window does, the whole panel scrolls, so a person can read all of it and reach the close button and every action."
     },
     {
       "name": "footer",
@@ -79,7 +79,7 @@
   "states": [
     {
       "name": "rest",
-      "description": "Open, with focus inside."
+      "description": "Open, with focus inside. No toast covers its title, its description, its actions or its close button."
     },
     {
       "name": "pressed",
