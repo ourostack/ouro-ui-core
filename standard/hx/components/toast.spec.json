@@ -250,7 +250,7 @@
       "type": "Toaster and toast() (registry/ouro/components/ouro/toast)",
       "deviations": [
         "It shows at the bottom, full width on a phone and at the end from 640 pixels, and a swipe down or sideways dismisses it.",
-        "The toast itself is a tab stop before its buttons, so focus can hold it.",
+        "The toast itself is still a tab stop before its buttons. It is to drop that and keep to each case's focus order: focus on a button already holds it, and F6 can go to it without one.",
         "F6 goes to the newest toast.",
         "The dismiss button is always named Dismiss (closeLabel is not yet built)."
       ]
