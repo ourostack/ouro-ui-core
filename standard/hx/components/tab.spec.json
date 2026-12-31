@@ -3,7 +3,7 @@
   "name": "tab",
   "version": "1.0.0",
   "summary": "One of an app's main pages in a TabView: a symbol over a short word, and the page it shows.",
-  "role": "control",
+  "role": "group",
   "properties": [
     {
       "name": "label",
