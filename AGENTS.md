@@ -54,7 +54,7 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 ## Accessible names
 
 - `standard/hx/accessible-names.md` is the rule, and `name.well-formed` its claim: a name a screen reader speaks is one line, holds a letter or a number, includes the words its control shows, in their order, and holds no machine id. `standard/hx/accessible-names.cases.json` is its test vector, for every kit's copy; bump its `version` when a case changes.
-- `src/accessible-name.mts` is the rule's source, released as `dist/hx/ouro-accessible-name.mts`. `src/actions.mts`, `src/composed.mts` and `src/chat-choice.mts` can't import it, so each carries its block byte for byte: edit the source, run `pnpm hx:names`, and commit the copies; a test fails when one differs.
+- `src/accessible-name.mts` is the rule's source, released as `dist/hx/ouro-accessible-name.mts`. `src/actions.mts`, `src/composed.mts`, `src/chat-choice.mts` and `src/ideas.mts` can't import it, so each carries its block byte for byte: edit the source, run `pnpm hx:names`, and commit the copies; a test fails when one differs.
 - Core refuses a malformed name wherever it builds a control: `defineAction`, `validateTree` (so the A2UI and MCP Apps adapters too), `loadCatalog`, `approvalCard`, `choiceCard`, and `checkSpec` for the specs' cases. Each kit enforces it in its own constructors and tests; the page links each kit's issue.
 
 ## A theme never changes the tree

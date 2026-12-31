@@ -21,15 +21,36 @@ test("a kit's rule that says something else fails its case, in words that name t
   assert.deepEqual(rest, []);
 });
 
-test("the words the rule says are the words in the cases file", () => {
-  for (const [name, words] of Object.entries(ideasWords)) {
-    assert.equal(cases.words[name]?.replace("{device}", "device"), words, name);
-  }
+/** Sentences a kit fills in or says itself, which no case works out. */
+const kitsOwn = {
+  newInApp: "New in {app}",
+  newThing: "New: {name}",
+  tellMePhone: "Tell me on my phone",
+  expanded: "Expanded",
+  collapsed: "Collapsed",
+};
+const filled: Record<string, string> = { count: "[\\d,]+", company: "[^.]+", companies: "[^.]+", words: ".+" };
+const pattern = (words: string) =>
+  words.split(/\{(\w+)\}/).map((part, at) => (at % 2 ? filled[part] : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("");
+const workedOut = Object.entries(cases.words).filter(([name]) => !(name in ideasWords) && !(name in kitsOwn));
+const said = cases.cases.flatMap((c) =>
+  ["before-send", "came-back", "status", "news"].includes(c.do) && typeof c.expect["says"] === "string" ? [{ why: c.why, says: c.expect["says"], given: JSON.stringify(c.with) }] : [],
+);
+
+test("the words the rule holds, and those a kit fills in, are the words in the cases file", () => {
+  for (const [name, words] of Object.entries(ideasWords)) assert.equal(cases.words[name]?.replace("{device}", "device"), words, name);
+  for (const [name, words] of Object.entries(kitsOwn)) assert.equal(cases.words[name], words, name);
 });
 
-test("each piece of news a case expects is in the words, once its names are filled in", () => {
-  const starts = Object.values(cases.words).map((words) => words.split("{")[0]!).filter(Boolean);
-  const said = cases.cases.filter((c) => c.do === "news").flatMap((c) => (typeof c.expect["says"] === "string" ? [c.expect["says"]] : []));
-  assert.ok(said.length > 4);
-  for (const words of said) assert.ok(starts.some((start) => words.startsWith(start)), words);
+test("a case expects every other sentence in the cases file, whole", () => {
+  assert.ok(workedOut.length > 10);
+  for (const [name, words] of workedOut) assert.ok(said.some(({ says }) => new RegExp(`(^|[.] )${pattern(words)}($| )`).test(says)), `${name}: no case expects ${JSON.stringify(words)}`);
+});
+
+test("what a case expects is made of the cases file's sentences and the app's own answers", () => {
+  const sentences = Object.values(cases.words).sort((one, other) => other.length - one.length);
+  for (const { why, says, given } of said) {
+    const rest = sentences.reduce((left, words) => left.replace(new RegExp(pattern(words)), ""), says).trim();
+    assert.ok(rest === "" || given.includes(JSON.stringify(rest).slice(1, -1)), `${why}: ${JSON.stringify(rest)} is in neither`);
+  }
 });

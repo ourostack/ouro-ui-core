@@ -4,29 +4,50 @@ The idea board is a screen any app can put in, where the people who use the app 
 
 ## What an app gives it
 
-The board keeps nothing and sends nothing by itself. An app gives it its name and a few calls to the app's own service: get the page, send an idea, answer a question about one, change its words, take one down, take everything back, want one, report one, and say what the person has seen. An app that gives none of them has no board: its row doesn't show and nothing leaves the app.
+An app gives the board its name and a few calls to the app's own service: get the page, send an idea, answer a question about one, change its words, take one down, take everything back, want one, report one, and say what the person has seen. The board stores nothing and calls nothing else. An app that gives none of this has no board: its row doesn't show, and no request is made.
 
 ## The screens
 
-- **The row**, where the app's settings or menu are, says "Got an idea?". When there is news it says what, such as "There's an answer", with a dot.
-- **The board** starts with a paper to write on. Under it are the person's own ideas with what came of each, then what is new, what is being built, and other people's ideas. There are no tabs and no filters: in a long list, what somebody writes also finds the ideas like it.
+- **The row**, where the app's settings or menu are, says "Got an idea?". When there is news it says what, such as "There's an answer". It has a dot only while something the person sent or wanted has news they haven't seen, so a question they saw and left unanswered is still named, without the dot.
+- **The board** starts with a paper to write on. Under it are the person's own ideas with what came of each, then what is new, what is being built, and other people's ideas. There are no tabs and no filters.
 - **The question** comes when the app isn't sure it understood: "Is this what you meant?", with the drawing or line it has in mind. A person says yes, changes their words, or leaves it.
-- **The spot** is the place in the app where something new went in. It says "New" there until the person has seen it.
+- **The spot** is the place in the app where something new went in. It says so there until the person has seen it.
 
 ## The rules
 
+What it says:
+
 - **It speaks as the app.** No screen names an agent, and there is no chat.
-- **It says who sees an idea before Send**, and names each company whose AI reads it.
-- **The app's own answer comes first.** A fixed sentence stands in only where the app gave none.
+- **It says who sees an idea before Send**, and names each company whose AI reads it. A list of readers on the page comes before what the app said, and an empty list means none.
+- **The app's own answer comes first.** A fixed sentence stands in only where the app gave none. The one exception is an idea that is in a newer version than the one that is open: the board then says how to get it, whatever the answer was.
 - **A count shows only to somebody who wants the idea too**, and it never says nobody else does.
-- **A no shows only to whoever sent the idea or wanted it.**
-- **An idea is in one place on the board**, and nothing the person sent, wanted or hasn't seen is cut from a long list.
-- **A page from a newer service is read for what this version knows.** An idea in a state it doesn't know is left out, never guessed at.
-- **A button that repeats down the list is named after its idea** for a screen reader and for an agent, such as "I want this: a shopping list".
+- **A no shows only to whoever sent the idea or wanted it**, with its reason in the row. Any other note on somebody else's idea shows only once that idea is opened.
+- **An idea with nothing left to say** (its sender took the words back) is called "An idea".
+
+What it shows:
+
+- **An idea is in one place on the board.** A part with more than twelve ideas is cut to the first twelve, plus any the person wants or that has news.
+- **Writing finds the rest.** Once the words on the paper match any idea in a cut list, the parts with other people's ideas show only the matches. Capitals and accents don't matter. The board searches only the ideas on its page, so an app with more than its page holds puts the ones worth finding there. Apple's kit can also ask the service to search, which isn't part of this rule.
+- **News is one thing at a time**, in this order: a question for them, an idea of theirs that is in, one they wanted that is in, any other answer, and other news on one they wanted.
+
+What it does with a page:
+
+- **A page from a newer service is read for what this version knows.** A missing or null field takes its default. An idea with an unknown state, or a field of the wrong kind, is left out, never guessed at. A drawing, a new thing or a list of readers that can't be read is left out by itself. A page whose `open`, `yours` or `others` is of the wrong kind is no page, and the board says it didn't load.
+- **What the person has seen is told in the state the service sent**, not the one the board shows for it.
+
+What the buttons do:
+
+- **While sending is shut**, a line takes the paper's place, and the rest of the board stays.
+- **A send that fails keeps the words**, and sending again is still one idea: a retry carries the same id.
+- **Changing words** puts them on the paper and keeps whatever was being written, with its picture, until the person is done. New words that the service refuses stay on the paper.
+- **"I want this" is offered** on an idea and on one being built, not on one that is in or was turned down.
+- **"Report this" is offered** only where the service allows it, and never on the person's own ideas.
+- **"Take back my ideas" is offered** only to somebody who has sent something. It also takes back what they said they want, says so, and asks once, in place, with no popup.
+- **A button that repeats down the list is named after its idea** for a screen reader and for an agent, such as "I want this: a shopping list". When the idea can't be read aloud in one line, or holds a [machine's id](machine-ids.md), the button keeps its own title.
 
 ## Words
 
-`words` in the cases file holds every fixed sentence. A name in braces is filled in: `{app}` is the app's name, `{company}` a company whose AI reads ideas, `{device}` what the person holds, `{count}` how many others want an idea, `{name}` what the new thing is called, and `{words}` the idea's own words on one line. A kit's own copy of a sentence matches it exactly, apart from that.
+`words` in the cases file holds every fixed sentence. A name in braces is filled in: `{app}` is the app's name, `{company}` a company whose AI reads ideas, `{companies}` several of them ("Cloudflare's and Anthropic's", and "A's, B's, and C's" for three), `{device}` what the person holds, `{count}` how many others want an idea ("1,200"), `{name}` what the new thing is called, and `{words}` the idea's own words on one line. "Tell me on my phone" is for a phone, and "Tell me on this {device}" for anything else. "Expanded" and "Collapsed" are for a kit whose platform doesn't say that itself. A kit's own copy of a sentence matches it exactly, apart from that.
 
 ## Cases and release
 
@@ -34,14 +55,14 @@ Each case has `why`, `do`, `with` and `expect`. `do` is one of:
 
 | `do` | What is worked out |
 | --- | --- |
-| `read` | what the board takes from a page its app gives it |
+| `read` | what the board takes from a page its app gives it, or `refused` when it is no page |
 | `before-send` | the line that says who sees an idea |
 | `came-back` | the line under one of the person's own ideas |
 | `status` | the line under somebody else's |
 | `name` | a repeated button's full name |
-| `news` | what the row says |
+| `news` | what the row says, and the id of the idea it asks about or that has arrived |
 | `sections` | which ideas are in which part of the board, by id |
 
 A null means the board says nothing there. The expected results are written by hand from the rules above, not taken from the rule's output. `version` changes when a word or a case does.
 
-`pnpm tokens` checks the cases against the rule and publishes `dist/hx/ouro-ideas.mts` and `dist/hx/ideas.cases.json`. The module imports nothing. Each kit vendors or ports it and passes the same cases.
+`pnpm tokens` checks the cases against the rule and builds `dist/hx/ouro-ideas.mts` and `dist/hx/ideas.cases.json`; a release offers both as downloads. The module imports nothing. Each kit vendors or ports it and passes the same cases. The cases cover words, order and what is shown. The rules above about what the buttons do are each kit's own to test on its screen.

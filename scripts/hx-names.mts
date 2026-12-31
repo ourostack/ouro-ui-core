@@ -1,13 +1,13 @@
 // pnpm hx:names: copies Ouro HX's accessible-name rule from src/accessible-name.mts into src/actions.mts,
-// src/composed.mts and src/chat-choice.mts, byte for byte, between the rule's begin and end lines. None of them may
-// import it: the action model imports only node: modules, and the composed tree and the choice card import nothing, so
-// apps can vendor each file alone.
+// src/composed.mts, src/chat-choice.mts and src/ideas.mts, byte for byte, between the rule's begin and end lines. None
+// of them may import it: the action model imports only node: modules, and the others import nothing, so apps can vendor
+// each file alone.
 // test/accessible-name.test.mts fails when a copy differs. `--check` only reports.
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const NAME_RULE_COPIES = Object.freeze(["src/actions.mts", "src/composed.mts", "src/chat-choice.mts"]);
+export const NAME_RULE_COPIES = Object.freeze(["src/actions.mts", "src/composed.mts", "src/chat-choice.mts", "src/ideas.mts"]);
 const BEGIN = "// ---- Ouro HX's accessible-name rule (standard/hx/accessible-names.md).";
 const END = "// ---- End of Ouro HX's accessible-name rule.\n";
 
