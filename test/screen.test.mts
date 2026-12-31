@@ -79,6 +79,8 @@ test("an app's own parts are refused for each thing they get wrong, and taken wh
     [part({ slots: ["options"], buttonsOnly: ["name"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /buttonsOnly lists some of its slots/],
     [part({ slots: ["options"], showsOnly: ["options"], buttonsOnly: ["options"], props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /showsOnly or buttonsOnly, not both/],
     [part({ oneContent: true }), /oneContent is for a part with slots/],
+    [part({ contentOnly: "Reaction", props: { ...props, children: { description: "What it holds.", type: { kind: "children" } } } }), /contentOnly is the name of a screen part/],
+    [part({ contentOnly: "Screen.Reaction" }), /contentOnly is the name of a screen part, such as Screen.Button, and it has a children prop/],
     [part({ oneContent: "yes" }), /oneContent is true or false/],
     [part({ alsoSpoken: ["name"] }), /alsoSpoken lists string props/],
     [part({ namedBy: undefined, events: undefined, covers: true }), /covers the screen, so namedBy/],
