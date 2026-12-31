@@ -103,6 +103,29 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       submit: { description: "Return or Enter in the field. It sends no words, because a change goes first." },
     },
   },
+  "Screen.OtpField": {
+    description: "A labelled field for the six-digit code in a text message or an email. Where the platform can offer the code as it arrives, it does. Edits are numbered as Screen.TextField's are.",
+    namedBy: "label",
+    props: {
+      label: { description: "What the code is, such as Six-digit code. It is the field's spoken name.", required: true, type: { kind: "string" } },
+      text: { description: "The digits in the field. It takes them when Screen.TextField would take its text, so an app clears a wrong code by sending empty text with the edit that code had.", type: { kind: "string" } },
+      edit: { description: "The number of the edit that text answers, as text, as in Screen.TextField.", type: { kind: "string" } },
+      description: { description: "Supporting words under the label, read after the name.", type: { kind: "string" } },
+      error: { description: "What is wrong, such as That code has expired. The field is invalid while it has one.", type: { kind: "string" } },
+      required: { description: "The code must be filled; the label gets a marker and the name says required.", type: { kind: "boolean", default: false } },
+      hideLabel: { description: "Hides the label's words; the field keeps it as its name.", type: { kind: "boolean", default: false } },
+      disabled: { description: "The code can't be changed.", type: { kind: "boolean", default: false } },
+    },
+    events: {
+      change: {
+        description: "What the field says now. It is sent as Screen.TextField's is, and at once when the last digit is in, so an app can check a full code without a button. One sent again has the same edit: check it once.",
+        value: {
+          text: { description: "The digits in the field, as 0 to 9.", type: "string" },
+          edit: { description: "The number of the person's latest edit, which goes up with each one.", type: "number" },
+        },
+      },
+    },
+  },
   "Screen.Item": {
     description: "A row in a list: a title, a line under it, and what goes before, after and under the words.",
     namedBy: "title",
@@ -471,6 +494,8 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     }
     const edit = own(n.props, "edit");
     if (isTyping(part, "change") && typeof edit === "string" && !EDIT.test(edit)) problems.push({ path: `${at}/props/edit`, message: `edit is ${JSON.stringify(edit)}, which isn't the number of an edit. Fix: send back the one its last change had, in digits such as 4, or leave it out.` });
+    const code = own(n.props, "text");
+    if (n.component === "Screen.OtpField" && typeof code === "string" && !CODE.test(code)) problems.push({ path: `${at}/props/text`, message: `text is ${JSON.stringify(code)}, which isn't a code. Fix: up to six digits, 0 to 9, or empty to clear it.` });
     for (const key of part?.colors ?? []) {
       const color = own(n.props, key);
       if (typeof color === "string" && !HEX.test(color)) problems.push({ path: `${at}/props/${key}`, message: `${key} is ${JSON.stringify(color)}, which isn't a colour. Fix: # and six hex digits, such as #4eac63.` });
@@ -613,6 +638,9 @@ function same(a: unknown, b: unknown): boolean {
 /** The number of an edit, as a tree holds it. Fifteen digits, which every platform's numbers hold exactly. */
 const EDIT = /^(0|[1-9][0-9]{0,14})$/;
 
+/** What a code field holds: some of its six digits, or none. */
+const CODE = /^[0-9]{0,6}$/;
+
 /** Whether an event is what a person typed: a `change` that sends the number of its edit. */
 const isTyping = (part: ScreenPart | undefined, event: string): boolean => event === "change" && own(own(part?.events ?? {}, event)?.value ?? {}, "edit") !== undefined;
 
@@ -704,5 +732,7 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     const fault = fieldFault(field, node, own(value, key));
     if (fault) return no(`/value/${key}`, `${key} ${fault}`);
   }
+  if (isTyping(part, event.event) && !EDIT.test(String(value.edit))) return no("/value/edit", "edit is a whole number from 0, of up to 15 digits.");
+  if (node.component === "Screen.OtpField" && !CODE.test(value.text as string)) return no("/value/text", "text is up to six digits, 0 to 9.");
   return [];
 }
