@@ -63,7 +63,7 @@ The claims section below is generated from the data with `pnpm hx:page`; edit th
 
 ### `motion.reduced`
 
-**must**, for button, alert, sheet, toast, skeleton, segmented-control, checkbox, sync-status, tabs, tab-bar, dialog, confirm-dialog, select, switch, item-group, swipe-actions, reorderable, immersive-controls, update-surface, reaction, reaction-ring, page, tab-view, tab. With Reduce Motion on, a component animates no movement: no slide, scale, spring or bounce. What would move crossfades instead, over `ouro.duration.base`, and a press does not scale. A drag may still follow the finger, since the person is moving it.
+**must**, for button, empty, alert, sheet, toast, skeleton, segmented-control, checkbox, sync-status, tabs, tab-bar, dialog, confirm-dialog, select, switch, item-group, swipe-actions, reorderable, immersive-controls, update-surface, reaction, reaction-ring, page, tab-view, tab. With Reduce Motion on, a component animates no movement: no slide, scale, spring or bounce. What would move crossfades instead, over `ouro.duration.base`, and a press does not scale. A drag may still follow the finger, since the person is moving it.
 
 - Why: Movement across the screen can make people with vestibular disorders dizzy or sick.
 - Source: <https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html>. WCAG 2.3.3, and Apple's HIG on Motion (https://developer.apple.com/design/human-interface-guidelines/motion): motion triggered by interaction must be possible to turn off, unless it is essential, as following a finger is.

@@ -52,7 +52,7 @@
   "states": [
     {
       "name": "rest",
-      "description": "The media, the title, the description and the button, from the top down. What isn't given leaves no space."
+      "description": "The media, the title, the description and the buttons, from the top down. What isn't given leaves no space, nor its gap. It fills the width of what it's in, with its words at most maximumTextWidth wide at the text sizes below the accessibility ones. align places the media, the words and the buttons in that width, and an outline goes round all of it, with the theme's xl radius. Beside them is paddingInline, or nothing when it is plain and aligned to the start, so its words line up with the text around it. It may rise into place as it arrives, never under reduced motion."
     }
   ],
   "tokens": {
@@ -62,12 +62,19 @@
   },
   "metrics": {
     "outlineWidth": 1,
-    "maximumTextWidth": 360
+    "paddingBlock": 32,
+    "paddingInline": 24,
+    "mediaGap": 16,
+    "descriptionGap": 8,
+    "actionGap": 20,
+    "betweenActions": 8,
+    "maximumTextWidth": 340
   },
   "claims": [
     "contrast.text",
     "focus.order",
     "keyboard.operable",
+    "motion.reduced",
     "name.spoken",
     "name.well-formed",
     "target.touch",
@@ -144,13 +151,13 @@
     "web": {
       "type": "Empty (registry/ouro/components/ouro/empty)",
       "deviations": [
-        "On its own it draws the outline unless told not to, and its heading is level 3 unless told otherwise. A screen passes plain and level 2."
+        "Used on its own it draws the outline unless told not to, its heading is level 3 unless told otherwise, and icon draws a symbol in a muted circle. In a screen it is plain unless told otherwise, its heading is level 2, and the media is drawn as it is, with no circle."
       ]
     },
     "apple": {
       "type": "OuroEmptyState",
       "deviations": [
-        "Its alignment says leading for start."
+        "Its alignment says leading for start. Used on its own it can also draw a system symbol, which sits closer to the title than media does."
       ]
     },
     "windows": {

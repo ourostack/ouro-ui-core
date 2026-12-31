@@ -192,6 +192,7 @@
       "tier": "must",
       "appliesTo": [
         "button",
+        "empty",
         "alert",
         "sheet",
         "toast",
