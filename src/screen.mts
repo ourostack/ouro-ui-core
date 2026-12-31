@@ -229,6 +229,22 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       close: { description: "It went with nothing chosen, however that happened. Leave it out of the next tree." },
     },
   },
+  "Screen.DrawingPad": {
+    description: "Paper to draw on with a finger, a pen or a mouse, with pens in a few colours, undo and done. Give it a Sheet at its full height, as its only child. The kit keeps the lines under its id, so use a new id for blank paper. Not everyone can draw, so offer another way to the same end, such as an emoji.",
+    namedBy: "label",
+    colors: ["paper"],
+    alsoSpoken: ["undoLabel", "doneLabel"],
+    props: {
+      label: { description: "What the drawing is for, such as Draw a reaction. It names the pad and is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
+      paper: { description: "A colour of the app's own for the paper, such as #f4e6d0, the same in light and dark. It isn't in the picture. Left out, it is a light grey.", type: { kind: "string" } },
+      undoLabel: { description: "The words on the undo button, when Undo isn't right.", type: { kind: "string" } },
+      doneLabel: { description: "The words on the button that finishes, when Done isn't right, such as Send.", type: { kind: "string" } },
+      busy: { description: "What was drawn is on its way: it stays on the paper and can't be changed or sent again.", type: { kind: "boolean", default: false } },
+    },
+    events: {
+      done: { description: "A person finished their drawing. Set busy while it is on its way, then leave the pad out of the next tree.", value: { picture: { description: "What they drew, as a data:image/png;base64, address: 192 by 192 pixels in sRGB, 8 bits a channel, with a clear background, the drawing in the middle and scaled to fit.", type: "string" } } },
+    },
+  },
   "Screen.Toast": {
     description: "A short message over the app that says what just happened, is read out once and goes by itself, with one button at most, such as Undo. It goes in the page itself and takes no space there. In a later tree it does nothing unless it has changed, and then it shows again. Leaving it out takes it away, so when a tab's page is left out, move a live one to the page that is showing.",
     namedBy: "message",
@@ -687,6 +703,7 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     if (node.props.disabled === true) return no("/id", `${JSON.stringify(event.id)} is disabled.`);
     if (node.component === "Screen.Button" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
     if (node.component === "Screen.ConfirmDialog" && event.event === "confirm" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
+    if (node.component === "Screen.DrawingPad" && event.event === "done" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
     if (node.component === "Screen.Toast" && event.event === "action" && node.props.actionLabel === undefined) return no("/id", `${JSON.stringify(event.id)} has no button.`);
     if (node.component === "Screen.EmojiPicker" && event.event === "pickPicture" && node.props.pictures !== true) return no("/id", `${JSON.stringify(event.id)} doesn't take pictures.`);
     if (node.component === "Screen.Item" && node.props.pressable !== true) return no("/id", `${JSON.stringify(event.id)} isn't pressable.`);
