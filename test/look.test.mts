@@ -79,6 +79,7 @@ test("an app's own colours, corners and heading reach every platform that draws 
 test("an app's corners and heading win in dark too, where its theme sets its own there", () => {
   const [light, dark] = webLook(read({ theme: "cookbook", radius: 20, "font-heading": ["Avenir Next"] }), built).split(".dark.dark") as [string, string];
   for (const part of [light, dark]) assert.ok(part.includes("--radius: 1.25rem;") && part.includes('--font-heading: "Avenir Next Variable", "Avenir Next";') && !part.includes("--radius: 0"));
+  assert.match(webLook(read({ theme: "cookbook", "control-radius": 8 }), built), /--ouro-control-corner-shape: var\(--ouro-corner-shape\);/);
   assert.throws(() => read({ theme: "cookbook", light: { primary: "#000000" }, dark: { primary: "#ffffff" } }), /main button has a colour that isn't its "primary"/);
 });
 
@@ -102,6 +103,9 @@ test("a platform that misses the look is found in its pictures", () => {
   assert.match(unseen(pearl, [good[0]!, good[0]!], built).join(), /None of the pictures is dark/);
   // The pointer is over the button in the second picture, as after a press.
   assert.deepEqual(unseen(pearl, [...good, { name: "reacted", png: png("#ffffff", ["#0a6dcf", "#0a6dcf"]) }], built), []);
+  // An app that looks the same in light and dark.
+  const one = read({ theme: "pearl", light: { background: "#ffffff", primary: "#0066cc" }, dark: { background: "#ffffff", primary: "#0066cc" } });
+  assert.deepEqual(unseen(one, [good[0]!, good[0]!], built), []);
   // White cards on a grey page, with the right button: the page is still wrong.
   const cards = Array.from({ length: 12 }, () => "#ffffff");
   assert.match(unseen(pearl, [{ name: "grey", png: png("#f5f5f7", [...cards, "#0066cc", "#0066cc"]) }], built).join(), /its page is #f5f5f7/);

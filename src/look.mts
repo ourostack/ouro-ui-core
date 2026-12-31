@@ -61,7 +61,7 @@ export function readLook(text: string, built: LookThemes = BUILT): Look {
     return given as Record<string, string>;
   };
   const [light, dark] = [colors("light"), colors("dark")];
-  if (light.primary && built.themes[file.theme as string]?.seen.light.action) wrong.push(`${file.theme}'s main button has a colour that isn't its "primary", so a look can't change it. Fix: start from another theme.`);
+  if ((light.primary || light["primary-foreground"]) && built.themes[file.theme as string]?.seen.light.action) wrong.push(`${file.theme}'s main button has a colour that isn't its "primary", so a look can't change it. Fix: start from another theme.`);
   // A colour changed in one mode alone would leave the theme's own beside it in the other.
   for (const [mode, has, other] of [["dark", dark, light], ["light", light, dark]] as const) {
     for (const name of Object.keys(other)) if (!(name in has)) wrong.push(`"${name}" has no ${mode} colour. Fix: give it one in both.`);
@@ -101,7 +101,7 @@ export function webLook(look: Look, built: LookThemes = BUILT): string {
     ...(look.controlRadius === undefined ? {} : {
       "--ouro-control-radius": `${look.controlRadius}px`,
       // A capsule's corner, as Cookbook draws it. No control is 200 pixels tall.
-      ...(look.controlRadius >= 100 ? { "--ouro-control-corner-shape": "superellipse(1.05)" } : {}),
+      "--ouro-control-corner-shape": look.controlRadius >= 100 ? "superellipse(1.05)" : "var(--ouro-corner-shape)",
     }),
     ...(look.heading === undefined ? {} : { "--font-heading": look.heading.map((f) => (generic.test(f) ? f : `"${f}"`)).join(", ") }),
   };
@@ -208,8 +208,8 @@ export function colorsIn(png: Uint8Array): { size: number; counts: Map<number, n
     }
     for (let x = 0; x < row; x += channels) {
       if (channels === 4 && line[x + 3] !== 255) continue;
-      const at = palette ? line[x]! * 3 : x;
-      const from = palette ?? line;
+      const at = type === 3 ? line[x]! * 3 : x;
+      const from = type === 3 ? palette! : line;
       const color = (from[at]! << 16) | (from[at + 1]! << 8) | from[at + 2]!;
       counts.set(color, (counts.get(color) ?? 0) + 1);
     }
@@ -240,14 +240,17 @@ export function unseen(look: Look, pictures: { name: string; png: Uint8Array }[]
       continue;
     }
     const most = [...read.counts].sort((a, b) => b[1] - a[1]).map(([color]) => color);
-    const mode = (["light", "dark"] as const).find((mode) => same(most[0] ?? 0, number(colors(mode).background)));
-    if (!mode) {
+    // An app may look the same in both, so a picture can count for both.
+    const modes = (["light", "dark"] as const).filter((mode) => same(most[0] ?? 0, number(colors(mode).background)));
+    if (!modes.length) {
       wrong.push(`${name}: its page is ${hexOf(most[0] ?? 0)}. The look's is ${colors("light").background} in light and ${colors("dark").background} in dark.`);
       continue;
     }
-    const drawn = [...read.counts].reduce((sum, [color, count]) => sum + (button(mode).some((hex) => same(color, number(hex))) ? count : 0), 0);
-    if (drawn >= read.size * 0.0005) buttons.add(mode);
-    shown[mode].push(`${name}: after the page, what it has most of is ${most.slice(1, 4).map(hexOf).join(", ")}.`);
+    for (const mode of modes) {
+      const drawn = [...read.counts].reduce((sum, [color, count]) => sum + (button(mode).some((hex) => same(color, number(hex))) ? count : 0), 0);
+      if (drawn >= read.size * 0.0005) buttons.add(mode);
+      shown[mode].push(`${name}: after the page, what it has most of is ${most.slice(1, 4).map(hexOf).join(", ")}.`);
+    }
   }
   for (const mode of ["light", "dark"] as const) {
     if (shown[mode].length && !buttons.has(mode)) wrong.push(`The main button's colour in ${mode}, ${button(mode).join(" or ")}, isn't in any of these:`, ...shown[mode]);
@@ -291,7 +294,7 @@ function run([command, file, ...rest]: string[]): void {
   write("--swift", () => swiftLook(look));
   write("--kotlin", () => kotlinLook(look, to.get("--package")!));
   if (to.has("--kotlin") && (look.heading || look.controlRadius !== undefined || look.theme !== "pearl")) {
-    console.error("Android draws headings in the system's font and controls with the look's radius for now, whatever else the look says.");
+    console.error(`Android draws headings in the system's font and controls with the look's radius for now, whatever else the look says.${look.theme === "cookbook" ? " Its main button is Cookbook's primary, not the darker colour web and Apple give it." : ""}`);
   }
 }
 
