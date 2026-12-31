@@ -21,6 +21,17 @@ test("a kit's rule that says something else fails its case, in words that name t
   assert.deepEqual(rest, []);
 });
 
+test("a kit that keeps a field the page shouldn't have fails a case, wherever the field is", () => {
+  const c = cases.cases.find((c) => c.why.startsWith("a sender's name,"))!;
+  const kept = (find: (page: rule.IdeasPage) => object) => (value: unknown) => {
+    const page = rule.readPage(value);
+    Object.assign(find(page), { author: "Robin" });
+    return page;
+  };
+  for (const find of [(page: rule.IdeasPage) => page.others[0]!, (page: rule.IdeasPage) => page.others.find(({ drawing }) => drawing)!.drawing!])
+    assert.notDeepEqual(ideasCaseDifferences(c, { ...rule, readPage: kept(find) }), []);
+});
+
 /** Sentences a kit fills in or says itself, which no case works out. */
 const kitsOwn = {
   newInApp: "New in {app}",
