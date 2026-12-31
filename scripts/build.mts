@@ -12,6 +12,7 @@
 //   dist/hx/replay.cases.json     the comparison's cases, which every kit's copy of it passes, byte for byte from standard/hx/
 //   dist/hx/ouro-turn.mts         Ouro HX's ring and turn rule, byte for byte from src/turn.mts
 //   dist/hx/turn.cases.json       the rule's cases, byte for byte from standard/hx/
+//   dist/hx/ouro-look.mts         writes each platform's theme from an app's one look, and checks its pictures: src/look.mts with every theme's values in it
 //   dist/hx/ouro-app-host.mts     the preview app-host protocol
 //   dist/hx/app-host.cases.json   its cases, byte for byte from standard/hx/
 //   dist/hx/ouro-accessible-name.mts  Ouro HX's accessible-name rule, byte for byte from src/accessible-name.mts, for kits and apps to vendor
@@ -60,6 +61,7 @@ import { SAME_TREE_SETTINGS, caseReadings, treeDifferences, type SameTreeCase } 
 import { BOX_TOLERANCE, compareScreens, journeyProblems, readingProblems, type Journey, type PlatformAllowances, type ScreenSteps } from "../src/same-screen.mts";
 import { renderAndroid } from "../src/android.mts";
 import { renderApple } from "../src/apple.mts";
+import { renderLook } from "../src/look-release.mts";
 import { renderSwatches } from "../src/swatches.mts";
 import { renderWindowsCs, renderWindowsXaml } from "../src/windows.mts";
 import { renderWeb } from "../src/web.mts";
@@ -158,6 +160,7 @@ for (const c of turnVector.cases) {
   if (differences.length) throw new Error(`standard/hx/turn.cases.json: the rule doesn't give the case "${c.why}" its expected result: ${differences.join(", ")}. Fix: the rule or the case.`);
 }
 files.set("hx/turn.cases.json", turnCases);
+files.set("hx/ouro-look.mts", await renderLook(tag));
 const appHost = (await readFile(new URL("src/app-host.mts", root), "utf8"))
   .replaceAll('from "./composed.mts"', 'from "../composed/ouro-composed.mts"')
   .replaceAll('from "./screen.mts"', 'from "../composed/ouro-screen.mts"');

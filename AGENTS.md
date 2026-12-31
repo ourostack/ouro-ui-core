@@ -38,6 +38,11 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 - `src/turn.mts` is the import-free rule for a ring that turns to a stop, released as `dist/hx/ouro-turn.mts` with `standard/hx/turn.cases.json`. `pnpm tokens` checks the cases; bump their `version` when a case changes. The page is `standard/hx/turn.md` and the decision is `docs/decisions/2026-12-29-ring-and-turn.md`.
 - Turn is a preview: it may change without the support policy's 60 days' notice until an app has shipped with it on iPhone, Android and the web. Each kit vendors or ports it and passes the cases; drawing, input and feedback belong to the kit.
 
+## An app's look
+
+- `standard/hx/look.md` is the rule: an app drawn on several platforms from one description chooses its look once, in one file, and every platform's theme is made from it. `src/look.mts` makes them and reads each platform's pictures for the look. It imports only `node:` modules; the build writes every theme's values into the released `ouro-look.mts` (`src/look-release.mts`), so an app needs no other file.
+- When you add something a look can set, write it for web, Apple and Android together, or have the command say which platform leaves it out.
+
 ## App host
 
 - `src/app-host.mts` holds the preview messages between an app's shared behaviour and its host; `standard/hx/app-host.cases.json` holds the host's cases, and `standard/hx/app-host.md` its rules in words. JavaScript hosts send with `packAppHost` and read with `unpackAppHostReply`, which keep bytes beside the JSON and signed 64-bit timestamps exact; ordinary `JSON.parse` rounds some of those. The reference host is for the cases, not for kits to ship. The decision is `docs/decisions/2026-12-29-app-host.md`. A person's events and the screens they act on come from `src/screen.mts`.
