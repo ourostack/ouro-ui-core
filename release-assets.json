@@ -11,6 +11,8 @@
   "dist/hx/replay.cases.json": "replay.cases.json",
   "dist/hx/ouro-turn.mts": "ouro-turn.mts",
   "dist/hx/turn.cases.json": "turn.cases.json",
+  "dist/hx/ouro-ideas.mts": "ouro-ideas.mts",
+  "dist/hx/ideas.cases.json": "ideas.cases.json",
   "dist/hx/ouro-app-host.mts": "ouro-app-host.mts",
   "dist/hx/app-host.cases.json": "app-host.cases.json",
   "dist/hx/ouro-accessible-name.mts": "ouro-accessible-name.mts",

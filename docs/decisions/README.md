@@ -60,3 +60,4 @@ New decision records go here. Each has a "Prior art" section linking every find 
 | 2026-12-29 | [One rule for a ring that turns](2026-12-29-ring-and-turn.md) |
 | 2026-12-29 | [An app's own screens use the composed tree, with their own components and typed events](2026-12-29-screen-components.md) |
 | 2026-12-29 | [An app's behaviour can be one compiled source, run by a host in each kit](2026-12-29-app-host.md) |
+| 2026-12-31 | [One idea board, with the same words in every app](2026-12-31-idea-board.md) |

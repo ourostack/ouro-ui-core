@@ -47,6 +47,8 @@ standard/hx/behaviour.md          Ouro HX: the behaviour cases each kit replays 
 src/replay.mts                    the comparison of what a kit observes as it replays a case with what the case says, with its cases in standard/hx/replay.cases.json
 standard/hx/turn.md               Ouro HX: the preview rule for a ring that turns to a stop, with its cases in standard/hx/turn.cases.json
 src/turn.mts                      the import-free Turn rule
+standard/hx/ideas.md              Ouro HX: "Got an idea?", the board every app can put in, with its words and cases in standard/hx/ideas.cases.json
+src/ideas.mts                     the import-free idea board rule
 standard/hx/accessible-names.md   Ouro HX: a name a screen reader speaks is one line, has a letter or number, includes the words shown and holds no machine id
 src/accessible-name.mts           that rule as code, with its cases in standard/hx/accessible-names.cases.json; pnpm hx:names copies it where it can't be imported
 standard/hx/same-tree.md          Ouro HX: in every theme, light and dark, and with increased contrast, each case reads the same accessibility tree
@@ -86,6 +88,7 @@ docs/decisions/                   decision records, with their history from ouro
 - `dist/hx/components.claims.json`: Ouro HX's component claims, byte for byte, which each platform's tests prove.
 - `dist/hx/ouro-replay.mts` and `dist/hx/replay.cases.json`: Ouro HX's comparison of what a kit observes as it replays a spec's behaviour cases with what each case says, byte for byte from `src/replay.mts`, and the cases every kit's copy of it passes ([the behaviour cases](standard/hx/behaviour.md)).
 - `dist/hx/ouro-turn.mts` and `dist/hx/turn.cases.json`: the preview ring-and-turn rule and its cases ([the rule](standard/hx/turn.md)).
+- `dist/hx/ouro-ideas.mts` and `dist/hx/ideas.cases.json`: the idea board's rule, words and cases ([the page](standard/hx/ideas.md)).
 - `dist/hx/ouro-accessible-name.mts` and `dist/hx/accessible-names.cases.json`: Ouro HX's accessible-name rule, byte for byte from `src/accessible-name.mts`, and the cases every kit's copy of it passes ([the rule](standard/hx/accessible-names.md)).
 - `dist/hx/ouro-same-tree.mts` and `dist/hx/same-tree.cases.json`: Ouro HX's comparison of a case's accessibility trees across themes, light and dark, and increased contrast, byte for byte from `src/same-tree.mts`, and the cases every kit's copy of it passes ([the rule](standard/hx/same-tree.md)).
 - `dist/hx/ouro-same-screen.mts`, `dist/hx/same-screen.cases.json` and `dist/hx/journeys/`: Ouro HX's comparison of a native screen's reading with web's and the command that runs it, byte for byte from `src/same-screen.mts`, the cases every kit's copy of it passes, and the journeys every kit runs ([the rule](standard/hx/same-screen.md)).
