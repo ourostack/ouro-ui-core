@@ -143,7 +143,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
   },
   "Screen.Sheet": {
-    description: "A panel over the screen for a short task or a choice, such as picking an emoji, which a person can drag away. It takes no space where it is in the tree, nor a gap or a line. Leave it out of the tree to close it.",
+    description: "A panel over the screen for a short task or a choice, such as choosing a cookbook, which a person can drag away. It takes no space where it is in the tree, nor a gap or a line. Leave it out of the tree to close it.",
     namedBy: "title",
     covers: true,
     slots: ["footer"],
@@ -159,6 +159,22 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
     events: {
       close: { description: "A person closed it: dragged it away, or used the close button, Escape, the system's back or a press outside. It has gone from the window, so leave it out of the next tree. It stays closed until this is answered or refused, whatever trees arrive. After that, a tree that still holds it brings it back." },
+    },
+  },
+  "Screen.EmojiPicker": {
+    description: "Every emoji the platform has, over the screen, for choosing one. Each platform shows its own picker. It takes no space where it is in the tree, nor a gap or a line. Leave it out of the tree to close it.",
+    namedBy: "label",
+    covers: true,
+    alsoSpoken: ["closeLabel"],
+    props: {
+      label: { description: "What the emoji is for, such as Add a reaction. It names the picker and is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
+      closeLabel: { description: "The close button's spoken name, when Close isn't right.", type: { kind: "string" } },
+      pictures: { description: "A genmoji or a sticker counts too, on a device that has them. Turn it on only when the app can show one to everybody who will see it, whatever they are on.", type: { kind: "boolean", default: false } },
+    },
+    events: {
+      pick: { description: "A person chose an emoji. The picker has gone, so leave it out of the next tree.", value: { emoji: { description: "The one emoji they chose, as text, in the skin tone they chose it in.", type: "string" } } },
+      pickPicture: { description: "A person chose a genmoji or a sticker, which only happens with pictures on. The picker has gone, so leave it out of the next tree.", value: { picture: { description: "What they chose, as a data:image/png;base64, address: 192 by 192 pixels in sRGB, 8 bits a channel, with a clear background, the picture in the middle and scaled to fit.", type: "string" }, description: { description: "What the device says it shows, such as A cat in a hat, or no text when it doesn't say.", type: "string" } } },
+      close: { description: "It went with nothing chosen, however that happened. Leave it out of the next tree." },
     },
   },
   "Screen.Toast": {
@@ -610,6 +626,7 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     if (node.component === "Screen.Button" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
     if (node.component === "Screen.ConfirmDialog" && event.event === "confirm" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
     if (node.component === "Screen.Toast" && event.event === "action" && node.props.actionLabel === undefined) return no("/id", `${JSON.stringify(event.id)} has no button.`);
+    if (node.component === "Screen.EmojiPicker" && event.event === "pickPicture" && node.props.pictures !== true) return no("/id", `${JSON.stringify(event.id)} doesn't take pictures.`);
     if (node.component === "Screen.Item" && node.props.pressable !== true) return no("/id", `${JSON.stringify(event.id)} isn't pressable.`);
     if (node.component === "Screen.Page" && node.props.refreshable !== true) return no("/id", `${JSON.stringify(event.id)} isn't refreshable.`);
     if (node.component === "Screen.Page" && node.props.refreshing === true) return no("/id", `${JSON.stringify(event.id)} is refreshing.`);
