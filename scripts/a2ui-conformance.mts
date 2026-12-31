@@ -8,6 +8,7 @@
 // or each problem's path (docs/decisions/2026-11-18-composed-tree-updates.md).
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadCatalog, resolveMessages } from "../src/a2ui.mts";
 import { applyTreeUpdate, type ComposedNode, type Json } from "../src/composed.mts";
 import { renderCatalog } from "../src/a2ui-catalog.mts";
@@ -23,7 +24,7 @@ function caseText(v: unknown, indent = ""): string {
   return items.length ? `${open}\n${inner}${items.join(`,\n${inner}`)}\n${indent}${close}` : `${open}${close}`;
 }
 
-const dir = new URL("../standard/hx/a2ui/", import.meta.url).pathname;
+const dir = fileURLToPath(new URL("../standard/hx/a2ui/", import.meta.url));
 const check = process.argv.includes("--check");
 const files = new Map<string, string>([
   [join(dir, "catalog.json"), renderCatalog()],
@@ -43,7 +44,7 @@ for (const name of (await readdir(casesDir)).filter((f) => f.endsWith(".json")).
   if (name.startsWith("invalid-") !== "problems" in expect) throw new Error(`${name}: ${"problems" in expect ? `doesn't validate: ${JSON.stringify(expect.problems)}` : "validates, but its name says it shouldn't"}.`);
   files.set(path, `${caseText({ description: c.description, ...(c.source ? { source: c.source } : {}), catalog: c.catalog, messages: c.messages, expect })}\n`);
 }
-const updatesDir = new URL("../standard/hx/composed/updates/", import.meta.url).pathname;
+const updatesDir = fileURLToPath(new URL("../standard/hx/composed/updates/", import.meta.url));
 const updates = (await readdir(updatesDir)).filter((f) => f.endsWith(".json")).sort();
 for (const name of updates) {
   const path = join(updatesDir, name);
