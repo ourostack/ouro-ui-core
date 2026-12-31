@@ -121,6 +121,25 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       children: { description: "Its media, and the button that does something about it, usually one.", type: { kind: "children" } },
     },
   },
+  "Screen.ConfirmDialog": {
+    description: "A question over the screen before something happens, with Cancel and one button that does it. It takes no space where it is in the tree, and stays until a tree leaves it out.",
+    namedBy: "title",
+    covers: true,
+    exact: true,
+    alsoSpoken: ["confirmLabel", "cancelLabel"],
+    props: {
+      title: { description: "The question, such as Delete recipe?", required: true, type: { kind: "string" } },
+      description: { description: "A line under it. It is read out when the question opens and again when it changes, so it is also where to say that the action failed.", type: { kind: "string" } },
+      confirmLabel: { description: "What the button does, such as Delete, and never OK.", required: true, type: { kind: "string" } },
+      cancelLabel: { description: "The other button's words, when Cancel isn't right.", type: { kind: "string" } },
+      tone: { description: "The colour role of the button that does it; destructive for what can't be undone.", type: { kind: "enum", values: ["primary", "destructive"], default: "primary" } },
+      busy: { description: "What it started is still running: it keeps its width and can't be pressed again. Cancel still works.", type: { kind: "boolean", default: false } },
+    },
+    events: {
+      confirm: { description: "A person said yes. Leave the question out of the next tree, or set busy until it is done." },
+      close: { description: "A person said no, with Cancel, Escape or the system's back. It counts even when the question has changed since they saw it." },
+    },
+  },
   "Screen.SwipeActions": {
     description: "A row with actions that a swipe shows. The same ones are always in a menu too, so a swipe is never the only way.",
     namedBy: "label",
@@ -524,6 +543,7 @@ function fieldFault(field: ScreenEventField, node: ComposedNode, v: unknown): st
  * app has left out since, it's the last tree that held that page.
  *
  * What is `exact` holds everything inside it: a button in a question counts only while the whole question is as it was.
+ * Closing a `Screen.ConfirmDialog` counts even then, because saying no is always safe.
  *
  * What a person typed (a `change` that sends its `edit`) counts in a field that is disabled, covered or changed by now,
  * because they typed it before. For the last one from a field that has gone, pass the last tree that held it as both.
@@ -546,6 +566,7 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
   if (!isTyping(part, event.event)) {
     if (node.props.disabled === true) return no("/id", `${JSON.stringify(event.id)} is disabled.`);
     if (node.component === "Screen.Button" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
+    if (node.component === "Screen.ConfirmDialog" && event.event === "confirm" && node.props.busy === true) return no("/id", `${JSON.stringify(event.id)} is busy.`);
     if (node.component === "Screen.Item" && node.props.pressable !== true) return no("/id", `${JSON.stringify(event.id)} isn't pressable.`);
     if (node.component === "Screen.Page" && node.props.refreshable !== true) return no("/id", `${JSON.stringify(event.id)} isn't refreshable.`);
     if (node.component === "Screen.Page" && node.props.refreshing === true) return no("/id", `${JSON.stringify(event.id)} is refreshing.`);
@@ -559,7 +580,9 @@ export function screenEventProblems(catalog: ScreenCatalog, tree: ComposedNode, 
     // The outermost one, in either tree: it holds any other.
     const now = path.find(isExact);
     const then = before.find(isExact);
-    if ((now || then) && !(now && then && sameToThem(catalog, now, then))) return no("/id", `${JSON.stringify((now ?? then)!.id)} changed after the person acted.`);
+    // Saying no is safe whatever the question has become, and a no that did nothing would leave the person stuck in it.
+    const saidNo = node.component === "Screen.ConfirmDialog" && event.event === "close" && now === node && then === before.at(-1);
+    if (!saidNo && (now || then) && !(now && then && sameToThem(catalog, now, then))) return no("/id", `${JSON.stringify((now ?? then)!.id)} changed after the person acted.`);
   }
 
   const value = event.value === undefined ? {} : event.value;
