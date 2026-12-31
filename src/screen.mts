@@ -173,7 +173,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
     events: {
       pick: { description: "A person chose an emoji. The picker has gone, so leave it out of the next tree.", value: { emoji: { description: "The one emoji they chose, as text, in the skin tone they chose it in.", type: "string" } } },
-      pickPicture: { description: "A person chose a genmoji or a sticker, which only happens with pictures on. The picker has gone, so leave it out of the next tree.", value: { picture: { description: "What they chose, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background, the picture in the middle and scaled to fit.", type: "string" }, description: { description: "What the device says it shows, such as A cat in a hat, or no text when it doesn't say.", type: "string" } } },
+      pickPicture: { description: "A person chose a genmoji or a sticker, which only happens with pictures on. The picker has gone, so leave it out of the next tree.", value: { picture: { description: "What they chose, as a data:image/png;base64, address: 192 by 192 pixels in sRGB, 8 bits a channel, with a clear background, the picture in the middle and scaled to fit.", type: "string" }, description: { description: "What the device says it shows, such as A cat in a hat, or no text when it doesn't say.", type: "string" } } },
       close: { description: "It went with nothing chosen, however that happened. Leave it out of the next tree." },
     },
   },

@@ -42,7 +42,7 @@
       "value": {
         "picture": {
           "type": "string",
-          "description": "What they chose, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background, the picture in the middle and scaled to fit. It is drawn afresh, so nothing else in the file goes with it, such as where a photo was taken. One that moves is its first frame."
+          "description": "What they chose, as a data:image/png;base64, address: 192 by 192 pixels in sRGB, 8 bits a channel, with a clear background, the picture in the middle and scaled to fit. It is drawn afresh, so nothing else in the file goes with it, such as where a photo was taken. One that moves is its first frame."
         },
         "description": {
           "type": "string",
@@ -189,7 +189,7 @@
     "apple": {
       "type": "OuroEmojiPicker (not yet built)",
       "deviations": [
-        "Apple gives apps no emoji picker, so a text box takes the emoji and is the first tab stop. With pictures it has supportsAdaptiveImageGlyph on and takes a genmoji or a sticker from the emoji keyboard; the picture's description is the genmoji's own contentDescription. Without pictures that is off, and choosing a genmoji or a sticker says that only an emoji can be used.",
+        "Apple gives apps no emoji picker, so a text box takes the emoji and is the first tab stop. With pictures it takes a genmoji or a sticker too (supportsAdaptiveImageGlyph on a UITextView, importsGraphics on an NSTextView), and the picture's description is the genmoji's own contentDescription. Without pictures, choosing a genmoji or a sticker says that only an emoji can be used.",
         "On iPhone and iPad the box opens the emoji keyboard. Someone who has removed it gets the keyboard they have, and a line in the bar says how to add it.",
         "On the Mac an app can open the system's character window but can't close it. It may stay open after a choice, and closing it leaves the picker open. Pressing the text box opens it again, as the system's own shortcut does."
       ],
