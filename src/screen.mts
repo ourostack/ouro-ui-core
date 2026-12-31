@@ -143,7 +143,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
   },
   "Screen.Sheet": {
-    description: "A panel over the screen for a short task or a choice, such as picking an emoji, which a person can drag away. It takes no space where it is in the tree, nor a gap or a line. Leave it out of the tree to close it.",
+    description: "A panel over the screen for a short task or a choice, such as choosing a cookbook, which a person can drag away. It takes no space where it is in the tree, nor a gap or a line. Leave it out of the tree to close it.",
     namedBy: "title",
     covers: true,
     slots: ["footer"],
@@ -172,7 +172,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
     events: {
       pick: { description: "A person chose an emoji. The picker has gone, so leave it out of the next tree.", value: { emoji: { description: "The one emoji they chose, as text, in the skin tone they chose it in.", type: "string" } } },
-      close: { description: "A person closed it without choosing. It has gone, so leave it out of the next tree." },
+      close: { description: "It went with nothing chosen, however that happened. Leave it out of the next tree." },
     },
   },
   "Screen.Toast": {

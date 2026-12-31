@@ -22,7 +22,7 @@
   "events": [
     {
       "name": "pick",
-      "description": "The person chose an emoji, and the picker closed. It sends no close. Whatever isn't one emoji, such as a sticker or two at once, is left alone: the picker stays open and sends nothing.",
+      "description": "The person chose an emoji, and the picker closed. It sends no close. One emoji is one character as a person counts it that shows as a picture, with any skin tone, join or flag it is made of. One that shows as text by default, such as ❤, comes with U+FE0F after it, so it is ❤️. Anything else, such as a letter or two emoji at once, is left alone: the picker stays open and sends nothing.",
       "value": {
         "emoji": {
           "type": "string",
@@ -32,13 +32,13 @@
     },
     {
       "name": "close",
-      "description": "The person closed it without choosing: with the close button, Escape, the system's back or a press outside."
+      "description": "It went with nothing chosen, and this is sent once however it went: the close button, Escape, the system's back, a press outside, a drag down, or the system's keyboard being hidden."
     }
   ],
   "states": [
     {
       "name": "rest",
-      "description": "Open. The emoji are the platform's whole set in its own order, with its own groups, skin tones and search where it has them. The kit brings them, so the app passes none, and each has a name in the person's language."
+      "description": "Open. The emoji are the platform's whole set in its own order, with its own groups, skin tones and search where it has them. The ones the person used lately come first, as far as the platform knows them. The kit brings the emoji and every word in the picker, in the person's language, so the app passes none."
     },
     {
       "name": "focused",
@@ -75,12 +75,12 @@
     "theme.same-tree"
   ],
   "accessibility": {
-    "name": "Its label. Each emoji is a button with the platform's name for it.",
-    "keyboard": "Focus starts in the picker and stays there, except that Tab also reaches a toast that is showing. The platform's own picker decides how the arrow keys and Tab go through the emoji, so the cases leave those stops out. Tab reaches the close button after them, and Escape closes it. When it closes, focus goes back to what opened it.",
-    "web": "A role=\"dialog\" named by its label, aria-modal. The emoji are in a grid the arrow keys move through, one tab stop in all.",
-    "apple": "A container named by its label, over the system's emoji keyboard on iPhone and iPad, or the system's character panel on the Mac.",
-    "windows": "UI Automation ControlType.Pane named by its label, with a Close button.",
-    "android": "A node with a pane title from its label, over AndroidX's EmojiPickerView, and a Close button with the dismiss action."
+    "name": "Its label. Each emoji is a button with the platform's name for it, in the person's language.",
+    "keyboard": "It keeps focus inside, except that Tab also reaches a toast that is showing. Focus starts in the search field on web, in the text box that takes the emoji on Apple and Windows, and on the picker itself on Android. The platform's own picker decides how the arrow keys and Tab go through the emoji, so the cases leave those stops out. Tab reaches the close button after them, and Escape closes the picker. When it closes, focus goes back to the control the person pressed to open it.",
+    "web": "A role=\"dialog\" named by its label, aria-modal. The emoji are in a grid the arrow keys move through, one tab stop in all. Safari doesn't focus a button that is clicked, so the kit remembers the control that was pressed, for focus to go back to.",
+    "apple": "A container named by its label, with the close button and a text box that takes the emoji. On iPhone and iPad it is a bar over the system's emoji keyboard. On the Mac it is a small panel, and it opens the system's character window.",
+    "windows": "UI Automation ControlType.Pane named by its label, with a Close button and a text box that takes the emoji from the system's emoji panel.",
+    "android": "A node with a pane title from its label and a Close button with the dismiss action, in a bottom sheet that opens to about 70% of the window. AndroidX's EmojiPickerView fills it."
   },
   "cases": [
     {
@@ -92,7 +92,7 @@
       "agent": {
         "role": "group",
         "name": "Add a reaction",
-        "focusable": false,
+        "focusable": true,
         "children": [
           {
             "role": "button",
@@ -113,11 +113,11 @@
         "label": "Ajouter une réaction",
         "closeLabel": "Fermer"
       },
-      "person": "The same, with its name and close button in French.",
+      "person": "The same, with its name and close button in French, and every word the kit brings in the person's own language.",
       "agent": {
         "role": "group",
         "name": "Ajouter une réaction",
-        "focusable": false,
+        "focusable": true,
         "children": [
           {
             "role": "button",
@@ -137,22 +137,33 @@
     "web": {
       "type": "EmojiPicker (registry/ouro/components/ouro/emoji-picker)",
       "deviations": [
-        "The app passes the emoji in categories today. It is to bring the whole Unicode set itself, with names in the page's language, fetched when it first opens.",
-        "It opens beside a trigger from 640 pixels and as a bottom sheet below. From a tree it has no trigger, so it opens beside what had focus."
+        "The app passes the emoji in categories today, and its other words in props that are English when left out. It is to bring the whole Unicode set itself, with the names and its own words in the page's language, fetched when it first opens.",
+        "When they can't be fetched, it stays open, says so and offers to try again. Today it closes itself.",
+        "It is a bottom sheet below 640 pixels. From a tree it opens in the middle of the window above that, because the tree doesn't say which button opened it.",
+        "The emoji used lately are the ones chosen here before, kept in this browser."
       ]
     },
     "apple": {
       "type": "OuroEmojiPicker (not yet built)",
       "deviations": [
-        "iOS gives apps no emoji picker, so it opens the emoji keyboard, with the close button in a bar over it. Genmoji and stickers show there too, and choosing one does nothing.",
-        "Someone who has removed the emoji keyboard gets the keyboard they have, with a line that says how to add it."
+        "iOS gives apps no emoji picker, so it opens the emoji keyboard for the text box. The box leaves supportsAdaptiveImageGlyph off, so genmoji aren't offered. Choosing a sticker says that only an emoji can be used.",
+        "Someone who has removed the emoji keyboard gets the keyboard they have, and a line in the bar says how to add it.",
+        "An app can open the Mac's character window but can't close it. It may stay open after a choice, and closing it leaves the picker open."
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroEmojiPicker (not yet built)"
+      "type": "Ouro.UI.Windows.OuroEmojiPicker (not yet built)",
+      "deviations": [
+        "Closing the system's emoji panel leaves the picker open, so it can be opened again from there."
+      ]
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroEmojiPicker (not yet built)"
+      "type": "bot.ouro.ui.hx.OuroEmojiPicker (not yet built)",
+      "deviations": [
+        "EmojiPickerView has 9 columns by default, which are narrower than 48 dp on a phone. The kit sets as many as fit at 48 dp.",
+        "The library's category buttons are 39 dp wide. The kit can't widen them.",
+        "The emoji used lately are the ones chosen in this app, because Android doesn't share its keyboard's."
+      ]
     }
   }
 }
