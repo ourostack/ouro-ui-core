@@ -143,7 +143,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
   },
   "Screen.Toast": {
-    description: "A short message over the app that says what just happened, is read out once and goes by itself, with one button at most, such as Undo. It goes in the page itself and takes no space there. Each id shows once, until its words change or a tree leaves it out.",
+    description: "A short message over the app that says what just happened, is read out once and goes by itself, with one button at most, such as Undo. It goes in the page itself and takes no space there. In a later tree it does nothing unless it has changed, and then it shows again. Leaving it out takes it away, so when a tab's page is left out, move a live one to the page that is showing.",
     namedBy: "message",
     floats: true,
     exact: true,

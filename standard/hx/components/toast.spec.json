@@ -55,15 +55,15 @@
   "states": [
     {
       "name": "rest",
-      "description": "One without a button goes after `seconds`; one with a button stays until it is dismissed. Up to `maximumVisible` show at once, the newest in front, and later ones wait their turn, a destructive one ahead of the others. A toast with the id of one that is here replaces it in place: it is read out again and its time starts over. It covers no part of a confirm question."
+      "description": "One without a button goes after `seconds`; one with a button stays until it is dismissed. Up to `maximumVisible` show at once, the newest in front, and later ones wait their turn, a destructive one ahead of the others. A toast with the id of one that is here, and anything else about it changed, replaces it in place: it is read out again and its time starts over. One with nothing changed does nothing. It covers no part of a confirm question."
     },
     {
       "name": "hover",
-      "description": "Its time stands still while a pointer is over the toasts, and while one is dragged."
+      "description": "Its time doesn't run out while a pointer is over it or it is dragged. After that it stays for at least the time it had left."
     },
     {
       "name": "focused",
-      "description": "Its time stands still while the keyboard or assistive technology is on a toast."
+      "description": "Its time doesn't run out while the keyboard or assistive technology is on it. After that it stays for at least the time it had left."
     },
     {
       "name": "pressed",
@@ -99,7 +99,7 @@
   ],
   "accessibility": {
     "name": "Its message. As it shows, its message and description are read out once, and its buttons are not. A destructive one interrupts; the others wait.",
-    "keyboard": "It never takes focus by itself. Tab reaches its button, then the one that dismisses it, from a dialog too. When a toast that holds focus goes, focus goes to the next toast, or back to where it was.",
+    "keyboard": "It never takes focus by itself. Tab reaches its button, then the one that dismisses it. From a dialog that keeps focus inside, Tab after its last control goes to the toasts, and after theirs to the dialog's first; Shift+Tab goes the other way. When a toast that holds focus goes, focus goes to the next toast, or back to where it was.",
     "web": "In a landmark named Notifications. Its words are read from a polite live region, or an assertive one when it is destructive.",
     "apple": "A container named by its message, in a region named Notifications, and an announcement as it shows. VoiceOver's escape gesture dismisses it.",
     "windows": "UI Automation ControlType.Group named by its message, and a notification event as it shows.",
@@ -260,6 +260,7 @@
       "deviations": [
         "It drops in at the top, where the system's own notices are, and a swipe up dismisses it.",
         "One shows at a time at the accessibility text sizes, where a stack would hide the page.",
+        "Its time starts again from the full 5 seconds after it was held, where web's goes on from what was left.",
         "Its action is in the primary colour, or destructive on a destructive toast.",
         "The dismiss button is always named Dismiss (closeLabel is not yet built)."
       ]
