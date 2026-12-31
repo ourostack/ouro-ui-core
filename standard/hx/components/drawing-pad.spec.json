@@ -1,0 +1,360 @@
+{
+  "$schema": "./component.schema.json",
+  "name": "drawing-pad",
+  "version": "1.0.0",
+  "summary": "Paper to draw on, with pens, undo and done.",
+  "role": "group",
+  "properties": [
+    {
+      "name": "label",
+      "type": "string",
+      "required": true,
+      "description": "What the drawing is for, such as Draw a reaction. It names the pad and is only spoken."
+    },
+    {
+      "name": "paper",
+      "type": "string",
+      "default": "#e5e5e5",
+      "description": "A colour of the app's own for the paper, such as #f4e6d0, the same in light and dark. It isn't in the picture. Left out, it is a light grey."
+    },
+    {
+      "name": "undoLabel",
+      "type": "string",
+      "default": "Undo",
+      "description": "The undo button's spoken name."
+    },
+    {
+      "name": "doneLabel",
+      "type": "string",
+      "default": "Done",
+      "description": "The words on the button that finishes, such as Send."
+    },
+    {
+      "name": "busy",
+      "type": "boolean",
+      "default": false,
+      "description": "What was drawn is on its way: it stays on the paper and can't be changed or sent again."
+    }
+  ],
+  "slots": [],
+  "events": [
+    {
+      "name": "done",
+      "description": "The person finished. The lines stay on the paper, so if sending fails they are still there.",
+      "value": {
+        "picture": {
+          "type": "string",
+          "description": "What they drew, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background, the drawing in the middle and as large as fits."
+        }
+      }
+    }
+  ],
+  "states": [
+    {
+      "name": "rest",
+      "description": "Blank or with lines on it. Undo and Done can't be pressed while it is blank. A line follows the finger as it moves, has round ends, and is a twentieth of the paper's width. A tap leaves a dot. The paper is square, as large as fits above the pens, and the drawing keeps its shape when that size changes."
+    },
+    {
+      "name": "focused",
+      "description": "The pen or button the keyboard is on has a focus ring."
+    },
+    {
+      "name": "pressed",
+      "description": "A pen and a button scale to the press scale, never under reduced motion. The chosen pen has a ring that doesn't rely on its colour."
+    },
+    {
+      "name": "disabled",
+      "description": "Undo and Done on blank paper."
+    },
+    {
+      "name": "busy",
+      "description": "Done shows a spinner and keeps its width. The paper, the pens and Undo do nothing."
+    }
+  ],
+  "tokens": {
+    "focus": "ring",
+    "chosen": "foreground",
+    "edge": "border",
+    "undo": "muted-foreground",
+    "done": "primary",
+    "doneLabel": "primary-foreground"
+  },
+  "metrics": {
+    "cornerRadius": 16,
+    "penSize": 32,
+    "penTarget": 44,
+    "buttonTarget": 44,
+    "pictureSize": 192
+  },
+  "claims": [
+    "contrast.text",
+    "focus.order",
+    "keyboard.operable",
+    "motion.reduced",
+    "name.spoken",
+    "name.well-formed",
+    "target.touch",
+    "text.reflows",
+    "theme.same-tree"
+  ],
+  "accessibility": {
+    "name": "Its label. The paper is an image that says how many lines are on it, in the person's language. A pen is a button named by its colour and says whether it is chosen.",
+    "keyboard": "Tab goes through the pens, then Undo and Done when there is something to undo. Drawing needs a finger, a pen or a mouse, so an app that asks for a drawing also offers a way that doesn't, such as an emoji. Undo also answers the platform's undo shortcut.",
+    "web": "A role=\"group\" named by its label. The paper is a canvas with role=\"img\" and touch-action: none, and the pens are buttons with aria-pressed.",
+    "apple": "A container named by its label. The paper allows direct interaction, so a person using VoiceOver can draw on it. The chosen pen has the selected trait.",
+    "windows": "UI Automation ControlType.Group named by its label, with the paper as an Image and each pen as a Button with the Toggle pattern.",
+    "android": "A node with its label as the content description. The paper is an image, and the pens are buttons with a selected state."
+  },
+  "cases": [
+    {
+      "id": "blank",
+      "props": {
+        "label": "Draw a reaction"
+      },
+      "person": "Blank square paper in light grey, over seven pens with brown chosen, then Undo and Done, both faded.",
+      "agent": {
+        "role": "group",
+        "name": "Draw a reaction",
+        "focusable": false,
+        "children": [
+          {
+            "role": "image",
+            "name": "No lines"
+          },
+          {
+            "role": "button",
+            "name": "Brown"
+          },
+          {
+            "role": "button",
+            "name": "Black"
+          },
+          {
+            "role": "button",
+            "name": "White"
+          },
+          {
+            "role": "button",
+            "name": "Red"
+          },
+          {
+            "role": "button",
+            "name": "Yellow"
+          },
+          {
+            "role": "button",
+            "name": "Green"
+          },
+          {
+            "role": "button",
+            "name": "Blue"
+          },
+          {
+            "role": "button",
+            "name": "Undo"
+          },
+          {
+            "role": "button",
+            "name": "Done"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Brown"
+        },
+        {
+          "role": "button",
+          "name": "Black"
+        },
+        {
+          "role": "button",
+          "name": "White"
+        },
+        {
+          "role": "button",
+          "name": "Red"
+        },
+        {
+          "role": "button",
+          "name": "Yellow"
+        },
+        {
+          "role": "button",
+          "name": "Green"
+        },
+        {
+          "role": "button",
+          "name": "Blue"
+        }
+      ]
+    },
+    {
+      "id": "three-lines",
+      "props": {
+        "label": "Draw a reaction",
+        "paper": "#f4e6d0",
+        "doneLabel": "Send"
+      },
+      "person": "Cream paper with three brown lines that were drawn on it first, over the pens, Undo and Send.",
+      "agent": {
+        "role": "group",
+        "name": "Draw a reaction",
+        "focusable": false,
+        "children": [
+          {
+            "role": "image",
+            "name": "3 lines"
+          },
+          {
+            "role": "button",
+            "name": "Brown"
+          },
+          {
+            "role": "button",
+            "name": "Black"
+          },
+          {
+            "role": "button",
+            "name": "White"
+          },
+          {
+            "role": "button",
+            "name": "Red"
+          },
+          {
+            "role": "button",
+            "name": "Yellow"
+          },
+          {
+            "role": "button",
+            "name": "Green"
+          },
+          {
+            "role": "button",
+            "name": "Blue"
+          },
+          {
+            "role": "button",
+            "name": "Undo"
+          },
+          {
+            "role": "button",
+            "name": "Send"
+          }
+        ]
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Brown"
+        },
+        {
+          "role": "button",
+          "name": "Black"
+        },
+        {
+          "role": "button",
+          "name": "White"
+        },
+        {
+          "role": "button",
+          "name": "Red"
+        },
+        {
+          "role": "button",
+          "name": "Yellow"
+        },
+        {
+          "role": "button",
+          "name": "Green"
+        },
+        {
+          "role": "button",
+          "name": "Blue"
+        },
+        {
+          "role": "button",
+          "name": "Undo"
+        },
+        {
+          "role": "button",
+          "name": "Send"
+        }
+      ]
+    },
+    {
+      "id": "sending",
+      "props": {
+        "label": "Draw a reaction",
+        "paper": "#f4e6d0",
+        "doneLabel": "Send",
+        "busy": true
+      },
+      "person": "The same three lines, with everything under them faded and a spinner in place of Send's word.",
+      "agent": {
+        "role": "group",
+        "name": "Draw a reaction",
+        "focusable": false,
+        "children": [
+          {
+            "role": "image",
+            "name": "3 lines"
+          },
+          {
+            "role": "button",
+            "name": "Brown"
+          },
+          {
+            "role": "button",
+            "name": "Black"
+          },
+          {
+            "role": "button",
+            "name": "White"
+          },
+          {
+            "role": "button",
+            "name": "Red"
+          },
+          {
+            "role": "button",
+            "name": "Yellow"
+          },
+          {
+            "role": "button",
+            "name": "Green"
+          },
+          {
+            "role": "button",
+            "name": "Blue"
+          },
+          {
+            "role": "button",
+            "name": "Undo"
+          },
+          {
+            "role": "button",
+            "name": "Send"
+          }
+        ]
+      },
+      "focusOrder": []
+    }
+  ],
+  "platforms": {
+    "web": {
+      "type": "DrawingPad (registry/ouro/components/ouro/drawing-pad) (not yet built)"
+    },
+    "apple": {
+      "type": "OuroDrawingPad (not yet built)"
+    },
+    "windows": {
+      "type": "Ouro.UI.Windows.OuroDrawingPad (not yet built)"
+    },
+    "android": {
+      "type": "bot.ouro.ui.hx.OuroDrawingPad (not yet built)"
+    }
+  }
+}
