@@ -44,7 +44,7 @@
       "value": {
         "picture": {
           "type": "string",
-          "description": "What they drew, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background. The ink on the paper, with its full width and round ends, is in the middle, scaled evenly to touch two opposite edges. A drawing smaller than a quarter of the paper is scaled as if it were a quarter, so a dot stays a dot."
+          "description": "What they drew, as a data:image/png;base64, address: 192 by 192 pixels, with a clear background. The ink on the paper, with its full width and round ends, is in the middle, scaled evenly to touch two opposite edges. When the longer side of the ink is less than a quarter of the paper's side, it is scaled as if it were a quarter, so a dot stays a dot."
         }
       }
     }
