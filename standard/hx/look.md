@@ -48,7 +48,7 @@ node ouro-look.mts write look.json --kotlin android/app/src/main/kotlin/com/exam
 |---|---|
 | Web | `@import "./look.css";` in the stylesheet that imports Tailwind. It wins over the starter colours. Take `--font-heading` out of that stylesheet's own `@theme`, which would win over it. |
 | Apple | `.ouroTheme(.app)` on the root |
-| Android | `OuroTheme(AppLook) { … }` round the content, with a kit newer than 0.24.4 |
+| Android | `OuroTheme(AppLook) { … }` round the content, with a kit that carries the theme's `controlRadius` and `heading` |
 
 Run it from the script that already builds each platform, before the build: in the web app's `package.json`, for one, `"build": "node ../ouro-look.mts write ../look.json --web src/look.css && vite build"`. Leave what it makes out of git, as you would any build's output. Then a platform that uses its look and skips the step doesn't build in CI. One that never uses it is what the pictures are for.
 
