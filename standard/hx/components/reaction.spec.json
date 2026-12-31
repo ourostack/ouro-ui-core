@@ -20,7 +20,12 @@
     {
       "name": "picture",
       "type": "string",
-      "description": "A picture to show instead of the emoji, by the path it was saved under. It is found, checked and drawn as picture.spec.json's file is, in a square as big as the picture metric."
+      "description": "A picture to show instead of the emoji, by the path it was saved under. It is found, checked and drawn as picture.spec.json's file is, in a square as big as the picture metric. While the emoji shows, it is as big as the emoji metric, as on a reaction without a picture."
+    },
+    {
+      "name": "paper",
+      "type": "string",
+      "description": "A colour of the app's own behind the picture, drawn as picture.spec.json's paper is."
     },
     {
       "name": "mine",
