@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   APP_HOST_VERSION, INT64_MAX, INT64_MIN, JOB_ERRORS, JOB_ERRORS_BY_KIND,
-  messageProblems, parseAppHostJson, replyProblems, replyTreeProblems, stringifyAppHostJson, unpackAppHostReply,
+  messageProblems, packAppHost, parseAppHostJson, replyProblems, replyTreeProblems, stringifyAppHostJson, unpackAppHostMessage, unpackAppHostReply,
   type AppHostPacket, type Json, type Message, type Reply,
 } from "../src/app-host.mts";
 import { screenCatalog } from "../src/screen.mts";
@@ -23,14 +23,53 @@ test("calendar context is complete, ordered and updated as a whole", () => {
   assert.deepEqual(messageProblems({ ...envelope, type: "device", change: "timeZone", value: london }), []);
   assert.deepEqual(messageProblems({ ...envelope, type: "device", change: "firstDayOfWeek", value: 7 }), []);
   for (const zone of [
+    "Europe/London",
+    { ...london, name: "" },
+    { ...london, from: 0.5 },
+    { ...london, until: INT64_MAX + 1n },
     { ...london, until: london.from },
     { ...london, offsetSeconds: 1.5 },
+    { ...london, offsetSeconds: 86400 },
+    { ...london, offsetSeconds: -86400 },
+    { ...london, transitions: null },
     { ...london, transitions: [...london.transitions].reverse() },
+    { ...london, transitions: [london.transitions[0], london.transitions[0]] },
     { ...london, transitions: [{ at: london.until, offsetSeconds: 0 }] },
     { ...london, transitions: [{ at: london.from, offsetSeconds: 0 }] },
-  ]) assert.notDeepEqual(messageProblems({ ...start, device: { ...device, timeZone: zone } }), []);
-  for (const firstDayOfWeek of [0, 8, 1.5]) {
+    { ...london, transitions: [{ at: london.transitions[0]!.at, offsetSeconds: 86400 }] },
+  ]) {
+    assert.notDeepEqual(messageProblems({ ...start, device: { ...device, timeZone: zone } }), []);
+    assert.notDeepEqual(messageProblems({ ...envelope, type: "device", change: "timeZone", value: zone }), []);
+  }
+  for (const firstDayOfWeek of [0, 8, 1.5, "1", null]) {
     assert.notDeepEqual(messageProblems({ ...start, device: { ...device, firstDayOfWeek } }), []);
+    assert.notDeepEqual(messageProblems({ ...envelope, type: "device", change: "firstDayOfWeek", value: firstDayOfWeek }), []);
+  }
+  const { firstDayOfWeek: _first, ...withoutWeekStart } = device;
+  assert.notDeepEqual(messageProblems({ ...start, device: withoutWeekStart }), []);
+  assert.notDeepEqual(messageProblems({ ...start, v: 2 }), []);
+});
+
+test("calendar packets preserve signed 64-bit interval and transition timestamps", () => {
+  const zone = {
+    name: "UTC", from: INT64_MIN, until: INT64_MAX, offsetSeconds: 0,
+    transitions: [{ at: 9007199254740993n, offsetSeconds: 3600 }],
+  };
+  const messages: Message[] = [
+    { ...start, device: { ...start.device, timeZone: zone } },
+    { ...envelope, type: "device", change: "timeZone", value: zone },
+  ];
+  for (const message of messages) {
+    assert.deepEqual(messageProblems(message), []);
+    const decoded = unpackAppHostMessage(packAppHost(message));
+    assert.deepEqual(decoded, message);
+    assert.deepEqual(messageProblems(decoded), []);
+  }
+  for (const at of [zone.from, zone.until, 9007199254740992]) {
+    assert.notDeepEqual(messageProblems({
+      ...envelope, type: "device", change: "timeZone",
+      value: { ...zone, transitions: [{ at, offsetSeconds: 3600 }] },
+    }), []);
   }
 });
 
