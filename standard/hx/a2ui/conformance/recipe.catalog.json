@@ -9,7 +9,7 @@
   "metadata": {
     "extensions": {
       "bot_ouroboros_hx": {
-        "generator": "ouro-a2ui 1.18.32",
+        "generator": "ouro-a2ui 1.18.33",
         "set": "recipe",
         "actions": {
           "get_recipe": {
