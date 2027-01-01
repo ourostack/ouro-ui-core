@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "toast",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "summary": "A short message over the app that says what just happened, is read out once and goes by itself, with one button at most, such as Undo.",
   "role": "group",
   "properties": [
@@ -55,7 +55,7 @@
   "states": [
     {
       "name": "rest",
-      "description": "One without a button goes after `seconds`; one with a button stays until it is dismissed. Up to `maximumVisible` show at once, the newest in front, and later ones wait their turn, a destructive one ahead of the others. A toast with the id of one that is here, and anything else about it changed, replaces it in place: it is read out again and its time starts over. One with nothing changed does nothing. It covers no part of a confirm question."
+      "description": "One without a button goes after `seconds`; one with a button stays until it is dismissed. Up to `maximumVisible` show at once, the newest in front, and later ones wait their turn, a destructive one ahead of the others. A toast with the id of one that is here, and anything else about it changed, replaces it in place: it is read out again and its time starts over. One with nothing changed does nothing. It covers no part of a confirm question, nor of a page's footer that stays at the bottom."
     },
     {
       "name": "hover",

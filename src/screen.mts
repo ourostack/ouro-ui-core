@@ -334,12 +334,14 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
   },
   "Screen.Page": {
-    description: "A whole screen: a bar with its title, and under it what it holds, which scrolls and can be refreshed. It is the root of its tree, a tab's page, or one of a Screen.TwoPages.",
+    description: "A whole screen: a bar with its title, under it what it holds, which scrolls and can be refreshed, and a footer that stays at the bottom. It is the root of its tree, a tab's page, or one of a Screen.TwoPages.",
     namedBy: "title",
+    slots: ["footer"],
     colors: ["fill"],
     alsoSpoken: ["refreshLabel", "refreshingLabel", "moreLabel", "loadingMoreLabel"],
     props: {
       title: { description: "The page's name, in the bar.", required: true, type: { kind: "string" } },
+      hideTitle: { description: "The page has no bar, such as a step of an app's first run; the title still names it for assistive technology. What it holds may have one level 1 Heading. A page that is refreshable, or has a fill, has its bar.", type: { kind: "boolean", default: false } },
       fill: { description: "A colour of the app's own for the bar, such as #6b3f1d, the same in light and dark. The kit draws what is on it black or white, whichever reads better.", type: { kind: "string" } },
       layout: { description: "inset puts margins around the children and a gap between them; edge has neither, for rows that run from side to side.", type: { kind: "enum", values: ["inset", "edge"], default: "inset" } },
       refreshable: { description: "A person can ask for what's new, by pulling the page down or with the platform's other ways.", type: { kind: "boolean", default: false } },
@@ -351,7 +353,8 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       loadingMoreLabel: { description: "What assistive technology says while more is on its way, when Loading more isn't right.", type: { kind: "string" } },
       show: { description: "The id of something in it to bring into view and point out, such as what a notification was about. Leave it out again after shown.", type: { kind: "string" } },
       fadesIn: { description: "It fades in over the page before when it becomes the root in place of one with another id, such as an app's tabs after its first run. Left out, the change is as the platform does it. Only for the root.", type: { kind: "boolean", default: false } },
-      children: { description: "What it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1.", type: { kind: "children" } },
+      footer: { description: "The ids of the children that stay at the bottom while the rest scrolls, from the top down, such as the page's main button and a short line. Each is a Screen.Button or a Text. They sit at the bottom when everything fits too, so nothing above moves them. When they would leave too little room for the rest, as very large text or the keyboard can, they come after it and scroll with it.", type: { kind: "strings" } },
+      children: { description: "Its footer, and what it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1, unless hideTitle is on.", type: { kind: "children" } },
     },
     events: {
       refresh: { description: "A person asked for what's new." },
@@ -520,7 +523,10 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
   // validateTree has said so; the walk below would exhaust the stack.
   if (tooNestedAt(tree) !== undefined) return problems;
   const seen = new Set<string>();
-  const visit = (n: unknown, at: string, parent?: string): void => {
+  /** The level 1 heading of each page that hides its title, by the page's place. */
+  const headed = new Set<string>();
+  // `bare` is the place of the page n is in, if that hides its title, or null inside something that covers such a page.
+  const visit = (n: unknown, at: string, parent?: string, bare?: string | null): void => {
     // validateTree has said what is wrong with one that isn't a node.
     if (!isObj(n) || typeof n.id !== "string" || typeof n.component !== "string" || !isObj(n.props) || !Array.isArray(n.children)) return;
     if (seen.has(n.id)) problems.push({ path: `${at}/id`, message: `${JSON.stringify(n.id)} is another node's id. Fix: give each its own, and never one that meant something else.` });
@@ -540,7 +546,24 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     if (n.component === "Screen.TabView") problems.push(...tabProblems(n.children, n.props.current, at));
     if (n.component === "Screen.TwoPages") problems.push(...twoPagesProblems(n.children, n.props, at));
     if (n.component === "Screen.Tab" && n.children.length > 1) problems.push({ path: `${at}/children`, message: `Screen.Tab shows one page, and this has ${n.children.length}. Fix: give it one, or put two in a Screen.TwoPages.` });
-    if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && ["Screen.Page", "Screen.TabView", "Screen.TwoPages"].includes(tree.component as string)) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
+    if (n.component === "Screen.Page") {
+      bare = n.props.hideTitle === true ? at : undefined;
+      // The bar holds the refresh button, which is the only way to refresh without touch on some platforms.
+      if (bare !== undefined) for (const [key, why] of [["refreshable", "the refresh button is in the bar"], ["fill", "fill colours the bar"]] as const) {
+        if (own(n.props, key) !== undefined && n.props[key] !== false) problems.push({ path: `${at}/props/${key}`, message: `hideTitle leaves out the bar, and ${why}. Fix: leave out one of them.` });
+      }
+      const footer = own(n.props, "footer");
+      if (Array.isArray(footer)) for (const c of n.children) {
+        if (isObj(c) && footer.includes(c.id) && c.component !== "Screen.Button" && c.component !== "Text") problems.push({ path: `${at}/props/footer`, message: `footer holds buttons and short lines, and ${JSON.stringify(c.id)} is a ${c.component}. Fix: make it a Screen.Button or a Text, or leave it out here.` });
+      }
+    }
+    if (bare !== undefined && part?.covers) bare = null;
+    if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && ["Screen.Page", "Screen.TabView", "Screen.TwoPages"].includes(tree.component as string)) {
+      if (bare === null) problems.push({ path: `${at}/props/level`, message: "What covers the page has a title of its own. Fix: use level 2 or 3." });
+      else if (bare === undefined) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
+      else if (headed.has(bare)) problems.push({ path: `${at}/props/level`, message: "The page has a level 1 heading already. Fix: use level 2 or 3." });
+      else headed.add(bare);
+    }
     if (part?.namedBy !== undefined) {
       const words = own(n.props, part.namedBy);
       const label = own(n.props, "@label");
@@ -596,7 +619,7 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
       const list = f.names === undefined || f.names === "children" ? undefined : own(n.props, f.names);
       if (Array.isArray(list) && new Set(list).size !== list.length && !problems.some((p) => p.path === `${at}/props/${f.names}`)) problems.push({ path: `${at}/props/${f.names}`, message: `${f.names} holds the same id twice. Fix: give each its own.` });
     }
-    n.children.forEach((c, i) => visit(c, `${at}/children/${i}`, n.component as string));
+    n.children.forEach((c, i) => visit(c, `${at}/children/${i}`, n.component as string, bare));
   };
   visit(tree, "");
   return problems;
@@ -692,6 +715,45 @@ export function twoPagesLayout(pages: { first: string; second: string; main: str
     return [{ page: pages.first, start: tabs, top: 0, width: half, height }, { page: pages.second, start: tabs + half, top: 0, width: half, height }];
   })();
   return places[0]!.page === pages.main ? places : places.reverse();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A page's footer
+// ---------------------------------------------------------------------------------------------------------------
+
+/** What a Screen.Page with a footer has to fill, and how tall its parts are at the person's text size, in points. */
+export interface FooterRoom {
+  /** The page's own height; in a tab, down to the tabs. */
+  height: number;
+  /** How much of that the on-screen keyboard covers, from the bottom; 0 when it is away, or floats. */
+  keyboard: number;
+  /** What the page keeps clear at its top: the bar with the space behind the clock, or that space alone without a bar. */
+  top: number;
+  /** All it holds but the footer, with its margins and the button for more. */
+  content: number;
+  /** The footer with its margins, and with the space the home bar needs while the keyboard is away. */
+  footer: number;
+}
+
+export interface FooterPlace {
+  /** The footer stays where it is while the rest scrolls. Otherwise it comes after the rest and scrolls with it. */
+  stays: boolean;
+  /** Where the footer's top is, from the page's top, before anything is scrolled. */
+  from: number;
+  /** How far the page scrolls: enough for the last thing to come clear of the footer, and no more. */
+  scrolls: number;
+}
+
+/**
+ * Where a page's footer goes. It stays while at least half of the height the keyboard leaves is free for the rest. The page
+ * scrolls equally far either way, so a keyboard that comes or goes never changes how far down somebody can be.
+ */
+export function pageFooterPlace(room: FooterRoom): FooterPlace {
+  const { top, content, footer } = room;
+  const height = room.height - room.keyboard;
+  const stays = 2 * (height - top - footer) >= height;
+  const bottom = height - footer;
+  return { stays, from: stays ? bottom : Math.max(bottom, top + content), scrolls: Math.max(0, top + content - bottom) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
