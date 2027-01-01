@@ -652,7 +652,7 @@ export interface PagePlace {
   height: number;
 }
 
-/** The narrowest or shortest a page beside a fold may be. */
+/** The narrowest or shortest either of two pages may be. */
 const LEAST_PAGE = 260;
 /** Nothing is drawn this near the middle of a fold, on either side. */
 const FOLD_MARGIN = 24;
@@ -682,6 +682,7 @@ export function twoPagesLayout(pages: { first: string; second: string; main: str
     }
     if (width < WIDE || height < TALL) return one;
     const half = (width - tabs) / 2;
+    if (half < LEAST_PAGE) return one;
     return [{ page: pages.first, start: tabs, top: 0, width: half, height }, { page: pages.second, start: tabs + half, top: 0, width: half, height }];
   })();
   return places[0]!.page === pages.main ? places : places.reverse();
