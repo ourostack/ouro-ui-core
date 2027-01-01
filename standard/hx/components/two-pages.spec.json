@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "two-pages",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "Two pages, side by side or above and below a fold where there is room for both, and the main one alone where there isn't.",
   "role": "group",
   "properties": [
@@ -15,6 +15,12 @@
       "name": "top",
       "type": "string",
       "description": "The id of the page that goes above a fold. Default the first page. Changing it moves the pages and keeps everything in them, so an app can put the page being written on above the fold, where the keyboard doesn't cover it."
+    },
+    {
+      "name": "fadesIn",
+      "type": "boolean",
+      "default": false,
+      "description": "When it takes the place of a page with another id as the whole screen, it fades in over that page, as when an app goes from its first run to its tabs. Left out, one page follows another as the platform does it. How: fadesIn in the page spec."
     }
   ],
   "slots": [

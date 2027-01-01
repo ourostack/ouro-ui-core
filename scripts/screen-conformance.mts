@@ -3,7 +3,7 @@
 
 import { readFile } from "node:fs/promises";
 import { agentCatalogProblems, type ComponentSpec, type ComposedNode, type TreeProblem } from "../src/composed.mts";
-import { fillColors, screenCatalog, screenEventProblems, screenTreeProblems, twoPagesLayout, type FillColors, type PagePlace, type PagesRoom, type ScreenPart } from "../src/screen.mts";
+import { fillColors, screenCatalog, screenEventProblems, screenPages, screenTreeProblems, twoPagesLayout, type FillColors, type PagePlace, type PagesRoom, type ScreenPages, type ScreenPart } from "../src/screen.mts";
 
 const dir = new URL("../standard/hx/composed/screens/", import.meta.url);
 
@@ -27,6 +27,14 @@ export interface ScreenCases {
    * each field holds whether it shows or not, and `focus` the part that has it: a page's id means its title.
    */
   changes: { why: string; screen: string; steps: { do: { room?: PagesRoom; type?: { id: string; text: string }; props?: { main: string; top?: string } }; reads: string[]; typed: Record<string, string>; focus: string | null }[] }[];
+  /**
+   * What a kit replays with its real controls as an app goes from page to page. `do` has one key: `screen` is a new tree,
+   * `reducedMotion` is the person's setting from then on, off to begin with, and `ends` lets the fade finish. After each
+   * step `pages` is what is drawn, from the back to the front, `current` the one that is used, and `uses` every button a
+   * press, a key or a screen reader can reach. `focus` is the page whose title focus goes to on that step, or null when
+   * the step moves it nowhere.
+   */
+  fades: { why: string; steps: { do: { screen?: string; reducedMotion?: boolean; ends?: true }; pages: string[]; current: string; focus: string | null; uses: string[] }[] }[];
   /** An event, the newest screen when its turn comes, and the screen the person acted on when that was an older one. */
   events: { why: string; screen: string; drawn?: string; event: unknown; problems: TreeProblem[] }[];
 }
@@ -53,6 +61,17 @@ export function screenResults(cases: ScreenCases): { why: string; expected: unkn
         props = step.do.props ?? props;
         room = step.do.room ?? room;
         return { why: `${c.why}, step ${i + 1}`, expected: step.reads, got: twoPagesLayout({ first, second, ...props }, room).map((p) => p.page) };
+      });
+    }),
+    ...cases.fades.flatMap((c) => {
+      let showing: ScreenPages | undefined;
+      let root: ComposedNode | undefined;
+      let reducedMotion = false;
+      return c.steps.map((step, i) => {
+        reducedMotion = step.do.reducedMotion ?? reducedMotion;
+        if (step.do.screen !== undefined) root = cases.screens[step.do.screen]!;
+        showing = step.do.ends ? { pages: [showing!.current], current: showing!.current } : screenPages(showing, root!, reducedMotion);
+        return { why: `${c.why}, step ${i + 1}`, expected: { pages: step.pages, current: step.current }, got: showing };
       });
     }),
     ...cases.events.map((c) => ({ why: c.why, expected: c.problems, got: screenEventProblems(catalog, cases.screens[c.screen]!, c.event, cases.screens[c.drawn ?? c.screen]!) })),

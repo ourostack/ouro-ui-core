@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "tab-view",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "An app's main pages, one at a time, with the platform's own tabs to go between them.",
   "role": "group",
   "properties": [
@@ -21,6 +21,12 @@
       "name": "loadingLabel",
       "type": "string",
       "description": "What assistive technology says while an empty page waits. Default \"Loading\"."
+    },
+    {
+      "name": "fadesIn",
+      "type": "boolean",
+      "default": false,
+      "description": "When it takes the place of a page with another id as the whole screen, it fades in over that page, as when an app goes from its first run to its tabs. Left out, one page follows another as the platform does it. How: fadesIn in the page spec."
     }
   ],
   "slots": [

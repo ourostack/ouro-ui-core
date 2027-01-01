@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "page",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "A whole screen: a bar with the page's title, and under it what the page holds, which scrolls, can be refreshed, and can load more at its end.",
   "role": "group",
   "properties": [
@@ -74,6 +74,12 @@
       "name": "show",
       "type": "string",
       "description": "The id of something in the page to bring into view and point out, such as what a notification was about. It is something the page always shows, so nothing in a sheet, a question or a toast, no button behind a swipe and no reaction in a ring. The host leaves it out again after shown, and can then ask for the same one again."
+    },
+    {
+      "name": "fadesIn",
+      "type": "boolean",
+      "default": false,
+      "description": "When it takes the place of a page with another id as the whole screen, it fades in over that page, as when an app goes from its first run to its tabs. Left out, one page follows another as the platform does it. It is only for the whole screen, never for a page in a tab or one of two. The new page goes from clear to full over the one before, which stays full behind it, so the background never shows through. The platform has one time and curve for every such fade. The bar fades with its page. From the first moment only the new page can be pressed, typed in, scrolled, focused or read. The one before acts as if it had gone: a field in it sends its last change and puts the keyboard away, a press that began on it does nothing, and it asks for nothing more. A change of page during a fade starts from what is on the screen. A page that wasn't drawn fades in over all of them, and one that is still there comes back by everything in front of it fading out. One without fadesIn is simply there, and ends the fade. A newer tree for the same page changes what it holds and lets the fade go on. With reduced motion the new page is simply there, with no fade, and turning that on during a fade ends it. An app's first page never fades in. screenPages in src/screen.mts says which pages are drawn, and the fades in screens.cases.json fix it."
     }
   ],
   "slots": [
@@ -154,7 +160,7 @@
   ],
   "accessibility": {
     "name": "The page is named by its title, a level-1 heading. While more is on its way, loadingMoreLabel is said once, politely.",
-    "keyboard": "Where there is a refresh button it is the first tab stop, before what the page holds. Space, the arrow keys, Page Up and Page Down, Home and End scroll the page as the platform's own do. With a keyboard, Cmd-R refreshes on Apple, and Ctrl-R or F5 on Windows and Android. On the web those keys stay the browser's. The button for more is the last tab stop in the page. When the page brings something into view, focus goes to it, and Tab goes on from there, unless the person is typing in a field: then focus stays, and what came into view is said politely by its name or its words. With reduced motion the page jumps there, and the line comes and goes without fading.",
+    "keyboard": "Where there is a refresh button it is the first tab stop, before what the page holds. Space, the arrow keys, Page Up and Page Down, Home and End scroll the page as the platform's own do. With a keyboard, Cmd-R refreshes on Apple, and Ctrl-R or F5 on Windows and Android. On the web those keys stay the browser's. The button for more is the last tab stop in the page. When the page brings something into view, focus goes to it, and Tab goes on from there, unless the person is typing in a field: then focus stays, and what came into view is said politely by its name or its words. When a page takes the place of another as the whole screen, focus goes to its title once, as the change begins, unless the host says where it goes. In tabs that is the title of the page that is showing, and of two pages the main one. The end of a fade moves and says nothing. With reduced motion the page jumps there, and the line comes and goes without fading.",
     "web": "A <header> with an <h1>, and a <main> named by it. The document's title and its theme-color follow the page. A refreshable page always has a refresh button at the end of the bar, and touch can pull too; the browser's own pull to reload is off on it. While it refreshes the button is aria-disabled, so it keeps focus. A role=status says refreshingLabel once. What show names takes focus from code. If it can't take focus already it gets tabindex=-1, so it is no extra tab stop, and draws no focus ring besides its mark. A button, a pressable row or a ring keeps its place in the tab order, and its own focus ring shows once the mark has gone.",
     "apple": "A NavigationStack bar, inline, whose title has the header trait. refreshable gives the pull, and an accessibility action on the page named refreshLabel does the same. On a Mac, and with a pointer, the bar has the refresh button. A polite announcement says refreshingLabel once. What show names gets VoiceOver's focus, and with a keyboard the first thing in it that can be used does.",
     "windows": "UI Automation ControlType.Pane named by the title, whose text has HeadingLevel 1. RefreshContainer gives touch the pull, and the bar always has the refresh button. A polite live region says refreshingLabel once. What show names gets Narrator's focus through a UI Automation focus change, and with a keyboard the first thing in it that can be used gets focus.",

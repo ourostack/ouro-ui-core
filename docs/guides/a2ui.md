@@ -68,6 +68,8 @@ A row can have a colour of your own: `fill: "#4eac63"` on a `Screen.Item`. You s
 
 Two pages that belong together go in a `Screen.TwoPages`, as the root or in a tab: `{ main: "wheel" }` with two `Screen.Page` children. An open foldable or a wide window shows both, and a phone shows the main one. You aren't told which, so put a way to reach the other page on a phone too, such as a tab of its own. While a person writes, name that page in `top` to keep it above the keyboard on a half-folded device.
 
+To go softly from one stage of your app to the next, such as from its first run to its tabs, set `fadesIn: true` on the new root: a `Screen.Page`, `Screen.TabView` or `Screen.TwoPages` with an id of its own. It fades in over the page before. You don't choose the time, and with reduced motion on it's simply there. Leave it out for ordinary steps forward and back. A kit that doesn't have it yet refuses the tree, so send it once every kit you ship with does.
+
 ## 3. Validate what the agent wrote, before anything renders
 
 ```sh
