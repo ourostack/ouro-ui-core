@@ -53,6 +53,8 @@ standard/hx/spring.md             spring positions, velocities and rest, with sp
 standard/hx/haptics.md            named feedback moments and when there is none, with haptics.cases.json
 standard/hx/gestures.md           axis ownership and completing or returning on release, with gestures.cases.json
 src/{press,spring,haptics,gestures}.mts  those four import-free rules
+standard/hx/action-reports.md     Ouro HX: one report of what somebody did, whether it worked and how long it took, with action-reports.cases.json
+src/action-reports.mts            the import-free rule for that report
 standard/hx/look.md               Ouro HX: an app's look is chosen once, in one file every platform's theme is made from
 src/look.mts                      makes them, and checks that each platform's pictures show the look
 standard/hx/ideas.md              Ouro HX: "Got an idea?", the board every app can put in, with its words and cases in standard/hx/ideas.cases.json
@@ -97,6 +99,7 @@ docs/decisions/                   decision records, with their history from ouro
 - `dist/hx/ouro-replay.mts` and `dist/hx/replay.cases.json`: Ouro HX's comparison of what a kit observes as it replays a spec's behaviour cases with what each case says, byte for byte from `src/replay.mts`, and the cases every kit's copy of it passes ([the behaviour cases](standard/hx/behaviour.md)).
 - `dist/hx/ouro-turn.mts` and `dist/hx/turn.cases.json`: the preview ring-and-turn rule and its cases ([the rule](standard/hx/turn.md)).
 - `dist/hx/ouro-press.mts`, `dist/hx/ouro-spring.mts`, `dist/hx/ouro-haptics.mts` and `dist/hx/ouro-gestures.mts`, each with its `<piece>.cases.json`: import-free rules and shared cases for [press feedback](standard/hx/press.md), [spring settling](standard/hx/spring.md), [haptics](standard/hx/haptics.md) and [gestures](standard/hx/gestures.md). The build checks every case; each kit replays them against its own code.
+- `dist/hx/ouro-action-reports.mts` and `dist/hx/action-reports.cases.json`: the report of what somebody did, whether it worked and how long it took, and its cases ([the rule](standard/hx/action-reports.md)).
 - `dist/hx/reader-place.cases.json`: the shared reader-place cases ([the rule](standard/hx/reader-place.md)).
 - `dist/hx/ouro-look.mts`: writes web's CSS, Android's Kotlin and Apple's Swift from an app's one look, and checks that each platform's pictures show it ([how](standard/hx/look.md)).
 - `dist/hx/ouro-ideas.mts` and `dist/hx/ideas.cases.json`: the idea board's rule, words and cases ([the page](standard/hx/ideas.md)).

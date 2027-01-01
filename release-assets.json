@@ -19,6 +19,8 @@
   "dist/hx/haptics.cases.json": "haptics.cases.json",
   "dist/hx/ouro-gestures.mts": "ouro-gestures.mts",
   "dist/hx/gestures.cases.json": "gestures.cases.json",
+  "dist/hx/ouro-action-reports.mts": "ouro-action-reports.mts",
+  "dist/hx/action-reports.cases.json": "action-reports.cases.json",
   "dist/hx/reader-place.cases.json": "reader-place.cases.json",
   "dist/hx/ouro-look.mts": "ouro-look.mts",
   "dist/hx/ouro-ideas.mts": "ouro-ideas.mts",
