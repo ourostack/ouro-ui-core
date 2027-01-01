@@ -179,6 +179,9 @@ function bySetting(d: CssDeclaration): boolean {
 
 const reads = (value: string) => [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]!);
 
+/** Whether a declaration reads only how long an animation takes or how it eases, which is motion: which animation plays is not. */
+const isTiming = (property: string, variable: string) => /^animation(-duration|-timing-function)?$/.test(property) && /^--ouro-(duration|ease)-/.test(variable);
+
 /** Each declaration in these stylesheets that lets a theme, a colour scheme or a contrast setting change more than how a node looks. */
 function themeTreeProblems(files: Map<string, string>): string[] {
   const all = [...files].filter(([file]) => file.endsWith(".css")).flatMap(([file, css]) => declarationsOf(file, css));
@@ -196,7 +199,7 @@ function themeTreeProblems(files: Map<string, string>): string[] {
   for (const d of all) {
     if (d.property.startsWith("--") || LOOKS.has(d.property)) continue;
     const where = `${d.file}: ${[...d.within, d.property].join(" > ")}`;
-    const feeding = reads(d.value).filter((v) => fed.has(v));
+    const feeding = reads(d.value).filter((v) => fed.has(v) && !isTiming(d.property, v));
     if (bySetting(d)) problems.push(`${where} applies under a theme, a colour scheme or a contrast setting, and ${d.property} can change more than how a node looks. Fix: set only colours, borders, shadows and filters there, or add ${d.property} to LOOKS if it only paints.`);
     else if (feeding.length) problems.push(`${where} reads ${feeding.join(", ")}, which a theme, a colour scheme or a contrast setting sets, and ${d.property} can change more than how a node looks. Fix: give ${d.property} a value no setting changes.`);
   }
@@ -226,9 +229,10 @@ test("the stylesheet check catches a setting that hides, reorders, adds words or
   caught({ "web/ouro-base.css": "@media (prefers-color-scheme: dark) { :root:where(:not(.light, .dark)) .ouro-hint { visibility: hidden; } }" }, "visibility");
   caught({ "web/themes/abyss.css": ":root { --ouro-tag-display: none; }", "web/ouro-base.css": ".ouro-tag { display: var(--ouro-tag-display, inline); }" }, "display");
   caught({ "web/ouro-theme.css": ".dark { --a: none; }\n:root { --b: var(--a); }\n.ouro-x { pointer-events: var(--b); }" }, "pointer-events");
+  caught({ "web/themes/abyss.css": ":root { --ouro-arrival: ouro-hide; --ouro-duration-base: 1ms; }", "web/ouro-base.css": ".ouro-x { animation: var(--ouro-arrival) var(--ouro-duration-base); }" }, "animation");
   assert.deepEqual(check({
     "web/ouro-theme.css": "/* .dark { display: none; } */\n:root { --background: #fff; }\n.dark { --background: #000; color-scheme: dark; }\n.ouro-x::before { content: \"a;b{c}\"; display: block; }",
-    "web/ouro-base.css": "@layer base { @media (prefers-contrast: more) { .ouro-card { border: 1px solid var(--foreground); background-color: var(--background); } } }\n.ouro-y { display: flex; padding: var(--space); }",
-    "web/themes/cookbook.css": '@font-face { font-family: "Fraunces"; src: url("../fonts/f.woff2") format("woff2"); font-display: swap; }\n:root { --radius: 0.5rem; }',
+    "web/ouro-base.css": "@layer base { @media (prefers-contrast: more) { .ouro-card { border: 1px solid var(--foreground); background-color: var(--background); } } }\n.ouro-y { display: flex; padding: var(--space); }\n.ouro-z { animation: ouro-fade var(--ouro-duration-base) var(--ouro-ease-out); }",
+    "web/themes/cookbook.css": '@font-face { font-family: "Fraunces"; src: url("../fonts/f.woff2") format("woff2"); font-display: swap; }\n:root { --radius: 0.5rem; --ouro-duration-base: 0.3s; --ouro-ease-out: linear; }',
   }), []);
 });

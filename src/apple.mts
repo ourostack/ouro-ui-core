@@ -67,7 +67,8 @@ const headingFamilies = (value: unknown, theme: string): string[] => {
   if (!Array.isArray(families) || families.length === 0 || !families.every((f) => typeof f === "string" && f.length > 0)) {
     throw new Error(`${theme} font-heading: a list of font families expected, got ${JSON.stringify(value)}`);
   }
-  return families as string[];
+  // "Geist Fallback" is an @font-face in web's themes, a local font resized to Geist's metrics, so no other platform has it.
+  return (families as string[]).filter((f) => !f.endsWith(" Fallback"));
 };
 
 const get = (map: Map<string, Resolved>, id: string, where: string) => {

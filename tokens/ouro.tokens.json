@@ -1,5 +1,5 @@
 {
-  "$description": "Ouro UI's tokens: the default colours (Pearl) and what every Ouro component needs. DTCG 2025.10. Derived from ourostack/ouro-ui@v1.3.685.",
+  "$description": "Ouro UI's tokens: the default colours (Pearl) and what every Ouro component needs. DTCG 2025.10. Derived from ourostack/ouro-ui@v1.3.1499.",
   "radius": {
     "$type": "dimension",
     "$value": {
@@ -985,6 +985,11 @@
       "bounce": {
         "$type": "string",
         "$value": "linear(0, 0.1221, 0.3776, 0.6454, 0.8608, 1.002, 1.074, 1.0947, 1.0845, 1.0608, 1.0352, 1.0144, 1.0005, 0.9933, 0.991, 0.9919, 0.9941, 0.9965, 0.9985, 0.9999, 1.0006, 1)"
+      },
+      "column": {
+        "$type": "cubicBezier",
+        "$value": [0.25, 1, 0.5, 1],
+        "$description": "under half the travel in the first 60 Hz frame of 200 ms"
       }
     },
     "duration": {
@@ -1043,6 +1048,22 @@
           "unit": "ms"
         },
         "$description": "sheets only"
+      },
+      "reading": {
+        "$type": "duration",
+        "$value": {
+          "value": 1000,
+          "unit": "ms"
+        },
+        "$description": "a mark that fades while the eye finds it: a message's arrival tint"
+      },
+      "column": {
+        "$type": "duration",
+        "$value": {
+          "value": 200,
+          "unit": "ms"
+        },
+        "$description": "a column sliding in from an edge: a left or right sheet, a pane, a drawer"
       }
     },
     "dialog-duration": {
@@ -1106,6 +1127,15 @@
       "sheet-right": {
         "$type": "string",
         "$value": "-1px 0 0 var(--border), -8px 0 32px rgb(0 0 0 / 0.12)"
+      },
+      "float": {
+        "$type": "string",
+        "$value": "0 0 0 0.5px rgb(0 0 0 / 0.08), 0 2px 6px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.08)",
+        "$extensions": {
+          "mode": {
+            "dark": "0 0 0 0.5px rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35)"
+          }
+        }
       }
     },
     "layer": {
@@ -1184,11 +1214,7 @@
       },
       "$extensions": {
         "mode": {
-          "dark": {
-            "colorSpace": "srgb",
-            "components": [0.9137, 0.902, 0.8824],
-            "hex": "#e9e6e1"
-          }
+          "dark": "{popover}"
         }
       }
     },
@@ -1694,6 +1720,27 @@
       "row-hover-shadow": {
         "$type": "string",
         "$value": "0 0 0 1px var(--border)"
+      },
+      "ring-hover": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4, 0.6659, 0.9341],
+          "hex": "#66aaee"
+        },
+        "$extensions": {
+          "mode": {
+            "dark": {
+              "colorSpace": "srgb",
+              "components": [0.1304, 0.3892, 0.6348],
+              "hex": "#2163a2"
+            }
+          },
+          "bot.ouro": {
+            "css": "color-mix(in srgb, var(--ring) 60%, var(--background))",
+            "cssDark": "color-mix(in srgb, var(--ring) 60%, color-mix(in srgb, var(--input) 30%, var(--background)))"
+          }
+        }
       }
     }
   },

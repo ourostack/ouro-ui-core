@@ -73,7 +73,9 @@ const hasDefault = (name: string, mode: string, value: string) => {
   const theirs = themeValues.get(`${mode}:${name}`);
   return theirs !== undefined && theirs !== value;
 };
-const defaulted = new Set<string>();
+// The focus ring's hover colour mixes the theme's own ring and background and no theme sets it, so it too is whatever
+// the theme in use makes of it.
+const defaulted = new Set<string>(["--ouro-ring-hover"]);
 for (const source of sources) {
   if (!isBaseFile(source)) continue;
   for (const d of readDeclarations(source.css).declarations) if (hasDefault(d.name, d.mode, d.value)) defaulted.add(d.name);

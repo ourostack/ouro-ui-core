@@ -1,8 +1,8 @@
 {
-  "$description": "The Pearl theme: the tokens it sets over tokens/ouro.tokens.json. DTCG 2025.10. Derived from ourostack/ouro-ui@v1.3.685.",
+  "$description": "The Pearl theme: the tokens it sets over tokens/ouro.tokens.json. DTCG 2025.10. Derived from ourostack/ouro-ui@v1.3.1499.",
   "font-sans": {
     "$type": "fontFamily",
-    "$value": ["Geist", "ui-sans-serif", "system-ui", "sans-serif"]
+    "$value": ["Geist", "Geist Fallback", "ui-sans-serif", "system-ui", "sans-serif"]
   },
   "font-mono": {
     "$type": "fontFamily",
@@ -15,10 +15,10 @@
   },
   "font-heading": {
     "$type": "fontFamily",
-    "$value": ["-apple-system", "BlinkMacSystemFont", "SF Pro Display", "Geist", "ui-sans-serif", "system-ui", "sans-serif"],
+    "$value": ["-apple-system", "BlinkMacSystemFont", "SF Pro Display", "Geist", "Geist Fallback", "ui-sans-serif", "system-ui", "sans-serif"],
     "$extensions": {
       "bot.ouro": {
-        "css": "-apple-system, BlinkMacSystemFont, \"SF Pro Display\", \"Geist\", ui-sans-serif, system-ui, sans-serif"
+        "css": "-apple-system, BlinkMacSystemFont, \"SF Pro Display\", \"Geist\", \"Geist Fallback\", ui-sans-serif, system-ui, sans-serif"
       }
     }
   },
