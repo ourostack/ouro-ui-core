@@ -5318,6 +5318,29 @@
       ]
     },
     {
+      "id": "closing-ends-an-open-share",
+      "description": "The app closes with a share sheet open. It is marked finish, and is stopped all the same: a person could leave it open for hours, and the lock would stay held for as long.",
+      "covers": ["closing-cancels-the-rest"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":3,"jobs":[{"id":"open","kind":"share","input":{"text":"Join me","url":"https://example.com/i/ab"},"finish":true}]}},
+          "expect": {"effects":[{"type":"start-job","job":{"id":"open","kind":"share","input":{"text":"Join me","url":"https://example.com/i/ab"},"finish":true}}]}
+        },
+        {
+          "input": {"type":"message","message":{"v":3,"now":3,"type":"life","state":"closing"}},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":3,"type":"life","state":"closing"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":3}},
+          "expect": {"effects":[{"type":"cancel-job","id":"open"},{"type":"drop-brain"},{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"stopped","lock":"released"}}
+        }
+      ]
+    },
+    {
       "id": "no-system-page-over-store-in-use",
       "description": "Another tab takes over while the brain is still answering, and the person comes back to this one. The page for store-in-use shows, so a share the late reply asks for is refused: nobody can see what it is about. The brain hears that once the lock is back.",
       "covers": ["one-system-page-in-front"],

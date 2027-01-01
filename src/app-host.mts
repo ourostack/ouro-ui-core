@@ -193,7 +193,7 @@ export interface JobInputs {
   /** A text already written, for the person to send. `to` is a number or an email address; left out, the person picks. */
   compose: { text: string; to?: string; subject?: string };
 }
-/** `sent`: the system says it went. `closed`: nothing was sent. `unknown`: the system can't say, so an app mustn't claim that it went. */
+/** `sent`: the system says it went. `closed`: nothing was sent. `unknown`: the system can't say, or doesn't, so an app mustn't claim that it went. */
 export const SEND_OUTCOMES = ["sent", "closed", "unknown"] as const;
 export type SendOutcome = (typeof SEND_OUTCOMES)[number];
 export const JOB_ERRORS_BY_KIND = {

@@ -843,7 +843,7 @@ const takeReply = (host: ReferenceHost, raw: unknown, now: Timestamp, effects: R
   if (closing) {
     // Nobody is left to hear an answer.
     for (const item of host.jobs) {
-      if (item.state === "running" && item.job.finish !== true && !isSave(item.job)) cancel(host, item, effects, null);
+      if (item.state === "running" && (item.job.finish !== true || opensPage(item.job)) && !isSave(item.job)) cancel(host, item, effects, null);
     }
     refuseWaitingEvents(host, effects);
     keepWaitingCalls(host, effects);
