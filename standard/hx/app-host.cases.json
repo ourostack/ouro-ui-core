@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.1.0",
   "parts": {"App.Note":{"description":"Words a person writes.","namedBy":"label","props":{"label":{"description":"What to write.","required":true,"type":{"kind":"string"}},"text":{"description":"What it says.","type":{"kind":"string"}},"edit":{"description":"The edit that text answers.","type":{"kind":"string"}},"disabled":{"description":"Can't be written in.","type":{"kind":"boolean","default":false}}},"events":{"submit":{"description":"A person sent it.","value":{"text":{"description":"Its words.","type":"string"},"edit":{"description":"The edit's number.","type":"number"}}},"change":{"description":"What it says now.","value":{"text":{"description":"Its words.","type":"string"},"edit":{"description":"The edit's number.","type":"number"}}}}}},
   "packets": [
     {"why":"start's 32 bytes","to":"brain","value":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}},"json":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":0,"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}},"bytes":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="]},
@@ -8,6 +8,7 @@
     {"why":"a key that was read","to":"brain","answers":"key-read","value":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":{"$bytes":"YQ=="}}},"json":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":0}},"bytes":["YQ=="]},
     {"why":"random bytes","to":"brain","answers":"random","value":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":{"$bytes":"AQI="}}},"json":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":0}},"bytes":["AQI="]},
     {"why":"a request's answer","to":"brain","answers":"request","value":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":{"status":200,"headers":{},"body":{"$bytes":"YQ=="}}}},"json":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":{"status":200,"headers":{},"body":0}}},"bytes":["YQ=="]},
+    {"why":"a list of files, which holds no bytes","to":"brain","answers":"file-list","value":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":["0","may.json"]}},"json":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":["0","may.json"]}},"bytes":[]},
     {"why":"a setting that is a number, which stays one","to":"brain","answers":"setting-read","only":"reads","value":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":0}},"json":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":0}},"bytes":["e30="]},
     {"why":"an action that answers with a number, which stays one","to":"brain","answers":"action","only":"reads","value":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":{"value":0,"bytes":0,"body":0}}},"json":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":{"value":0,"bytes":0,"body":0}}},"bytes":["e30="]},
     {"why":"an app's own job answers with a number, which stays one","to":"brain","answers":"App.count","only":"reads","value":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":0}},"json":{"v":3,"now":2,"type":"answer","id":"a","result":{"ok":true,"value":0}},"bytes":["e30="]},
@@ -4945,6 +4946,167 @@
         {
           "input": {"type":"brain-fault","generation":2,"now":3,"start":{"v":3,"now":3,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}},
           "expect": {"effects":[{"type":"drop-brain"},{"type":"inbox","action":"append","entry":{"id":"opened","value":{"link":"app:opened"},"tries":2}},{"type":"fallback","reason":"bad-starts"},{"type":"lock","action":"release"}]}
+        }
+      ]
+    },
+    {
+      "id": "deletes-hold-the-lock",
+      "description": "A person signs out and leaves. Deleting a setting or a key changes the store, so the host keeps the lock until it's over, and one that lands moves the revision on. A key that isn't there answers missing, as a file does, and the revision stays.",
+      "covers": ["back-lets-go-after-its-saves"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":3}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":3,"now":3,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":3,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":3,"jobs":[{"id":"setting","kind":"setting-delete","input":{"key":"account"}}]}},
+          "expect": {"effects":[{"type":"start-job","job":{"id":"setting","kind":"setting-delete","input":{"key":"account"}}}]}
+        },
+        {
+          "input": {"type":"job-result","id":"setting","generation":1,"answer":{"ok":true,"value":null},"now":5},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":5,"type":"answer","id":"setting","result":{"ok":true,"value":null}}}],"state":{"revision":2}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":6,"reply":{"v":3}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        },
+        {
+          "input": {"type":"message","message":{"v":3,"now":7,"type":"life","state":"foreground"}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"}],"state":{"phase":"waiting","lock":"waiting"}}
+        },
+        {
+          "input": {"type":"lock-acquired","now":8,"store":{"revision":2,"unprovedStarts":0,"inbox":[]},"start":{"v":3,"now":8,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":7,"type":"life","state":"foreground"}}],"state":{"phase":"running","lock":"held"}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":9,"reply":{"v":3}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":3,"now":10,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":10,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":11,"reply":{"v":3,"jobs":[{"id":"key","kind":"key-delete","input":{"key":"token"}}]}},
+          "expect": {"effects":[{"type":"start-job","job":{"id":"key","kind":"key-delete","input":{"key":"token"}}}]}
+        },
+        {
+          "input": {"type":"job-result","id":"key","generation":1,"answer":{"ok":false,"error":"missing"},"now":12},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":12,"type":"answer","id":"key","result":{"ok":false,"error":"missing"}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":13,"reply":{"v":3}},
+          "expect": {"effects":[{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        }
+      ]
+    },
+    {
+      "id": "files-listed",
+      "description": "The brain looks for files it can't name. It gets each name without its folder, and an empty list for a folder with no files or none at all, never missing. A name that holds its folder, a name that comes twice and the answer missing are each reported and refused. Listing changes nothing, so an app in the back doesn't keep the lock for it.",
+      "covers": ["back-lets-go-after-its-saves","bad-result-refused"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":3,"jobs":[{"id":"logs","kind":"file-list","input":{"folder":"logs"}},{"id":"top","kind":"file-list","input":{"folder":""}},{"id":"paths","kind":"file-list","input":{"folder":"logs"}},{"id":"twice","kind":"file-list","input":{"folder":"logs"}},{"id":"none","kind":"file-list","input":{"folder":"never"}},{"id":"slow","kind":"file-list","input":{"folder":"logs"}}]}},
+          "expect": {"effects":[{"type":"start-job","job":{"id":"logs","kind":"file-list","input":{"folder":"logs"}}},{"type":"start-job","job":{"id":"top","kind":"file-list","input":{"folder":""}}},{"type":"start-job","job":{"id":"paths","kind":"file-list","input":{"folder":"logs"}}},{"type":"start-job","job":{"id":"twice","kind":"file-list","input":{"folder":"logs"}}},{"type":"start-job","job":{"id":"none","kind":"file-list","input":{"folder":"never"}}},{"type":"start-job","job":{"id":"slow","kind":"file-list","input":{"folder":"logs"}}}]}
+        },
+        {
+          "input": {"type":"job-result","id":"logs","generation":1,"answer":{"ok":true,"value":["may.json","may.json.damaged-1"]},"now":3},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":3,"type":"answer","id":"logs","result":{"ok":true,"value":["may.json","may.json.damaged-1"]}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":3}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"job-result","id":"top","generation":1,"answer":{"ok":true,"value":[]},"now":5},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":5,"type":"answer","id":"top","result":{"ok":true,"value":[]}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":6,"reply":{"v":3}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"job-result","id":"paths","generation":1,"answer":{"ok":true,"value":["logs/may.json"]},"now":7},
+          "expect": {"effects":[{"type":"report"},{"type":"send","message":{"v":3,"now":7,"type":"answer","id":"paths","result":{"ok":false,"error":"refused"}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":8,"reply":{"v":3}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"job-result","id":"twice","generation":1,"answer":{"ok":true,"value":["may.json","may.json"]},"now":9},
+          "expect": {"effects":[{"type":"report"},{"type":"send","message":{"v":3,"now":9,"type":"answer","id":"twice","result":{"ok":false,"error":"refused"}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":10,"reply":{"v":3}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"job-result","id":"none","generation":1,"answer":{"ok":false,"error":"missing"},"now":11},
+          "expect": {"effects":[{"type":"report"},{"type":"send","message":{"v":3,"now":11,"type":"answer","id":"none","result":{"ok":false,"error":"refused"}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":12,"reply":{"v":3}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"message","message":{"v":3,"now":13,"type":"life","state":"background"}},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":13,"type":"life","state":"background"}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":14,"reply":{"v":3}},
+          "expect": {"effects":[{"type":"persist-starts","count":0},{"type":"lock","action":"release"}],"state":{"phase":"background","lock":"released"}}
+        }
+      ]
+    },
+    {
+      "id": "known-jobs-the-host-cannot-do",
+      "description": "The host knows how to ask for a list of files and the two deletes, but this platform can't do them. Each is answered unsupported, and the store's revision stays.",
+      "covers": ["unknown-job-unsupported"],
+      "steps": [
+        {
+          "input": {"type":"open","platform":"phone","now":1,"lock":"acquired","store":{"revision":1,"unprovedStarts":0,"inbox":[]},"start":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}},
+          "expect": {"effects":[{"type":"lock","action":"acquire"},{"type":"persist-starts","count":1},{"type":"send","message":{"v":3,"now":1,"type":"start","capabilities":[],"link":null,"seed":{"$bytes":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},"device":{"timeZone":{"name":"UTC","from":-8640000000000000,"until":8640000000000000,"offsetSeconds":0,"transitions":[]},"firstDayOfWeek":7,"language":"en","network":"online","textSize":1,"reducedMotion":false}}}],"state":{"phase":"running","lock":"held","revision":1,"generation":1}}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":2,"reply":{"v":3,"jobs":[{"id":"list","kind":"file-list","input":{"folder":"logs"}},{"id":"setting","kind":"setting-delete","input":{"key":"account"}},{"id":"key","kind":"key-delete","input":{"key":"token"}}]}},
+          "expect": {"effects":[{"type":"start-job","job":{"id":"list","kind":"file-list","input":{"folder":"logs"}}},{"type":"start-job","job":{"id":"setting","kind":"setting-delete","input":{"key":"account"}}},{"type":"start-job","job":{"id":"key","kind":"key-delete","input":{"key":"token"}}}]}
+        },
+        {
+          "input": {"type":"job-result","id":"list","generation":1,"answer":{"ok":false,"error":"unsupported"},"now":3},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":3,"type":"answer","id":"list","result":{"ok":false,"error":"unsupported"}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":4,"reply":{"v":3}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"job-result","id":"setting","generation":1,"answer":{"ok":false,"error":"unsupported"},"now":5},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":5,"type":"answer","id":"setting","result":{"ok":false,"error":"unsupported"}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":6,"reply":{"v":3}},
+          "expect": {"effects":[]}
+        },
+        {
+          "input": {"type":"job-result","id":"key","generation":1,"answer":{"ok":false,"error":"unsupported"},"now":7},
+          "expect": {"effects":[{"type":"send","message":{"v":3,"now":7,"type":"answer","id":"key","result":{"ok":false,"error":"unsupported"}}}]}
+        },
+        {
+          "input": {"type":"reply","generation":1,"now":8,"reply":{"v":3}},
+          "expect": {"effects":[]}
         }
       ]
     }

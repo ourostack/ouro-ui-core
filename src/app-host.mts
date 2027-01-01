@@ -175,10 +175,14 @@ export interface JobInputs {
   "file-read": { path: string };
   "file-write": { path: string; bytes: Uint8Array };
   "file-delete": { path: string };
+  /** The files whose path is this folder, a `/` and one more name. Empty: the files whose path has no `/`. */
+  "file-list": { folder: string };
   "setting-read": { key: string };
   "setting-write": { key: string; value: Json };
+  "setting-delete": { key: string };
   "key-read": { key: string };
   "key-write": { key: string; bytes: Uint8Array };
+  "key-delete": { key: string };
   random: { count: number };
   action: { name: string; input: Json };
 }
@@ -187,25 +191,32 @@ export const JOB_ERRORS_BY_KIND = {
   "file-read": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
   "file-write": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
   "file-delete": ["missing", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  "file-list": ["damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
   "setting-read": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
   "setting-write": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  "setting-delete": ["missing", "locked", "refused", "timed-out", "cancelled", "unsupported"],
   "key-read": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
   "key-write": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
+  "key-delete": ["missing", "locked", "refused", "timed-out", "cancelled", "unsupported"],
   random: ["refused", "timed-out", "cancelled", "unsupported"],
   action: ["missing", "damaged", "locked", "offline", "refused", "timed-out", "cancelled", "unsupported"],
 } as const satisfies Record<keyof JobInputs, readonly JobError[]>;
 /** The jobs that change the store. The host keeps the lock while one runs, and one that lands moves the store on. */
-export const STORE_JOBS = ["file-write", "file-delete", "setting-write", "key-write"] as const satisfies readonly (keyof JobInputs)[];
+export const STORE_JOBS = ["file-write", "file-delete", "setting-write", "setting-delete", "key-write", "key-delete"] as const satisfies readonly (keyof JobInputs)[];
 // The job id relates an answer to its kind; these are the successful values for each kind.
 export interface JobResults {
   request: { status: number; headers: Record<string, string>; body: Uint8Array };
   "file-read": Uint8Array;
   "file-write": null;
   "file-delete": null;
+  /** Each file's name, without its folder, in any order. */
+  "file-list": string[];
   "setting-read": Json;
   "setting-write": null;
+  "setting-delete": null;
   "key-read": Uint8Array;
   "key-write": null;
+  "key-delete": null;
   random: Uint8Array;
   action: Json;
 }
@@ -365,10 +376,13 @@ const jobInputs: Record<keyof JobInputs, Check> = {
   "file-read": shape({ path: text }),
   "file-write": shape({ path: text, bytes }),
   "file-delete": shape({ path: text }),
+  "file-list": shape({ folder: string }),
   "setting-read": shape({ key: text }),
   "setting-write": shape({ key: text, value: json }),
+  "setting-delete": shape({ key: text }),
   "key-read": shape({ key: text }),
   "key-write": shape({ key: text, bytes }),
+  "key-delete": shape({ key: text }),
   random: shape({ count }),
   action: shape({ name: text, input: json }),
 };
@@ -376,15 +390,23 @@ const status: Check = (v, p, e) => {
   if (typeof v !== "number" || !Number.isInteger(v) || v < 100 || v > 599) problem(e, p, "expected an HTTP status");
 };
 const nothing: Check = oneOf(null);
+const fileName: Check = (v, p, e) => { if (typeof v !== "string" || v === "" || v.includes("/")) problem(e, p, "expected a file's name, without its folder"); };
+const fileNames: Check = (v, p, e) => {
+  array(fileName)(v, p, e);
+  if (Array.isArray(v) && new Set(v).size !== v.length) problem(e, p, "duplicate name");
+};
 const jobResults: Record<keyof JobResults, Check> = {
   request: shape({ status, headers, body: bytes }),
   "file-read": bytes,
   "file-write": nothing,
   "file-delete": nothing,
+  "file-list": fileNames,
   "setting-read": json,
   "setting-write": nothing,
+  "setting-delete": nothing,
   "key-read": bytes,
   "key-write": nothing,
+  "key-delete": nothing,
   random: bytes,
   action: json,
 };

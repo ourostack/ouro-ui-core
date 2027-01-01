@@ -29,7 +29,7 @@ import { screenCatalog, screenEventProblems, type ScreenCatalog, type ScreenPart
 // Every input changes the state, and then `settle` alone decides what is sent next, when a new brain starts, and when
 // the lock goes. standard/hx/app-host.md has the rules in words.
 
-export const APP_HOST_REFERENCE_VERSION = "3.0.0";
+export const APP_HOST_REFERENCE_VERSION = "3.1.0";
 export const BRAIN_REPLY_TIMEOUT_MS = 10_000;
 export const TAKEOVER_TIMEOUT_MS = 2_000;
 /** A brain that has answered its start and lasts this long, or goes to the back or closes in good order, has started well. */
@@ -276,7 +276,7 @@ export type ReferenceTransition = (host: ReferenceHost, input: ReferenceInput) =
 
 /** What a person or a server sent the app for, which is worth waking for. A changed text size isn't. */
 const isCall = (message: Message): message is ReferenceCall => message.type === "device" && (message.change === "link" || message.change === "push");
-const JOB_KINDS = ["request", "file-read", "file-write", "file-delete", "setting-read", "setting-write", "key-read", "key-write", "random", "action"];
+const JOB_KINDS = ["request", "file-read", "file-write", "file-delete", "file-list", "setting-read", "setting-write", "setting-delete", "key-read", "key-write", "key-delete", "random", "action"];
 const clone = <T,>(value: T): T => structuredClone(value);
 const since = (now: Timestamp, then: Timestamp): bigint => BigInt(now) - BigInt(then);
 const same = (left: unknown, right: unknown): boolean => left !== undefined && right !== undefined && stringifyAppHostCase(left) === stringifyAppHostCase(right);
