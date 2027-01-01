@@ -50,8 +50,8 @@ export interface ScreenPart extends ComponentSpec {
   buttonsOnly?: readonly string[];
   /** Exactly one of its children is its content; every other is in one of its slots. */
   oneContent?: boolean;
-  /** The one part its content is made of, by name, for a place that can draw nothing else. */
-  contentOnly?: string;
+  /** The one part its content is made of, by name, or any of several, for a place that can draw nothing else. */
+  contentOnly?: string | readonly string[];
   /** Its `string` props that hold a colour of the app's own, as `#` and six hex digits. `fillColors` says what to draw on it. */
   colors?: readonly string[];
   /** Its other `string` props that a screen reader speaks, such as the name of a button the part draws itself. */
@@ -333,7 +333,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     },
   },
   "Screen.Page": {
-    description: "A whole screen: a bar with its title, and under it what it holds, which scrolls and can be refreshed. It is the root of its tree.",
+    description: "A whole screen: a bar with its title, and under it what it holds, which scrolls and can be refreshed. It is the root of its tree, a tab's page, or one of a Screen.TwoPages.",
     namedBy: "title",
     colors: ["fill"],
     alsoSpoken: ["refreshLabel", "refreshingLabel", "moreLabel", "loadingMoreLabel"],
@@ -373,11 +373,20 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
   "Screen.Tab": {
     description: "One of an app's main pages in a Screen.TabView: a symbol over a short word, and the page it shows.",
     namedBy: "label",
-    contentOnly: "Screen.Page",
+    contentOnly: ["Screen.Page", "Screen.TwoPages"],
     props: {
       label: { description: "The word under the symbol, which is also its spoken name. One short word, such as Feed.", required: true, type: { kind: "string" } },
       icon: { description: "What the symbol means. Each platform draws its own for it.", type: { kind: "enum", values: ["home", "search", "chat", "people", "person", "settings", "list", "calendar", "heart", "bell", "target", "add", "book", "photo", "map", "cart"], default: "list" } },
-      children: { description: "Its page. Only the current tab needs one: leave it out of the others to send less.", type: { kind: "children" } },
+      children: { description: "Its page, or a Screen.TwoPages. Only the current tab needs one: leave it out of the others to send less.", type: { kind: "children" } },
+    },
+  },
+  "Screen.TwoPages": {
+    description: "Two pages, side by side or above and below a fold where there is room for both, and the main one alone where there isn't. The device decides, and the app isn't told. It is the root of its tree, or what a tab shows.",
+    contentOnly: "Screen.Page",
+    props: {
+      main: { description: "The id of the page that shows when there is room for one. A screen reader and the keyboard reach it first.", required: true, type: { kind: "string" } },
+      top: { description: "The id of the page that goes above a fold, when it isn't the first. Name the page a person is writing on, so the keyboard covers the other one.", type: { kind: "string" } },
+      children: { description: "Its two pages. The first is at the start of a wide window, and on top when top is left out.", type: { kind: "children" } },
     },
   },
 });
@@ -420,8 +429,9 @@ export function screenPartProblems(parts: unknown): string[] {
     if (spec.oneContent === true && !Array.isArray(spec.slots)) problems.push(`${at}: oneContent is for a part with slots.`);
     if (spec.contentOnly !== undefined) {
       const only = spec.contentOnly;
-      const known = typeof only === "string" && (own(SCREEN_COMPONENTS, only) ?? own(parts, only)) !== undefined;
-      if (!known || kindOf("children") !== "children") problems.push(`${at}: contentOnly is the name of a screen part, one of core's or the app's own, such as Screen.Button, and it has a children prop.`);
+      const names: unknown[] = Array.isArray(only) ? only : [only];
+      const known = names.length > 0 && names.every((name) => typeof name === "string" && (own(SCREEN_COMPONENTS, name) ?? own(parts, name)) !== undefined);
+      if (!known || kindOf("children") !== "children") problems.push(`${at}: contentOnly is the name of a screen part, or a list of them, core's or the app's own, such as Screen.Button, and it has a children prop.`);
     }
     if (spec.colors !== undefined && !(Array.isArray(spec.colors) && spec.colors.every((s) => kindOf(s) === "string" && s !== spec.namedBy && !(Array.isArray(spec.slots) && spec.slots.includes(s))))) problems.push(`${at}: colors lists string props that are neither namedBy nor a slot.`);
     if (spec.alsoSpoken !== undefined && !(Array.isArray(spec.alsoSpoken) && spec.alsoSpoken.every((s) => kindOf(s) === "string" && s !== spec.namedBy && !(Array.isArray(spec.slots) && spec.slots.includes(s))))) problems.push(`${at}: alsoSpoken lists string props that are neither namedBy nor a slot.`);
@@ -513,7 +523,8 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     seen.add(n.id);
     const part = own(catalog.components, n.component);
     // It fills the window and scrolls, so inside anything else it would have no height.
-    if (n.component === "Screen.Page" && at !== "" && parent !== "Screen.Tab") problems.push({ path: `${at}/component`, message: "Screen.Page is a whole screen, so it holds the others. Fix: make it the root, or a tab's page." });
+    if (n.component === "Screen.Page" && at !== "" && parent !== "Screen.Tab" && parent !== "Screen.TwoPages") problems.push({ path: `${at}/component`, message: "Screen.Page is a whole screen, so it holds the others. Fix: make it the root, a tab's page, or one of a Screen.TwoPages." });
+    if (n.component === "Screen.TwoPages" && at !== "" && parent !== "Screen.Tab") problems.push({ path: `${at}/component`, message: "Screen.TwoPages fills the window, so it holds the others. Fix: make it the root, or what a tab shows." });
     if (n.component === "Screen.TabView" && at !== "") problems.push({ path: `${at}/component`, message: "Screen.TabView is an app's whole window, so it holds the others. Fix: make it the root." });
     if (n.component === "Screen.Tab" && parent !== "Screen.TabView") problems.push({ path: `${at}/component`, message: "Screen.Tab is one tab of a Screen.TabView. Fix: put it in one." });
     // It floats over the window, so inside another part it would read as that part's: a row of a list, or part of a question.
@@ -521,8 +532,9 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     const show = n.component === "Screen.Page" ? own(n.props, "show") : undefined;
     if (typeof show === "string" && !n.children.some((c) => scrollsWith(catalog, c, show))) problems.push({ path: `${at}/props/show`, message: `show names ${JSON.stringify(show)}, which isn't something this page always shows. Fix: name something in it, outside any sheet, question, toast, swipe or ring, or leave it out.` });
     if (n.component === "Screen.TabView") problems.push(...tabProblems(n.children, n.props.current, at));
-    if (n.component === "Screen.Tab" && n.children.length > 1) problems.push({ path: `${at}/children`, message: `Screen.Tab shows one page, and this has ${n.children.length}. Fix: give it one.` });
-    if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && (tree.component === "Screen.Page" || tree.component === "Screen.TabView")) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
+    if (n.component === "Screen.TwoPages") problems.push(...twoPagesProblems(n.children, n.props, at));
+    if (n.component === "Screen.Tab" && n.children.length > 1) problems.push({ path: `${at}/children`, message: `Screen.Tab shows one page, and this has ${n.children.length}. Fix: give it one, or put two in a Screen.TwoPages.` });
+    if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && ["Screen.Page", "Screen.TabView", "Screen.TwoPages"].includes(tree.component as string)) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
     if (part?.namedBy !== undefined) {
       const words = own(n.props, part.namedBy);
       const label = own(n.props, "@label");
@@ -569,8 +581,9 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
       const rest = ids.filter((id) => !placed.has(id)).length;
       if (rest !== 1) problems.push({ path: `${at}/children`, message: `${n.component} holds one child besides those ${part.slots!.join(" and ")} name, and this has ${rest}. Fix: give it one, and name each of the others in its place.` });
     }
-    if (part?.contentOnly !== undefined) for (const [i, c] of n.children.entries()) {
-      if (isObj(c) && typeof c.id === "string" && !placed.has(c.id) && c.component !== part.contentOnly) problems.push({ path: `${at}/children/${i}`, message: `${n.component} is made of ${part.contentOnly}, and ${JSON.stringify(c.id)} isn't one. Fix: make it one${part.slots?.length ? `, or name it in ${part.slots.join(" or ")}` : ""}.` });
+    const only = part?.contentOnly === undefined ? [] : [part.contentOnly].flat();
+    if (only.length) for (const [i, c] of n.children.entries()) {
+      if (isObj(c) && typeof c.id === "string" && !placed.has(c.id) && !only.includes(c.component as string)) problems.push({ path: `${at}/children/${i}`, message: `${n.component} is made of ${only.join(" or ")}, and ${JSON.stringify(c.id)} isn't one. Fix: make it one${part!.slots?.length ? `, or name it in ${part!.slots.join(" or ")}` : ""}.` });
     }
     // An event names one of these, so each is there once, as a child's id is.
     for (const e of Object.values(part?.events ?? {})) for (const f of Object.values(e.value ?? {})) {
@@ -592,6 +605,79 @@ function tabProblems(tabs: readonly unknown[], current: unknown, at: string): Tr
   if (!isObj(tab)) problems.push({ path: `${at}/props/current`, message: `current names ${JSON.stringify(current)}, which isn't one of its tabs. Fix: name one of them.` });
   else if (tab.component === "Screen.Tab" && Array.isArray(tab.children) && tab.children.length === 0) problems.push({ path: `${at}/children/${i}/children`, message: `${JSON.stringify(current)} is the tab that is showing, and it has no page. Fix: give it one.` });
   return problems;
+}
+
+function twoPagesProblems(pages: readonly unknown[], props: Record<string, unknown>, at: string): TreeProblem[] {
+  const problems: TreeProblem[] = [];
+  if (pages.length !== 2) problems.push({ path: `${at}/children`, message: `Screen.TwoPages holds two pages, and this has ${pages.length}. Fix: ${pages.length < 2 ? "add one, or use a Screen.Page on its own" : "leave out the others"}.` });
+  for (const key of ["main", "top"]) {
+    const id = own(props, key);
+    if (typeof id === "string" && !pages.some((p) => isObj(p) && p.id === id)) problems.push({ path: `${at}/props/${key}`, message: `${key} names ${JSON.stringify(id)}, which isn't one of its pages. Fix: name one of them.` });
+  }
+  return problems;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Two pages
+// ---------------------------------------------------------------------------------------------------------------
+
+/** What a Screen.TwoPages has to fill, in points, with no on-screen keyboard up: a keyboard never changes which pages show. */
+export interface PagesRoom {
+  width: number;
+  height: number;
+  /** The fold, when it crosses the room. */
+  fold?: {
+    /** upright runs up and down, like a book's spine; across runs from side to side, like a laptop's hinge. */
+    runs: "upright" | "across";
+    /** Where it begins and ends: from the start side for an upright one, which is the right in a right-to-left language, and from the top for one across. The same number twice when it has no width. */
+    from: number;
+    to: number;
+    /** Half folded, as the platform says it, rather than lying flat. */
+    bent: boolean;
+  };
+}
+
+/** Where a page goes, in points from the room's top and its start side. */
+export interface PagePlace {
+  page: string;
+  start: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** The narrowest or shortest a page beside a fold may be. */
+const LEAST_PAGE = 260;
+/** Nothing is drawn this near the middle of a fold, on either side. */
+const FOLD_MARGIN = 24;
+/** Two pages fit side by side from here with no upright fold: the width is the one a TabView's tabs move at, and the height leaves out a phone on its side. */
+const WIDE = 768;
+const TALL = 480;
+/** A flat fold across something narrower is a phone's, which lies open all day. */
+const FLAT_FOLD_WIDE = 600;
+
+/** The pages of a Screen.TwoPages that show, and where, in the order a person reads them: the main one first. */
+export function twoPagesLayout(pages: { first: string; second: string; main: string; top?: string }, room: PagesRoom): PagePlace[] {
+  const { width, height } = room;
+  const places = ((): PagePlace[] => {
+    const one = [{ page: pages.main, start: 0, top: 0, width, height }];
+    const upright = room.fold?.runs === "upright";
+    const length = upright ? width : height;
+    const fold = room.fold && room.fold.from > 0 && room.fold.to < length ? room.fold : undefined;
+    if (fold && (upright || fold.bent || width < WIDE)) {
+      const middle = (fold.from + fold.to) / 2;
+      const before = Math.min(fold.from, middle - FOLD_MARGIN);
+      const after = Math.max(fold.to, middle + FOLD_MARGIN);
+      if (before < LEAST_PAGE || length - after < LEAST_PAGE) return one;
+      if (upright) return [{ page: pages.first, start: 0, top: 0, width: before, height }, { page: pages.second, start: after, top: 0, width: width - after, height }];
+      if (!fold.bent && width < FLAT_FOLD_WIDE) return one;
+      const upper = pages.top ?? pages.first;
+      return [{ page: upper, start: 0, top: 0, width, height: before }, { page: upper === pages.first ? pages.second : pages.first, start: 0, top: after, width, height: height - after }];
+    }
+    if (width < WIDE || height < TALL) return one;
+    return [{ page: pages.first, start: 0, top: 0, width: width / 2, height }, { page: pages.second, start: width / 2, top: 0, width: width / 2, height }];
+  })();
+  return places[0]!.page === pages.main ? places : places.reverse();
 }
 
 // ---------------------------------------------------------------------------------------------------------------

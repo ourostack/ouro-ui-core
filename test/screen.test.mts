@@ -20,6 +20,22 @@ test("the cases hold accepted and refused ones of each kind", () => {
   for (const list of [cases.catalogs, cases.trees, cases.events]) for (const ok of [true, false]) assert.ok((list as { problems: unknown[] }[]).some((c) => (c.problems.length === 0) === ok));
 });
 
+// Core draws nothing, so this only keeps the changes from asking a kit for something that contradicts the rest.
+test("each change to two pages keeps what was typed, and focus is on a page that shows", () => {
+  for (const { why, screen, steps } of cases.changes) {
+    const { children } = cases.screens[screen]!;
+    assert.deepEqual(screenTreeProblems(screenCatalog(), cases.screens[screen]), []);
+    let typed = Object.fromEntries(children.flatMap((p) => p.children).filter((c) => c.component === "Screen.TextField").map((c) => [c.id, c.props.text]));
+    for (const step of steps) {
+      assert.equal(Object.keys(step.do).length, 1, why);
+      if (step.do.type) typed = { ...typed, [step.do.type.id]: step.do.type.text };
+      assert.deepEqual(step.typed, typed, why);
+      const on = children.find((p) => p.id === step.focus || p.children.some((c) => c.id === step.focus));
+      assert.ok(step.focus === null || step.reads.includes(on!.id), why);
+    }
+  }
+});
+
 test("the shared appearance case also validates as an app's own screen, with no new styling props", async () => {
   const { expect } = JSON.parse(await readFile(new URL("../standard/hx/a2ui/conformance/cases/appearance.json", import.meta.url), "utf8")) as { expect: { surfaces: { appearance: ComposedNode } } };
   const catalog = screenCatalog();

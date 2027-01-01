@@ -66,6 +66,8 @@ Your own parts are named `App.` and Ouro's `Screen.`. Neither can be in an agent
 
 A row can have a colour of your own: `fill: "#4eac63"` on a `Screen.Item`. You send only that. The kit draws the words black or white, whichever reads better on it, so send a darker colour if you want white. A part of your own can do the same with `colors: ["fill"]` and `fillColors`.
 
+Two pages that belong together go in a `Screen.TwoPages`, as the root or in a tab: `{ main: "wheel" }` with two `Screen.Page` children. An open foldable or a wide window shows both, and a phone shows the main one. You aren't told which, so put a way to reach the other page on a phone too, such as a tab of its own. While a person writes, name that page in `top` to keep it above the keyboard on a half-folded device.
+
 ## 3. Validate what the agent wrote, before anything renders
 
 ```sh

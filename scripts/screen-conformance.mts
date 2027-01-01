@@ -3,7 +3,7 @@
 
 import { readFile } from "node:fs/promises";
 import { agentCatalogProblems, type ComponentSpec, type ComposedNode, type TreeProblem } from "../src/composed.mts";
-import { fillColors, screenCatalog, screenEventProblems, screenTreeProblems, type FillColors, type ScreenPart } from "../src/screen.mts";
+import { fillColors, screenCatalog, screenEventProblems, screenTreeProblems, twoPagesLayout, type FillColors, type PagePlace, type PagesRoom, type ScreenPart } from "../src/screen.mts";
 
 const dir = new URL("../standard/hx/composed/screens/", import.meta.url);
 
@@ -16,8 +16,17 @@ export interface ScreenCases {
   trees: { why: string; tree: unknown; problems: TreeProblem[] }[];
   /** A colour of the app's own, and what is drawn on it. */
   fills: { why: string; fill: string; moreContrast?: boolean; colors: FillColors }[];
-  /** Screens the events happen on, by name. */
+  /** What a Screen.TwoPages has room for, and where each page goes, the first read first. */
+  layouts: { why: string; pages: { first: string; second: string; main: string; top?: string }; room: PagesRoom; places: PagePlace[] }[];
+  /** Screens the events and the changes happen on, by name. */
   screens: Record<string, ComposedNode>;
+  /**
+   * What a kit replays with its real controls, one step after another on one mounted screen. `do` has one key: `room` is
+   * what there is from then on, `type` is a person typing in a field, with focus, and `props` is a new tree from the app
+   * with those props on the two pages. After each step `reads` is the pages that show, in reading order, `typed` what
+   * each field holds whether it shows or not, and `focus` the part that has it: a page's id means its title.
+   */
+  changes: { why: string; screen: string; steps: { do: { room?: PagesRoom; type?: { id: string; text: string }; props?: { main: string; top?: string } }; reads: string[]; typed: Record<string, string>; focus: string | null }[] }[];
   /** An event, the newest screen when its turn comes, and the screen the person acted on when that was an older one. */
   events: { why: string; screen: string; drawn?: string; event: unknown; problems: TreeProblem[] }[];
 }
@@ -35,6 +44,17 @@ export function screenResults(cases: ScreenCases): { why: string; expected: unkn
     ...cases.catalogs.map((c) => ({ why: c.why, expected: c.problems, got: agentCatalogProblems({ components: Object.fromEntries(c.components.map((name) => [name, spec])) }) })),
     ...cases.trees.map((c) => ({ why: c.why, expected: c.problems, got: screenTreeProblems(catalog, c.tree) })),
     ...cases.fills.map((c) => ({ why: c.why, expected: c.colors, got: fillColors(c.fill, c.moreContrast) })),
+    ...cases.layouts.map((c) => ({ why: c.why, expected: c.places, got: twoPagesLayout(c.pages, c.room) })),
+    ...cases.changes.flatMap((c) => {
+      const [first, second] = cases.screens[c.screen]!.children.map((p) => p.id) as [string, string];
+      let props = cases.screens[c.screen]!.props as { main: string; top?: string };
+      let room: PagesRoom = { width: 0, height: 0 };
+      return c.steps.map((step, i) => {
+        props = step.do.props ?? props;
+        room = step.do.room ?? room;
+        return { why: `${c.why}, step ${i + 1}`, expected: step.reads, got: twoPagesLayout({ first, second, ...props }, room).map((p) => p.page) };
+      });
+    }),
     ...cases.events.map((c) => ({ why: c.why, expected: c.problems, got: screenEventProblems(catalog, cases.screens[c.screen]!, c.event, cases.screens[c.drawn ?? c.screen]!) })),
   ];
 }

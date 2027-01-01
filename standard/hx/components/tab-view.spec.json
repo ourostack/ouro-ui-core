@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "tab-view",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "An app's main pages, one at a time, with the platform's own tabs to go between them.",
   "role": "group",
   "properties": [
@@ -32,7 +32,7 @@
   "events": [
     {
       "name": "select",
-      "description": "A person chose a tab other than the one on their screen, whatever current says. So somebody who goes back before the host has answered sends another. Choosing the one on their screen scrolls its page to the top and sends nothing.",
+      "description": "A person chose a tab other than the one on their screen, whatever current says. So somebody who goes back before the host has answered sends another. Choosing the one on their screen scrolls its page to the top, the main one of two, and sends nothing.",
       "value": {
         "tab": {
           "type": "string",
@@ -44,7 +44,7 @@
   "states": [
     {
       "name": "rest",
-      "description": "The current tab's page fills the window and the tabs stay on screen, at the bottom of a narrow window and where the platform puts them in a wide one. What a page holds scrolls clear of them, the last thing too. They hide while the on-screen keyboard is up. A bar with a fill of the app's own colours the page's bar, not the tabs."
+      "description": "The current tab's page fills the window and the tabs stay on screen, at the bottom of a narrow window and where the platform puts them in a wide one. What a page holds scrolls clear of them, the last thing too. Where a tab's TwoPages has a page on each side of a fold, the tabs are along the bottom of the page at the start, or of the lower page, however wide the window is, so they never lie on the fold or take its room. They hide while the on-screen keyboard is up. A bar with a fill of the app's own colours the page's bar, not the tabs."
     },
     {
       "name": "busy",
