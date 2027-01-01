@@ -117,7 +117,7 @@ const show = (value: unknown) => JSON.stringify(value) ?? "nothing";
 
 /**
  * What a kit gave for a case, compared with what the case says. `late` is how many milliseconds over the case's
- * `ms` a report may be, for a kit whose clock can't be held. It may never be under.
+ * `ms` a report may be, for a kit whose clock can't be held; part of one counts as a whole one, because `ms` is rounded. It may never be under.
  */
 export function actionReportsCaseDifferences(c: ActionReportsCase, got: unknown, late = 0): string[] {
   if (c.do !== "replay") return got === c.expect ? [] : [`${show(got)} where the case says ${show(c.expect)}`];
@@ -138,7 +138,7 @@ export function actionReportsCaseDifferences(c: ActionReportsCase, got: unknown,
       // Every field counts, so a kit that adds one of its own is told.
       for (const field of new Set([...Object.keys(expected), ...Object.keys(other)])) {
         const a = other[field];
-        const same = field === "ms" ? Number.isInteger(a) && (a as number) >= report.ms && (a as number) <= report.ms + late : a === expected[field];
+        const same = field === "ms" ? Number.isInteger(a) && (a as number) >= report.ms && (a as number) <= report.ms + Math.ceil(late) : a === expected[field];
         if (!same) differences.push(`heard.${as}[${i}].${field}: ${show(a)} where the case says ${show(expected[field])}`);
       }
     });

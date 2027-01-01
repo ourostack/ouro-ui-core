@@ -44,6 +44,7 @@ test("the comparison refuses what a wrong kit would give", () => {
 
   assert.deepEqual(wrong("the-report", (got) => { first(got).ms = 55; }, 20), []);
   for (const ms of [39, 61, 40.5, "40"]) assert.equal(wrong("the-report", (got) => { first(got).ms = ms; }, 20).length, 1, String(ms));
+  assert.deepEqual(wrong("the-report", (got) => { first(got).ms = 41; }, 0.6), []);
   assert.equal(wrong("two-at-once", (got) => { got.heard.a![1]!.ms = 30; }, 9).length, 1);
   assert.equal(wrong("nothing-plugged-in", (got) => { delete (got as Partial<ReportObservation>).heard; }).length, 1);
   for (const c of cases) assert.ok(actionReportsCaseDifferences(c, undefined).length > 0, c.id);
