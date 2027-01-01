@@ -6,7 +6,7 @@
 // A theme's own extras (Cookbook's sj-* tokens) reach Apple only for now; Android takes them when an app needs them.
 import { dtcgToRgba, oklchToDisplayP3, rgbaToHex } from "./color.mts";
 import type { DtcgColor } from "./css-value.mts";
-import { APPLE_COLORS, swiftName } from "./apple.mts";
+import { APPLE_COLORS, headingFamilies, swiftName } from "./apple.mts";
 import { layered, resolve, THEMES, type Resolved } from "./tokens.mts";
 
 /** The colours each theme carries on Android: the same names as Apple's. */
@@ -97,7 +97,7 @@ data class OuroColors(
 ${ANDROID_COLORS.map((c) => `    val ${kotlinName(c)}: Color,`).join("\n")}
 )
 
-/** A theme: its colours in light and dark mode, and its corner radius. */
+/** A theme: its colours, corners and heading font. */
 @Immutable
 data class OuroTheme(
     val name: OuroThemeName,
@@ -105,6 +105,10 @@ data class OuroTheme(
     val dark: OuroColors,
     /** The base corner radius (CSS \`--radius\` at ${DP_PER_REM} dp per rem). */
     val radius: Dp,
+    /** The control corner radius, or null to use radius. Clamp it to half the control's height. */
+    val controlRadius: Dp? = null,
+    /** Heading font families, most preferred first; an empty list uses the system font. */
+    val heading: List<String> = emptyList(),
 ) {
     /** The colours for dark or light mode, such as \`isSystemInDarkTheme()\`. */
     fun colors(dark: Boolean): OuroColors = if (dark) this.dark else light
@@ -156,11 +160,15 @@ ${THEMES.map((t) => `        OuroThemeName.${enumCase(t)} -> ${t}`).join("\n")}
     const colors = (mode: "light" | "dark") =>
       `OuroColors(\n${ANDROID_COLORS.map((c) => `            ${kotlinName(c)} = ${kotlinColor(get(tokens, c, theme)[mode], `${theme} ${c} (${mode})`)},`).join("\n")}\n        )`;
     const radius = dp(get(tokens, "radius", theme).light, `${theme} radius`);
+    const control = tokens.get("ouro.control-radius");
+    const heading = headingFamilies(get(tokens, "font-heading", theme).light, theme);
     out.push(`    val ${theme} = OuroTheme(
         name = OuroThemeName.${enumCase(theme)},
         light = ${colors("light")},
         dark = ${colors("dark")},
         radius = ${kfloat(radius).slice(0, -1)}.dp,
+        controlRadius = ${control ? `${kfloat(dp(control.light, `${theme} ouro.control-radius`)).slice(0, -1)}.dp` : "null"},
+        heading = listOf(${heading.map((f) => JSON.stringify(f).replace(/\$/g, "\\$")).join(", ")}),
     )
 `);
   }

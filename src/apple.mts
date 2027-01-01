@@ -62,7 +62,7 @@ function points(value: unknown, where: string): string {
 }
 
 /** A resolved \`font-heading\`: its families, most preferred first. */
-const headingFamilies = (value: unknown, theme: string): string[] => {
+export const headingFamilies = (value: unknown, theme: string): string[] => {
   const families = typeof value === "string" ? splitTopLevel(value, ",").map((f) => f.trim().replace(/^["']|["']$/g, "")) : value;
   if (!Array.isArray(families) || families.length === 0 || !families.every((f) => typeof f === "string" && f.length > 0)) {
     throw new Error(`${theme} font-heading: a list of font families expected, got ${JSON.stringify(value)}`);

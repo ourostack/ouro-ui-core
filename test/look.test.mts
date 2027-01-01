@@ -74,6 +74,17 @@ test("an app's own colours, corners and heading reach every platform that draws 
 
   const kotlin = kotlinLook(own, "com.example", built);
   assert.match(kotlin, /light = it\.light\.copy\(\n\s+primary = Color\(0xFF71421D\),\n\s+\),\n\s+dark = it\.dark\.copy\(\n\s+primary = Color\(0xFFD9A272\),\n\s+\),\n\s+radius = 20\.dp,/);
+  assert.match(kotlin, /controlRadius = 9999\.dp,\n\s+heading = listOf\("Avenir Next", "system-ui"\),/);
+});
+
+test("Android look overrides only the corners or heading supplied by the app", () => {
+  const corners = kotlinLook(read({ theme: "cookbook", "control-radius": 0 }), "com.example", built);
+  assert.match(corners, /import androidx\.compose\.ui\.unit\.dp/);
+  assert.match(corners, /controlRadius = 0\.dp,/);
+  assert.doesNotMatch(corners, /heading =|radius =/);
+  const heading = kotlinLook(read({ theme: "cookbook", "font-heading": ["system-ui"] }), "com.example", built);
+  assert.match(heading, /heading = listOf\("system-ui"\),/);
+  assert.doesNotMatch(heading, /import androidx\.compose\.ui\.unit\.dp|controlRadius =/);
 });
 
 test("an app's corners and heading win in dark too, where its theme sets its own there", () => {
@@ -134,6 +145,11 @@ test("the released file needs nothing beside it", async () => {
   assert.match(readFileSync(at("web/look.css"), "utf8"), /Ouro UI core v1\.2\.3's/);
   assert.match(readFileSync(at("Look.swift"), "utf8"), /\.abyss/);
   assert.match(readFileSync(at("Look.kt"), "utf8"), /OuroThemeName\.Abyss/);
+  writeFileSync(at("look.json"), JSON.stringify({ theme: "coral", "control-radius": 9999, "font-heading": ["Avenir Next", "system-ui"] }));
+  const android = spawnSync(process.execPath, [at("ouro-look.mts"), "write", at("look.json"), "--kotlin", at("Look.kt"), "--package", "com.example"], { encoding: "utf8" });
+  assert.equal(android.status, 0, android.stderr);
+  assert.equal(android.stderr, "");
+  assert.match(readFileSync(at("Look.kt"), "utf8"), /controlRadius = 9999\.dp,\n\s+heading = listOf\("Avenir Next", "system-ui"\),/);
   writeFileSync(at("grey.png"), png("#ffffff"));
   const seen = spawnSync(process.execPath, [at("ouro-look.mts"), "seen", at("look.json"), at("grey.png")], { encoding: "utf8" });
   assert.equal(seen.status, 1);
