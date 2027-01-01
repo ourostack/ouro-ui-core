@@ -161,6 +161,10 @@ test("accepts each concrete job and unknown kinds for unsupported answers", () =
       { id: "13", kind: "file-list", input: { folder: "" } },
       { id: "14", kind: "setting-delete", input: { key: "theme" } },
       { id: "15", kind: "key-delete", input: { key: "secret" } },
+      { id: "16", kind: "share", input: { text: "Join me" } },
+      { id: "17", kind: "share", input: { url: "https://example.com/i/ab?c=d#e", text: "Join me", subject: "An invite" } },
+      { id: "18", kind: "compose", input: { to: "+1 (555) 010-0100", text: "Join me" } },
+      { id: "19", kind: "compose", input: { text: "Join me", subject: "An invite" } },
     ],
   };
   assert.deepEqual(replyProblems(reply), []);
@@ -238,6 +242,16 @@ test("rejects invalid job inputs, duplicate ids and invalid JSON", () => {
     { jobs: [{ id: "a", kind: "file-list", input: {} }] },
     { jobs: [{ id: "a", kind: "file-list", input: { path: "logs" } }] },
     { jobs: [{ id: "a", kind: "setting-delete", input: { key: "" } }] },
+    { jobs: [{ id: "a", kind: "share", input: {} }] },
+    { jobs: [{ id: "a", kind: "share", input: { subject: "An invite" } }] },
+    { jobs: [{ id: "a", kind: "share", input: { text: " " } }] },
+    { jobs: [{ id: "a", kind: "share", input: { url: "http://example.com" } }] },
+    { jobs: [{ id: "a", kind: "share", input: { url: "https://" } }] },
+    { jobs: [{ id: "a", kind: "share", input: { url: "https://example.com/a b" } }] },
+    { jobs: [{ id: "a", kind: "share", input: { url: "/invite" } }] },
+    { jobs: [{ id: "a", kind: "compose", input: { to: "+15550100100" } }] },
+    { jobs: [{ id: "a", kind: "compose", input: { to: "", text: "Join me" } }] },
+    { jobs: [{ id: "a", kind: "compose", input: { to: ["+15550100100"], text: "Join me" } }] },
     { jobs: [{ id: "a", kind: "key-delete", input: { key: "secret", bytes: a } }] },
     { jobs: [{ id: "a", kind: "request", input: { url: "x", method: "GET", headers: { h: 1 }, retryable: false } }] },
     { jobs: [{ id: "a", kind: "request", input: { url: "x", method: "POST", headers: {}, retryable: true } }] },
@@ -270,6 +284,9 @@ test("checks successful answer values against their originating jobs", () => {
     [{ id: "a", kind: "setting-delete", input: {} }, null, false],
     [{ id: "a", kind: "key-delete", input: {} }, null, a],
     [{ id: "a", kind: "key-write", input: {} }, null, ""],
+    [{ id: "a", kind: "share", input: {} }, "sent", true],
+    [{ id: "a", kind: "share", input: {} }, "unknown", null],
+    [{ id: "a", kind: "compose", input: {} }, "closed", "cancelled"],
     [{ id: "a", kind: "random", input: { count: 1 } }, a, new Uint8Array(2)],
   ] as const;
   for (const [job, good, bad] of checks) {

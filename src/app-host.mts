@@ -188,7 +188,14 @@ export interface JobInputs {
   "key-delete": { key: string };
   random: { count: number };
   action: { name: string; input: Json };
+  /** The system's share sheet, with words, an https link or both. `subject` is for when it goes as an email. */
+  share: { text?: string; url?: string; subject?: string };
+  /** A text already written, for the person to send. `to` is a number or an email address; left out, the person picks. */
+  compose: { text: string; to?: string; subject?: string };
 }
+/** `sent`: the system says it went. `closed`: nothing was sent. `unknown`: the system can't say, so an app mustn't claim that it went. */
+export const SEND_OUTCOMES = ["sent", "closed", "unknown"] as const;
+export type SendOutcome = (typeof SEND_OUTCOMES)[number];
 export const JOB_ERRORS_BY_KIND = {
   request: ["damaged", "offline", "refused", "timed-out", "cancelled", "unsupported"],
   "file-read": ["missing", "damaged", "locked", "refused", "timed-out", "cancelled", "unsupported"],
@@ -203,9 +210,13 @@ export const JOB_ERRORS_BY_KIND = {
   "key-delete": ["missing", "locked", "refused", "timed-out", "cancelled", "unsupported"],
   random: ["refused", "timed-out", "cancelled", "unsupported"],
   action: ["missing", "damaged", "locked", "offline", "refused", "timed-out", "cancelled", "unsupported"],
+  share: ["refused", "timed-out", "cancelled", "unsupported"],
+  compose: ["refused", "timed-out", "cancelled", "unsupported"],
 } as const satisfies Record<keyof JobInputs, readonly JobError[]>;
 /** The jobs that change the store. The host keeps the lock while one runs, and one that lands moves the store on. */
 export const STORE_JOBS = ["file-write", "file-delete", "setting-write", "setting-delete", "key-write", "key-delete"] as const satisfies readonly (keyof JobInputs)[];
+/** The jobs that put a page of the system's over the app. One runs at a time, and only while the person is looking at the app's own screen. */
+export const FRONT_JOBS = ["share", "compose"] as const satisfies readonly (keyof JobInputs)[];
 // The job id relates an answer to its kind; these are the successful values for each kind.
 export interface JobResults {
   request: { status: number; headers: Record<string, string>; body: Uint8Array };
@@ -222,6 +233,8 @@ export interface JobResults {
   "key-delete": null;
   random: Uint8Array;
   action: Json;
+  share: SendOutcome;
+  compose: SendOutcome;
 }
 export type JobAnswer<K extends keyof JobResults> = Envelope & {
   type: "answer";
@@ -374,6 +387,13 @@ const request: Check = (v, p, e) => {
   shape({ url: text, method: text, headers, retryable: bool }, { body: bytes, idempotencyKey: text })(v, p, e);
   if (object(v) && v.retryable === true && !Object.hasOwn(v, "idempotencyKey")) problem(e, `${p}.idempotencyKey`, "required for a retryable request");
 };
+const httpsLink: Check = (v, p, e) => {
+  if (typeof v !== "string" || !/^https:\/\/[^\s/?#]+\S*$/.test(v)) problem(e, p, "expected a whole https address");
+};
+const share: Check = (v, p, e) => {
+  shape({}, { text, url: httpsLink, subject: text })(v, p, e);
+  if (object(v) && !Object.hasOwn(v, "text") && !Object.hasOwn(v, "url")) problem(e, p, "expected text, url or both");
+};
 const jobInputs: Record<keyof JobInputs, Check> = {
   request,
   "file-read": shape({ path: text }),
@@ -388,6 +408,8 @@ const jobInputs: Record<keyof JobInputs, Check> = {
   "key-delete": shape({ key: text }),
   random: shape({ count }),
   action: shape({ name: text, input: json }),
+  share,
+  compose: shape({ text }, { to: text, subject: text }),
 };
 const status: Check = (v, p, e) => {
   if (typeof v !== "number" || !Number.isInteger(v) || v < 100 || v > 599) problem(e, p, "expected an HTTP status");
@@ -412,6 +434,8 @@ const jobResults: Record<keyof JobResults, Check> = {
   "key-delete": nothing,
   random: bytes,
   action: json,
+  share: oneOf(...SEND_OUTCOMES),
+  compose: oneOf(...SEND_OUTCOMES),
 };
 const job: Check = (v, p, e) => {
   if (!object(v)) return problem(e, p, "expected an object");
