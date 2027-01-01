@@ -625,6 +625,12 @@ function twoPagesProblems(pages: readonly unknown[], props: Record<string, unkno
 export interface PagesRoom {
   width: number;
   height: number;
+  /**
+   * In a tab, how wide a column the tabs take at the start of a window this size, when they have one there. Give the
+   * whole window as the room. The column shows when every place starts beside it; otherwise a page is on each side of a
+   * fold, and the tabs go in one of those pages. Deciding both at once keeps one from moving the other back and forth.
+   */
+  tabs?: number;
   /** The fold, when it crosses the room. */
   fold?: {
     /** upright runs up and down, like a book's spine; across runs from side to side, like a laptop's hinge. */
@@ -658,9 +664,9 @@ const FLAT_FOLD_WIDE = 600;
 
 /** The pages of a Screen.TwoPages that show, and where, in the order a person reads them: the main one first. */
 export function twoPagesLayout(pages: { first: string; second: string; main: string; top?: string }, room: PagesRoom): PagePlace[] {
-  const { width, height } = room;
+  const { width, height, tabs = 0 } = room;
   const places = ((): PagePlace[] => {
-    const one = [{ page: pages.main, start: 0, top: 0, width, height }];
+    const one = [{ page: pages.main, start: tabs, top: 0, width: width - tabs, height }];
     const upright = room.fold?.runs === "upright";
     const length = upright ? width : height;
     const fold = room.fold && room.fold.from > 0 && room.fold.to < length ? room.fold : undefined;
@@ -675,7 +681,8 @@ export function twoPagesLayout(pages: { first: string; second: string; main: str
       return [{ page: upper, start: 0, top: 0, width, height: before }, { page: upper === pages.first ? pages.second : pages.first, start: 0, top: after, width, height: height - after }];
     }
     if (width < WIDE || height < TALL) return one;
-    return [{ page: pages.first, start: 0, top: 0, width: width / 2, height }, { page: pages.second, start: width / 2, top: 0, width: width / 2, height }];
+    const half = (width - tabs) / 2;
+    return [{ page: pages.first, start: tabs, top: 0, width: half, height }, { page: pages.second, start: tabs + half, top: 0, width: half, height }];
   })();
   return places[0]!.page === pages.main ? places : places.reverse();
 }
