@@ -1,0 +1,24 @@
+{
+  "version": "1.0.0",
+  "tolerance": 0.000001,
+  "cases": [
+    { "id": "live-start", "why": "the first sample keeps the live position and release velocity", "with": { "from": 40, "to": 200, "velocity": 0.9, "elapsed": 0 }, "expect": { "value": 40, "velocity": 0.9, "settled": false } },
+    { "id": "critical-50", "why": "a critically damped spring has a defined position and speed at 50 milliseconds", "with": { "from": 0, "to": 100, "velocity": 0, "elapsed": 50 }, "expect": { "value": 28.159783007797486, "velocity": 0.7696532607461053, "settled": false } },
+    { "id": "critical-100", "why": "a sample uses elapsed time rather than the number of frames", "with": { "from": 0, "to": 100, "velocity": 0, "elapsed": 100 }, "expect": { "value": 61.89416091789549, "velocity": 0.5401731477105172, "settled": false } },
+    { "id": "not-yet-resting", "why": "being near the target does not by itself mean rest", "with": { "from": 0, "to": 100, "velocity": 0, "elapsed": 300 }, "expect": { "value": 98.63990685344251, "velocity": 0.024574561338196677, "settled": false } },
+    { "id": "rest", "why": "once both thresholds pass, the drawn value is exactly the target and speed is zero", "with": { "from": 0, "to": 100, "velocity": 0, "elapsed": 500 }, "expect": { "value": 100, "velocity": 0, "settled": true } },
+    { "id": "carry-velocity", "why": "a release carries its velocity into settling", "with": { "from": 40, "to": 200, "velocity": 0.9, "elapsed": 50 }, "expect": { "value": 100.84704413550446, "velocity": 1.2165389171850856, "settled": false } },
+    { "id": "opposing-velocity", "why": "a release velocity pointing away from the target keeps its sign initially", "with": { "from": 0, "to": 100, "velocity": -0.3, "elapsed": 50 }, "expect": { "value": 22.895985900121318, "velocity": 0.7746220274156663, "settled": false } },
+    { "id": "flick-100", "why": "a flick may ask for an underdamped spring", "with": { "from": 0, "to": 100, "velocity": 0.3, "elapsed": 100, "damping": 0.8 }, "expect": { "value": 74.72561243768546, "velocity": 0.5676433572287581, "settled": false } },
+    { "id": "overshoot", "why": "an underdamped spring can pass the target and come back", "with": { "from": 0, "to": 100, "velocity": 0, "elapsed": 300, "damping": 0.8 }, "expect": { "value": 101.04505747325803, "velocity": -0.01346244315177846, "settled": false } },
+    { "id": "response", "why": "doubling response doubles the sample time and halves speed at the same position", "with": { "from": 0, "to": 100, "velocity": 0, "elapsed": 100, "response": 0.6 }, "expect": { "value": 28.159783007797486, "velocity": 0.38482663037305265, "settled": false } },
+    { "id": "native-token-spring", "why": "the native theme's 0.4 second response and 0.85 damping have a shared sample", "with": { "from": 0, "to": 100, "velocity": 0, "elapsed": 100, "response": 0.4, "damping": 0.85 }, "expect": { "value": 50.937995473294805, "velocity": 0.577612122350955, "settled": false } },
+    { "id": "turn-spring", "why": "Turn's settling response and damping can be sampled by the same rule", "with": { "from": 0, "to": 40, "velocity": 0, "elapsed": 100, "response": 0.38, "damping": 0.55 }, "expect": { "value": 26.54040748570768, "velocity": 0.31322524427253534, "settled": false } },
+    { "id": "parameter-floors", "why": "zero response and damping use web's finite parameter floors", "with": { "from": 0, "to": 100, "velocity": 0, "elapsed": 10, "response": 0, "damping": 0 }, "expect": { "value": 46.84648762728283, "velocity": -1.0608522530432334, "settled": false } },
+    { "id": "above-critical", "why": "damping above one is treated as critical", "with": { "from": 0, "to": 100, "velocity": 0, "elapsed": 100, "damping": 2 }, "expect": { "value": 61.89416091789549, "velocity": 0.5401731477105172, "settled": false } },
+    { "id": "distance-boundary", "why": "exactly half a point away is not yet at rest", "with": { "from": 99.5, "to": 100, "velocity": 0, "elapsed": 0 }, "expect": { "value": 99.5, "velocity": 0, "settled": false } },
+    { "id": "velocity-boundary", "why": "exactly 0.01 points per millisecond is not yet at rest", "with": { "from": 100, "to": 100, "velocity": 0.01, "elapsed": 0 }, "expect": { "value": 100, "velocity": 0.01, "settled": false } },
+    { "id": "inside-thresholds", "why": "both strict thresholds are required", "with": { "from": 99.501, "to": 100, "velocity": 0.009, "elapsed": 0 }, "expect": { "value": 100, "velocity": 0, "settled": true } },
+    { "id": "reduced", "why": "reduced motion jumps to the target without carrying velocity", "with": { "from": 40, "to": 200, "velocity": 0.9, "elapsed": 0, "damping": 0.8, "reduced": true }, "expect": { "value": 200, "velocity": 0, "settled": true } }
+  ]
+}

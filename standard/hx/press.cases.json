@@ -1,0 +1,16 @@
+{
+  "version": "1.0.0",
+  "tolerance": 0.000001,
+  "cases": [
+    { "id": "arrival-start", "why": "a press starts at the scale currently drawn", "with": { "from": 1, "pressed": true, "elapsed": 0 }, "expect": { "scale": 1, "settled": false } },
+    { "id": "arrival-quarter", "why": "arrival follows the ease-out time curve, not a linear scale", "with": { "from": 1, "pressed": true, "elapsed": 40 }, "expect": { "scale": 0.9767385503401328, "settled": false } },
+    { "id": "arrival-half", "why": "arrival is near its target halfway through the press duration", "with": { "from": 1, "pressed": true, "elapsed": 80 }, "expect": { "scale": 0.9710205231920258, "settled": false } },
+    { "id": "arrival-end", "why": "arrival reaches exactly the press scale at 160 milliseconds", "with": { "from": 1, "pressed": true, "elapsed": 160 }, "expect": { "scale": 0.97, "settled": true } },
+    { "id": "release-half", "why": "release takes the same duration and easing as arrival", "with": { "from": 0.97, "pressed": false, "elapsed": 80 }, "expect": { "scale": 0.9989794768079742, "settled": false } },
+    { "id": "release-end", "why": "release ends at exactly one, even after a late frame", "with": { "from": 0.97, "pressed": false, "elapsed": 200 }, "expect": { "scale": 1, "settled": true } },
+    { "id": "interrupted-release", "why": "a release interrupted halfway through arrival starts from the live scale", "with": { "from": 0.985, "pressed": false, "elapsed": 40 }, "expect": { "scale": 0.9966307248299335, "settled": false } },
+    { "id": "reduced-arrival", "why": "a press never scales with reduced motion", "with": { "from": 1, "pressed": true, "elapsed": 80, "reduced": true }, "expect": { "scale": 1, "settled": true } },
+    { "id": "reduced-interruption", "why": "turning reduced motion on during a press removes the scale immediately", "with": { "from": 0.98, "pressed": true, "elapsed": 0, "reduced": true }, "expect": { "scale": 1, "settled": true } },
+    { "id": "disabled", "why": "a disabled control has no press scale", "with": { "from": 0.98, "pressed": true, "elapsed": 0, "disabled": true }, "expect": { "scale": 1, "settled": true } }
+  ]
+}

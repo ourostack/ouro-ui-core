@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    { "id": "selected", "why": "a changed choice asks for selection feedback", "with": { "moment": "selected", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "selection", "reason": "requested" } },
+    { "id": "checked", "why": "ticking something off asks for selection feedback", "with": { "moment": "checked", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "selection", "reason": "requested" } },
+    { "id": "stepped", "why": "a stepper moving one step asks for selection feedback", "with": { "moment": "stepped", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "selection", "reason": "requested" } },
+    { "id": "turned", "why": "a page or step turning asks for a light impact", "with": { "moment": "turned", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "light", "reason": "requested" } },
+    { "id": "started", "why": "starting something that runs on asks for a medium impact", "with": { "moment": "started", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "medium", "reason": "requested" } },
+    { "id": "finished", "why": "finishing well asks for success feedback, even without a current press", "with": { "moment": "finished", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "success", "reason": "requested" } },
+    { "id": "warned", "why": "a warning asks for warning feedback", "with": { "moment": "warned", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "warning", "reason": "requested" } },
+    { "id": "failed", "why": "a failure asks for error feedback", "with": { "moment": "failed", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "error", "reason": "requested" } },
+    { "id": "unchanged", "why": "another report of an unchanged selection asks for nothing", "with": { "moment": "selected", "changed": false, "enabled": true, "available": true }, "expect": { "feedback": "none", "reason": "unchanged" } },
+    { "id": "disabled", "why": "a person's haptics preference wins over hardware capability", "with": { "moment": "finished", "changed": true, "enabled": false, "available": true }, "expect": { "feedback": "none", "reason": "disabled" } },
+    { "id": "unavailable", "why": "a platform without a suitable haptic driver reports no request, not simulated success", "with": { "moment": "finished", "changed": true, "enabled": true, "available": false }, "expect": { "feedback": "none", "reason": "unavailable" } },
+    { "id": "touch", "why": "touching down without a named moment earns no feedback", "with": { "moment": "touch", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "none", "reason": "no-feedback" } },
+    { "id": "move", "why": "raw pointer movement earns no feedback", "with": { "moment": "move", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "none", "reason": "no-feedback" } },
+    { "id": "cancel", "why": "cancelling a gesture earns no feedback", "with": { "moment": "cancel", "changed": true, "enabled": true, "available": true }, "expect": { "feedback": "none", "reason": "no-feedback" } },
+    { "id": "reduced-motion", "why": "reduced motion is not the separate haptics preference", "with": { "moment": "selected", "changed": true, "enabled": true, "available": true, "reduced": true }, "expect": { "feedback": "selection", "reason": "requested" } }
+  ]
+}
