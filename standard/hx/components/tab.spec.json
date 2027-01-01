@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "tab",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "One of an app's main pages in a TabView: a symbol over a short word, and the page it shows.",
   "role": "group",
   "properties": [
@@ -39,7 +39,7 @@
   "slots": [
     {
       "name": "page",
-      "description": "The one Page it shows. A tab that isn't the current one may leave it out."
+      "description": "The one Page it shows, or a TwoPages. A tab that isn't the current one may leave it out."
     }
   ],
   "events": [],
