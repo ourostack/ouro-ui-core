@@ -3,18 +3,18 @@ import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { actionReportsCaseDifferences, outcomeOfState, type ActionReportsCase, type ActionReportsCases, type ReportObservation } from "../src/action-reports.mts";
+import { actionReportsCaseDifferences, outcomeOfState, runActionReportsCase, type ActionReportsCase, type ActionReportsCases, type ReportObservation } from "../src/action-reports.mts";
 
 const root = new URL("../", import.meta.url);
 const { cases } = JSON.parse(await readFile(new URL("standard/hx/action-reports.cases.json", root), "utf8")) as ActionReportsCases;
 
-for (const c of cases) test(`piece action-reports/${c.id}: pass`, () => assert.deepEqual(actionReportsCaseDifferences(c), []));
+for (const c of cases) test(`piece action-reports/${c.id}: pass`, () => assert.deepEqual(actionReportsCaseDifferences(c, runActionReportsCase(c)), []));
 
 test("action report cases have unique ids, and the rule runs without host APIs", async () => {
   assert.equal(new Set(cases.map((c) => c.id)).size, cases.length);
   const source = await readFile(new URL("src/action-reports.mts", root), "utf8");
   const script = stripTypeScriptTypes(source).replace(/^export /gm, "");
-  assert.equal(runInNewContext(`${script}\ncases.flatMap((c) => actionReportsCaseDifferences(c)).length`, { cases }), 0);
+  assert.equal(runInNewContext(`${script}\ncases.flatMap((c) => actionReportsCaseDifferences(c, runActionReportsCase(c))).length`, { cases }), 0);
 });
 
 test("every state an Ouro Action can end in has a case, and only done counts as worked", async () => {
@@ -44,5 +44,7 @@ test("the comparison refuses what a wrong kit would give", () => {
 
   assert.deepEqual(wrong("the-report", (got) => { first(got).ms = 55; }, 20), []);
   for (const ms of [39, 61, 40.5, "40"]) assert.equal(wrong("the-report", (got) => { first(got).ms = ms; }, 20).length, 1, String(ms));
-  assert.ok(actionReportsCaseDifferences(find("the-report"), null).length > 0);
+  assert.equal(wrong("two-at-once", (got) => { for (const r of got.heard.a!) r.ms = 30; }, 9).length, 1);
+  assert.equal(wrong("nothing-plugged-in", (got) => { delete (got as Partial<ReportObservation>).heard; }).length, 1);
+  for (const c of cases) assert.ok(actionReportsCaseDifferences(c, undefined).length > 0, c.id);
 });

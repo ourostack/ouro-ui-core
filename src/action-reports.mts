@@ -25,6 +25,8 @@ export function reportName(name: string): string {
 /** How an Ouro Action's own outcome is reported, or null while it has no result to report. */
 export function outcomeOfState(state: string): ReportOutcome | null {
   if (state === "done") return "worked";
+  // Some kits' outcomes also say that the person or the app stopped it.
+  if (state === "cancelled" || state === "declined") return "cancelled";
   if (state === "queued" || state === "planned" || state === "needs-human") return null;
   return "failed";
 }
@@ -114,17 +116,18 @@ export function runActionReportsCase(c: ActionReportsCase): ActionReportsCase["e
 const show = (value: unknown) => JSON.stringify(value) ?? "nothing";
 
 /**
- * Pass what a kit gave as `got`; omit it to check core's model. `late` is how many milliseconds over the
- * case's `ms` a report may be, for a kit whose clock can't be held. It may never be under.
+ * What a kit gave for a case, compared with what the case says. `late` is how many milliseconds over the case's
+ * `ms` a report may be, for a kit whose clock can't be held. It may never be under.
  */
-export function actionReportsCaseDifferences(c: ActionReportsCase, got: unknown = runActionReportsCase(c), late = 0): string[] {
+export function actionReportsCaseDifferences(c: ActionReportsCase, got: unknown, late = 0): string[] {
   if (c.do !== "replay") return got === c.expect ? [] : [`${show(got)} where the case says ${show(c.expect)}`];
   const differences: string[] = [];
   const { heard, gaveBack } = (got ?? {}) as Partial<ReportObservation>;
   if (show(gaveBack) !== show(c.expect.gaveBack)) differences.push(`gaveBack: ${show(gaveBack)} where the case says ${show(c.expect.gaveBack)}`);
-  for (const as of new Set([...Object.keys(c.expect.heard), ...Object.keys(heard ?? {})])) {
+  if (!heard) return [...differences, `heard: nothing where the case says ${show(c.expect.heard)}`];
+  for (const as of new Set([...Object.keys(c.expect.heard), ...Object.keys(heard)])) {
     const want = c.expect.heard[as];
-    const reports = heard?.[as];
+    const reports = heard[as];
     if (!want || !reports || want.length !== reports.length) {
       differences.push(`heard.${as}: ${show(reports)} where the case says ${show(want)}`);
       continue;

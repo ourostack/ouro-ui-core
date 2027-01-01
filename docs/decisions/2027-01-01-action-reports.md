@@ -21,6 +21,8 @@ Each app counted what people do in its own way, or not at all. Web and Apple now
 
 **`queued`, `needs-human` and `planned` send nothing.** The first two have no result yet, and the third is a dry run. Counting them as worked would claim what the app doesn't know.
 
+**`cancelled` and `declined` are `cancelled`.** [Windows' outcomes](https://github.com/ourostack/ouro-ui-windows/blob/main/src/Ouro.Actions/Runtime.cs) have these two states for an action that was stopped or that the person said no to. They read like any other stop.
+
 ## Prior art
 
 - **Adopt:** [web's action reports](https://github.com/ourostack/ouro-ui/pull/7962) for the shape, the rule for names and how each ending is read. [Apple's](https://github.com/ourostack/ouro-ui-apple/pull/1016) use the same.

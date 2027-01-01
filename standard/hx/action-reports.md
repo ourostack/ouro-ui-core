@@ -48,6 +48,7 @@ Returning isn't enough here, because the outcome says what became of the action:
 | `uncertain` | `failed` | The app can't say it worked, just as when a server doesn't answer in time. |
 | `queued`, `needs-human` | no report | There is no result yet. |
 | `planned` | no report | It was a dry run, so nothing was tried. |
+| `cancelled`, `declined` | `cancelled` | The app or the person stopped it, or the person was asked and said no. Only some kits have these states, such as Windows. |
 
 A state a kit doesn't know is `failed`. To report a queued action, or an uncertain one the app can settle, start it in the press and finish it once the result is known.
 
@@ -60,7 +61,7 @@ Each case has `id`, `why`, `do`, `with` and `expect`:
 | `do` | What is checked |
 | --- | --- |
 | `name` | what a name is reported as. Use an experiment or a version where the language refuses a name that isn't in the code. |
-| `state` | how an Ouro Action's state is reported, or null for no report |
+| `state` | how an Ouro Action's state is reported, or null for no report. Give the kit's own wrapper an outcome in that state. |
 | `replay` | the steps, in order, on the kit's own wrapper |
 
 A replay starts with nothing plugged in. Its steps are:
@@ -72,11 +73,13 @@ A replay starts with nothing plugged in. Its steps are:
 
 `expect.heard` lists what each function that doesn't fail received, by its `as`. `expect.gaveBack` says for each `run` whether the app got the function's own `result` or `error`; a kit writes `changed` for anything else.
 
-`actionReportsCaseDifferences(case, observed, late)` compares them, and a field the case doesn't have is a difference. A kit whose clock can't be held passes as `late` how many milliseconds over the case's `ms` a report may be on a busy machine, such as 5,000. A report is never under.
+`actionReportsCaseDifferences(case, observed, late)` compares them, and a field the case doesn't have is a difference. A report is never under the case's `ms`. A kit whose clock can't be held measures how long each replay really took, and passes as `late` the milliseconds beyond the case's own `wait` and `takes`. At 10 or more, it runs the case again, because a wider allowance hides a wrong time.
+
+A kit whose outcome type has no such state can't run a case that needs it. It prints `piece action-reports/<id>: missing`, never `pass`. A kit that reads outcomes as JSON gives the state there.
 
 The cases see only what reaches a plugged-in function. For "nothing leaves", each kit also replays `nothing-plugged-in` while watching what its platform can send and store, as [web's test](https://github.com/ourostack/ouro-ui/blob/main/registry/ouro/lib/ouro/action-reports.test.ts) does.
 
-`pnpm tokens` checks the cases against the rule and builds `dist/hx/ouro-action-reports.mts` and `dist/hx/action-reports.cases.json`. The vector's `version` changes when a case does. Each kit vendors or ports the rule, runs the cases on its own wrapper, and prints `piece action-reports/<id>: pass` or `FAIL`. Passing core's own model shows nothing about a kit.
+`pnpm tokens` checks the cases against the rule and builds `dist/hx/ouro-action-reports.mts` and `dist/hx/action-reports.cases.json`. The vector's `version` changes when a case does. Each kit vendors or ports the rule, runs the cases on its own wrapper, and prints `piece action-reports/<id>: pass`, `FAIL` or `missing`. Passing core's own model shows nothing about a kit.
 
 ## Platform work
 

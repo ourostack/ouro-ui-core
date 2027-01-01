@@ -46,7 +46,7 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 ## Action reports
 
 - `standard/hx/action-reports.md` is the rule for the report of what somebody did, whether it worked and how long it took. `src/action-reports.mts` is the import-free rule, released as `dist/hx/ouro-action-reports.mts` with `standard/hx/action-reports.cases.json`. `pnpm tokens` checks the cases; bump their `version` when a case changes. Decision: `docs/decisions/2027-01-01-action-reports.md`.
-- Each kit replays the cases on its own wrapper and prints `piece action-reports/<case id>: pass` or `FAIL`. The report gets no new field without a new decision: what it leaves out is what keeps it private.
+- Each kit replays the cases on its own wrapper and prints `piece action-reports/<case id>: pass`, `FAIL` or `missing`. The report gets no new field without a new decision: what it leaves out is what keeps it private.
 
 ## An app's look
 
