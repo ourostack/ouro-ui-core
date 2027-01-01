@@ -145,6 +145,11 @@ test("the released file needs nothing beside it", async () => {
   assert.match(readFileSync(at("web/look.css"), "utf8"), /Ouro UI core v1\.2\.3's/);
   assert.match(readFileSync(at("Look.swift"), "utf8"), /\.abyss/);
   assert.match(readFileSync(at("Look.kt"), "utf8"), /OuroThemeName\.Abyss/);
+  writeFileSync(at("look.json"), JSON.stringify({ theme: "coral", "control-radius": 9999, "font-heading": ["Avenir Next", "system-ui"] }));
+  const android = spawnSync(process.execPath, [at("ouro-look.mts"), "write", at("look.json"), "--kotlin", at("Look.kt"), "--package", "com.example"], { encoding: "utf8" });
+  assert.equal(android.status, 0, android.stderr);
+  assert.equal(android.stderr, "");
+  assert.match(readFileSync(at("Look.kt"), "utf8"), /controlRadius = 9999\.dp,\n\s+heading = listOf\("Avenir Next", "system-ui"\),/);
   writeFileSync(at("grey.png"), png("#ffffff"));
   const seen = spawnSync(process.execPath, [at("ouro-look.mts"), "seen", at("look.json"), at("grey.png")], { encoding: "utf8" });
   assert.equal(seen.status, 1);
