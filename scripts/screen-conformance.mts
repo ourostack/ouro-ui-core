@@ -29,12 +29,14 @@ export interface ScreenCases {
   changes: { why: string; screen: string; steps: { do: { room?: PagesRoom; type?: { id: string; text: string }; props?: { main: string; top?: string } }; reads: string[]; typed: Record<string, string>; focus: string | null }[] }[];
   /**
    * What a kit replays with its real controls as an app goes from page to page. `do` has one key: `screen` is a new tree,
-   * `reducedMotion` is the person's setting from then on, off to begin with, and `ends` lets the fade finish. After each
-   * step `pages` is what is drawn, from the back to the front, `current` the one that is used, and `uses` every button a
-   * press, a key or a screen reader can reach. `focus` is the page whose title focus goes to on that step, or null when
-   * the step moves it nowhere.
+   * `reducedMotion` is the person's setting from then on, off to begin with, `type` is a person typing in a field, with
+   * focus, and `ends` lets the fade finish. After each step `pages` is what is drawn, from the back to the front, `current`
+   * the one that is used, and `uses` every button and field a press, a key or a screen reader can reach. `typed` is what
+   * each field on the current page holds, left out when it has none. `focus` is where focus goes on that step, or null when
+   * the step moves it nowhere: a page's id means its title. It is left out when a page comes without `fadesIn`, because
+   * that is the platform's, and the rest then holds once the platform's own change of page is over.
    */
-  fades: { why: string; steps: { do: { screen?: string; reducedMotion?: boolean; ends?: true }; pages: string[]; current: string; focus: string | null; uses: string[] }[] }[];
+  fades: { why: string; steps: { do: { screen?: string; reducedMotion?: boolean; type?: { id: string; text: string }; ends?: true }; pages: string[]; current: string; focus?: string | null; uses: string[]; typed?: Record<string, string> }[] }[];
   /** An event, the newest screen when its turn comes, and the screen the person acted on when that was an older one. */
   events: { why: string; screen: string; drawn?: string; event: unknown; problems: TreeProblem[] }[];
 }

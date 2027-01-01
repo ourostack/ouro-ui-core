@@ -701,8 +701,8 @@ export function twoPagesLayout(pages: { first: string; second: string; main: str
 /** The roots that are drawn, by id. Each is a whole screen: a page, an app's tabs or two pages. */
 export interface ScreenPages {
   /**
-   * From the back to the front. During a fade, `current` and each one behind it go to full, and each one in front of it
-   * goes to clear, all from where they are now. Nothing jumps when a fade is interrupted.
+   * From the back to the front. During a fade `current` goes to full and each one in front of it goes to clear, both from
+   * where they are now, and each one behind it stays as it is. The one at the back is always full.
    */
   pages: readonly string[];
   /** The only one a person can use, and the only one a screen reader or the keyboard finds. */
