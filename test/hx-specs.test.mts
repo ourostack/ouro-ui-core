@@ -49,6 +49,14 @@ test("the checker catches an agent action that reports no event or is allowed in
   assert.match(problems, /agent action download is allowed in "downloading", which is not a value of its state property\. Fix: use notChecked/);
 });
 
+test("a description an agent reads is the one its case sets", () => {
+  const button = structuredClone(specs.find((s) => s.name === "button")!);
+  const hinted = button.cases.find((c) => c.agent.description !== undefined)!;
+  assert.deepEqual(checkSpec(button, claims), []);
+  hinted.agent.description = "Something else.";
+  assert.match(checkSpec(button, claims).join(), /case says-what-it-does's agent reads a description the case doesn't set\. Fix:/);
+});
+
 test("the checker refuses a case whose names a screen reader couldn't speak well (name.well-formed)", () => {
   const button = structuredClone(specs.find((s) => s.name === "button")!);
   const [action, personOnly, outline] = button.cases as [ComponentSpec["cases"][number], ComponentSpec["cases"][number], ComponentSpec["cases"][number]];

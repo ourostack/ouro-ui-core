@@ -65,6 +65,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     namedBy: "label",
     props: {
       label: { description: "The words on it, which are also its spoken name.", required: true, type: { kind: "string" } },
+      description: { description: "What a press does, when the label doesn't say, such as Send both friends a message right away. It is read after the name and never drawn, so a person who only sees the button doesn't get it: what everybody must know goes in words on the screen. Android reads it after \"Double-tap to\", so words that follow that read well everywhere.", type: { kind: "string" } },
       tone: { description: "The colour role, from the theme.", type: { kind: "enum", values: ["primary", "secondary", "destructive", "success", "warning"], default: "primary" } },
       variant: { description: "Visual weight: solid fills with the tone, soft tints, outline draws the edge, plain draws text only.", type: { kind: "enum", values: ["solid", "soft", "outline", "plain"], default: "solid" } },
       size: { description: "Height. Every size keeps a 44-point target on touch.", type: { kind: "enum", values: ["sm", "md", "lg"], default: "md" } },

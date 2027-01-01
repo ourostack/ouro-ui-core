@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "button",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "A control a person presses to do one thing, such as Add to list or Place order.",
   "role": "control",
   "properties": [
@@ -15,6 +15,11 @@
       "name": "action",
       "type": "action",
       "description": "The defineAction it runs. Its label, description and id become the button's words, hint and automation id, and a press goes through the person's door."
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "What a press does, when the label doesn't say, such as Send both friends a message right away. It is read after the name and never drawn, so a person who only sees the button doesn't get it: what everybody must know goes in words on the screen. Android reads it after \"Double-tap to\", so words that follow that read well everywhere. With an action, it takes the place of the action's description."
     },
     {
       "name": "tone",
@@ -127,12 +132,12 @@
     "theme.same-tree"
   ],
   "accessibility": {
-    "name": "Its words, or the action's label.",
+    "name": "Its words, or the action's label. Then its description, which is never part of the name.",
     "keyboard": "Tab focuses it; Enter and Space press it.",
-    "web": "<button> (or <a> with href), named by its text; aria-busy while busy.",
-    "apple": "A SwiftUI Button, with the button trait. With an action, the generated <Action>Button: its action and its accessibility action each call <Action>Action.press with the same input and how the press arrived.",
-    "windows": "UI Automation ControlType.Button with the Invoke pattern, named by its words; AutomationId action.<id> with an action.",
-    "android": "Compose semantics with Role.Button, an OnClick action and focus, named by its words; Modifier.ouroAction tags it action <id>;<consent> with an action."
+    "web": "<button> (or <a> with href), named by its text; aria-busy while busy. Its description is in a hidden element outside the button, which aria-describedby names.",
+    "apple": "A SwiftUI Button, with the button trait and its description as its accessibility hint. With an action, the generated <Action>Button: its action and its accessibility action each call <Action>Action.press with the same input and how the press arrived.",
+    "windows": "UI Automation ControlType.Button with the Invoke pattern, named by its words, with its description as its help text; AutomationId action.<id> with an action.",
+    "android": "Compose semantics with Role.Button, an OnClick action and focus, named by its words, with its description as the OnClick action's label, because TalkBack reads a state description before the name; Modifier.ouroAction tags it action <id>;<consent> with an action."
   },
   "cases": [
     {
@@ -191,6 +196,26 @@
         {
           "role": "button",
           "name": "Delete list"
+        }
+      ]
+    },
+    {
+      "id": "says-what-it-does",
+      "props": {
+        "label": "Tell them now",
+        "description": "Send both friends a message right away."
+      },
+      "person": "A filled primary button that says Tell them now, and nothing more.",
+      "agent": {
+        "role": "button",
+        "name": "Tell them now",
+        "description": "Send both friends a message right away.",
+        "focusable": true
+      },
+      "focusOrder": [
+        {
+          "role": "button",
+          "name": "Tell them now"
         }
       ]
     }
