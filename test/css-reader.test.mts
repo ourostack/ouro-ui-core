@@ -41,6 +41,11 @@ test("a container style query that sets element-level properties is not a token 
   assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x"]);
 });
 
+test("a bare :root in the base layer follows the screen and is not a token, and its :root, .dark is (web's stroke rounding)", () => {
+  const css = ["@layer base {", "  :root, .dark {", "    --ouro-x: 1px;", "  }", "  :root {", "    --ouro-sf: round(100%, 1px);", "  }", "  @media (min-resolution: 2dppx) {", "    :root {", "      --ouro-sf: round(100%, 0.5px);", "    }", "  }", "}"].join("\n");
+  assert.deepEqual(readDeclarations(css).declarations.map((d) => d.name), ["--ouro-x"]);
+});
+
 test("a custom property in any other block is refused, naming the block", () => {
   assert.throws(() => readDeclarations(".other {\n  --x: 1;\n}"), /--x sits in a block with no colour mode: \.other/);
   assert.throws(() => readDeclarations("@media print {\n  .a {\n    --x: 1;\n  }\n}"), /no colour mode/);

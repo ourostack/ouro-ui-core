@@ -1,8 +1,8 @@
 {
-  "$description": "The Coral theme: the tokens it sets over tokens/ouro.tokens.json. DTCG 2025.10. Derived from ourostack/ouro-ui@v1.3.685.",
+  "$description": "The Coral theme: the tokens it sets over tokens/ouro.tokens.json. DTCG 2025.10. Derived from ourostack/ouro-ui@v1.3.1499.",
   "font-sans": {
     "$type": "fontFamily",
-    "$value": ["Geist", "ui-sans-serif", "system-ui", "sans-serif"]
+    "$value": ["Geist", "Geist Fallback", "ui-sans-serif", "system-ui", "sans-serif"]
   },
   "font-mono": {
     "$type": "fontFamily",

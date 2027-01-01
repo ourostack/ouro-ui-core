@@ -58,6 +58,8 @@
  *   scroll fade drawn with no script.
  * - The shadow under each side of a sheet, --ouro-shadow-sheet-<side>, which shadcn's
  *   --shadow-* scale has no upward or sideways step for, with a hairline on the open edge.
+ * - The shadow under a surface that floats over scrolling content (a glass pill, a composer), --ouro-shadow-float: a
+ *   half-pixel edge and a close and a wide soft shadow, stronger on .dark.
  * Ouro's states as classes for markup that is not an Ouro component are in ouro-plain.css, which
  * only an app with such markup adds.
  *
@@ -215,6 +217,9 @@
   --ouro-duration-draw: {{ouro.duration.draw}}; /* {{ouro.duration.draw|description}} */
   --ouro-duration-slow: {{ouro.duration.slow}}; /* {{ouro.duration.slow|description}} */
   --ouro-duration-sheet: {{ouro.duration.sheet}}; /* {{ouro.duration.sheet|description}} */
+  --ouro-duration-reading: {{ouro.duration.reading}}; /* {{ouro.duration.reading|description}} */
+  --ouro-duration-column: {{ouro.duration.column}}; /* {{ouro.duration.column|description}} */
+  --ouro-ease-column: {{ouro.ease.column}}; /* {{ouro.ease.column|description}} */
   /* A dialog's enter and exit, popup and backdrop (also Command and Lightbox): an app sets these on :root. */
   --ouro-dialog-duration: {{ouro.dialog-duration}};
   --ouro-dialog-ease: {{ouro.dialog-ease}};
@@ -229,6 +234,8 @@
   --ouro-shadow-sheet-top: {{ouro.shadow.sheet-top}};
   --ouro-shadow-sheet-left: {{ouro.shadow.sheet-left}};
   --ouro-shadow-sheet-right: {{ouro.shadow.sheet-right}};
+  /* The shadow under a surface that floats over content: an edge, then a close and a wide soft shadow. */
+  --ouro-shadow-float: {{ouro.shadow.float}};
   /*
    * The stacking level of sheet and dialog portals, 50 as in shadcn's overlays. To raise
    * it, add a :root rule of your own after the Ouro tokens, outside any @layer, such as
@@ -250,6 +257,8 @@
   --ouro-row-selected-hover: {{defaults.ouro.row-selected-hover}};
   --ouro-row-selected-pressed: {{defaults.ouro.row-selected-pressed}};
   --ouro-row-hover-shadow: {{defaults.ouro.row-hover-shadow}};
+  /* Select's hover border: the ring at 60% mixed opaque into the page, so Safari's squircle corner has no seam. */
+  --ouro-ring-hover: {{defaults.ouro.ring-hover}};
   --ouro-state-hover: {{ouro.state-hover}};
   --ouro-state-pressed: {{ouro.state-pressed}};
   /* How far Avatar's tint leans to its hue from the background, and its letters from the foreground (see below). */
@@ -258,12 +267,15 @@
 }
 
 .dark {
+  --ouro-shadow-float: {{ouro.shadow.float@dark}};
   /*
    * --ouro-row-radius, --ouro-row-selected*, and --ouro-row-hover-shadow
    * are not repeated here: their formulas already read theme-dependent variables (or are fixed
    * constants), so :root's declarations resolve to the same value here too.
    */
   --ouro-row-hover: {{defaults.ouro.row-hover@dark}};
+  /* Select's trigger fills with the input color at 30% in dark, and its border draws over that fill. */
+  --ouro-ring-hover: {{defaults.ouro.ring-hover@dark}};
   --ouro-row-pressed: {{defaults.ouro.row-pressed@dark}};
   --ouro-floating-tint: {{ouro.floating-tint@dark}};
   --ouro-state-hover: {{ouro.state-hover@dark}};
@@ -361,16 +373,8 @@
     --corner-shape: var(--ouro-corner-shape);
     corner-shape: var(--ouro-corner-shape);
   }
-  /* Body copy in an Ouro component avoids a last line of one word, and its headings balance their lines. In the base layer, so a text-wrap utility on the element, or the app's own rule, wins. */
   [data-ouro] {
-    text-wrap-style: pretty;
-  }
-  [data-ouro] :is(h1, h2, h3, h4, h5, h6, [role="heading"]), :is(h1, h2, h3, h4, h5, h6, [role="heading"])[data-ouro] {
-    text-wrap-style: balance;
-  }
-  /* A message list measures and scrolls to row heights, and WebKit's pretty wrapping shifts them by a pixel or two, so its rows keep the browser's own wrapping. */
-  [data-ouro="message-list"] :is([data-ouro], [role="heading"]) {
-    text-wrap-style: auto;
+    --default-transition-timing-function: var(--ouro-ease-out);
   }
   /* A very wide screen at 1x (a 4K display at 100%, 3840px across) reads at a laptop's size: the root grows one step
      at 150rem (2400px) and another at 200rem (3200px), then stops, so rem-sized type, gutters and columns grow a
@@ -387,24 +391,70 @@
   }
 }
 
-/* Keyboard-only focus rings. Ouro's last-input tracker marks the focused element with data-ouro-pressed-focus, and each element around it with data-ouro-pressed-within, while focus came from a press, and takes the mark off after a key that moves focus (Tab, the arrows, Home, End, Page Up or Down), so a ring follows the keyboard, including focus a script moves after such a key, and never a press. The marks sit on the focused element and its ancestors, not on <html>, and the fields' rules read the ancestors' mark rather than a :has() on the focused element's, which restyles far more, so a press after a key restyles that element and the fields around it, not every Ouro element on the page (#2524). A text field's own box is covered by ouro-field-cue, which marks it with a border tone instead. Outside any layer (the @supports only gives a theme file a place for them), so it beats the utilities that draw the ring; a borderless field (variant plain) keeps its ring, since it has no border to carry the cue. It never reaches a ring that a keyboard drew. */
+/* A message's arrival mark: the message an app brings the reader to (a jump, a search, an opened item) takes data-arrived="on", then data-arrived="off" or no mark. Only its bubble is tinted, the brand's tint or the warning's when it @mentions the reader, then fades. The tint alone, never an outline or edge: a mark that fades is still no ring. It is a layer over the bubble, so its colour changes and nothing moves. A message with no bubble (pictures or files alone) tints its body instead. */
+@layer base {
+  [data-arrived] {
+    --arrived-tint: color-mix(in oklab, var(--primary) 14%, transparent);
+  }
+  [data-arrived]:has([data-mention][data-self="true"]) {
+    --arrived-tint: color-mix(in oklab, var(--warning) 20%, transparent);
+  }
+  [data-arrived] [data-ouro-arrival-target] {
+    position: relative;
+  }
+  [data-arrived] [data-ouro-arrival-target]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    corner-shape: inherit;
+    pointer-events: none;
+    background-color: transparent;
+    transition: background-color var(--ouro-duration-reading) var(--ouro-ease-out);
+  }
+  [data-arrived="on"] [data-ouro-arrival-target]::after {
+    background-color: var(--arrived-tint);
+    transition: none;
+  }
+  @media (forced-colors: active) {
+    [data-arrived="on"] [data-ouro-arrival-target]::after {
+      background-color: Mark;
+    }
+  }
+}
+
+/* Keyboard-only focus rings. Before the first input the root's missing data-ouro-input-seen hides the ring without writing into unhydrated markup. The tracker writes that attribute once, at the first press or key, and never changes it again, so no later switch between keyboard and pointer restyles the page (#2524); a rule that read data-ouro-modality, which switches, would. Ouro's last-input tracker marks the focused element with data-ouro-pressed-focus, and the field wrappers around it that these rules read (the box one or two levels above an input, textarea or rich editor, and any field cue, input group, number field group or composer frame above it) with data-ouro-pressed-within, while focus came from a press, and takes the mark off after a key that moves focus (Tab, the arrows, Home, End, Page Up or Down), so a ring follows the keyboard, including focus a script moves after such a key, and never a press. The marks sit on the focused element and its field wrappers, not on <html> or the page's other ancestors, and the fields' rules read the ancestors' mark rather than a :has() on the focused element's, which restyles far more, so a press after a key restyles that element and the fields around it, not every Ouro element on the page (#2524). A text field's own box is covered by ouro-field-cue, which marks it with a border tone instead; the rich Composer's editor, a contenteditable rather than an input or textarea, is read through the mark the Composer keeps on its frame while the editor has focus (data-ouro-composer-focused="editor"), not a :has() on the focused editor, which WebKit re-checks as keys are typed, so its frame does the same. Outside any layer (the @supports only gives a theme file a place for them), so it beats the utilities that draw the ring; a borderless field (variant plain) keeps its ring, since it has no border to carry the cue. Plain buttons have no field cue and follow the other buttons. It never reaches a ring that a keyboard drew. */
 @supports selector(:focus-visible) {
-  :is([data-ouro], [data-ouro-control], [data-ouro-part], [data-ouro-input-group], [data-ouro-composer-frame], [data-ouro-number-field-group]):not([data-variant="plain"])[data-ouro-pressed-focus]:focus-visible,
-  :is([data-ouro], [data-ouro-control], [data-ouro-part], [data-ouro-input-group], [data-ouro-composer-frame], [data-ouro-number-field-group]):not([data-variant="plain"])[data-ouro-pressed-within]:has(> :is(input, textarea):focus-visible),
-  :is([data-ouro], [data-ouro-control], [data-ouro-part], [data-ouro-input-group], [data-ouro-composer-frame], [data-ouro-number-field-group]):not([data-variant="plain"])[data-ouro-pressed-within]:has(> * > :is(input, textarea):focus-visible) {
+  :root:not([data-ouro-input-seen]) [data-ouro="button"][data-variant="plain"]:focus-visible,
+  [data-ouro="button"][data-variant="plain"][data-ouro-pressed-focus]:focus-visible,
+  :root:not([data-ouro-input-seen]) :is([data-ouro], [data-ouro-control], [data-ouro-part], [data-ouro-input-group], [data-ouro-composer-frame], [data-ouro-number-field-group]):not([data-variant="plain"], [data-ouro-composer-editor]):focus-visible,
+  :root:not([data-ouro-input-seen]) :is(.ouro-field-cue, [data-ouro-input-group], [data-ouro-number-field-group]):not([data-variant="plain"]):has(> :is(input, textarea):focus-visible),
+  :root:not([data-ouro-input-seen]) :is(.ouro-field-cue, [data-ouro-input-group], [data-ouro-number-field-group]):not([data-variant="plain"]):has(> * > :is(input, textarea):focus-visible),
+  :is([data-ouro], [data-ouro-control], [data-ouro-part], [data-ouro-input-group], [data-ouro-composer-frame], [data-ouro-number-field-group]):not([data-variant="plain"], [data-ouro-composer-editor])[data-ouro-pressed-focus]:focus-visible,
+  :is(.ouro-field-cue, [data-ouro-input-group], [data-ouro-number-field-group]):not([data-variant="plain"])[data-ouro-pressed-within]:has(> :is(input, textarea):focus-visible),
+  :is(.ouro-field-cue, [data-ouro-input-group], [data-ouro-number-field-group]):not([data-variant="plain"])[data-ouro-pressed-within]:has(> * > :is(input, textarea):focus-visible),
+  :root:not([data-ouro-input-seen]) [data-ouro-composer-frame][data-ouro-composer-focused="editor"],
+  [data-ouro-composer-frame][data-ouro-pressed-within][data-ouro-composer-focused="editor"],
+  [data-ouro-input-group][data-ouro-pressed-within]:has(input:focus-visible) {
     outline-style: none;
   }
-  .ouro-field-cue[data-ouro-pressed-within]:not([aria-invalid="true"]):not(:has([aria-invalid="true"])) {
+  :root:not([data-ouro-input-seen]) [data-ouro-carousel-viewport]:focus-visible [data-ouro-lightbox-image] {
+    outline-style: none;
+  }
+  :root:not([data-ouro-input-seen]) [data-ouro-composer-frame][data-ouro-composer-focused]:not([data-ouro-composer-invalid]),
+  [data-ouro-composer-frame][data-ouro-pressed-within][data-ouro-composer-focused]:not([data-ouro-composer-invalid]),
+  :root:not([data-ouro-input-seen]) .ouro-field-cue:not([data-ouro-composer-frame]):has(:is(input, textarea):focus):not([aria-invalid="true"]):not(:has([aria-invalid="true"])),
+  .ouro-field-cue:not([data-ouro-composer-frame])[data-ouro-pressed-within]:not([aria-invalid="true"]):not(:has([aria-invalid="true"])) {
     --ouro-bd: var(--ring);
     border-color: var(--ring);
   }
 }
 
-/* An avatar's presence notch: a circle round the dot, cut out of the surface so the picture behind the avatar shows through the gap. It exists only while a dot is drawn (data-ouro-bite). Where corner-shape is missing the squircleCorners() plugin's clip path carries it as one more subpath (--sq-notch), and where corner-shape draws the corners it is the whole clip path. The shape() is read back through --ouro-notch-clip rather than written straight into clip-path: Chromium 149 to 157 drops every later rule in the stylesheet when a shape() segment is a bare var(), because that engine eagerly parses an ordinary property's value but a custom property's value only lazily (ourostack/ouro-ui#3491). */
+/* An avatar's presence notch: a squircle round the dot (four Bézier quarters, close to the curve squircleCorners() draws, so the gap's corners follow the dot's), cut out of the surface so the picture behind the avatar shows through the gap. It exists only while a dot is drawn (data-ouro-bite). Where corner-shape is missing the squircleCorners() plugin's clip path carries it as one more subpath (--sq-notch), and where corner-shape draws the corners it is the whole clip path. The shape() is read back through --ouro-notch-clip rather than written straight into clip-path: Chromium 149 to 157 drops every later rule in the stylesheet when a shape() segment is a bare var(), because that engine eagerly parses an ordinary property's value but a custom property's value only lazily (ourostack/ouro-ui#3491). */
 @layer base {
   [data-ouro-bite] {
     --ouro-bite-x: calc(100% - var(--ouro-bite-c));
-    --sq-notch: move to calc(var(--ouro-bite-x) + var(--ouro-bite-r)) calc(100% - var(--ouro-bite-c)), arc to calc(var(--ouro-bite-x) - var(--ouro-bite-r)) calc(100% - var(--ouro-bite-c)) of var(--ouro-bite-r), arc to calc(var(--ouro-bite-x) + var(--ouro-bite-r)) calc(100% - var(--ouro-bite-c)) of var(--ouro-bite-r), close;
+    --sq-notch: move to calc(var(--ouro-bite-x) + var(--ouro-bite-r)) calc(100% - var(--ouro-bite-c)), curve by calc(-1*var(--ouro-bite-r)) calc(-1*var(--ouro-bite-r)) with 0 calc(-.9*var(--ouro-bite-r)) / calc(-.1*var(--ouro-bite-r)) calc(-1*var(--ouro-bite-r)), smooth by calc(-1*var(--ouro-bite-r)) var(--ouro-bite-r) with calc(-1*var(--ouro-bite-r)) calc(.1*var(--ouro-bite-r)), smooth by var(--ouro-bite-r) var(--ouro-bite-r) with calc(.1*var(--ouro-bite-r)) var(--ouro-bite-r), smooth by var(--ouro-bite-r) calc(-1*var(--ouro-bite-r)) with var(--ouro-bite-r) calc(-.1*var(--ouro-bite-r)), close;
   }
   [dir="rtl"] [data-ouro-bite] {
     --ouro-bite-x: calc(0% + var(--ouro-bite-c));
@@ -434,30 +484,31 @@
    --ouro-check-radius and --ouro-check-corner-shape. Unset, they are Ouro's lg and md steps (rounded-ouro-lg,
    rounded-ouro-md) and the sm step in the theme's corner shape. --ouro-control-r is the radius, for a part that
    rounds to match (a stepper inside a field); --ouro-sq-r is the same radius under its older name.
-   Both stop at half the control's height (--ouro-control-cap, from the height variable the control sets), so a capsule's
+   Both stop at half the control's height (from the height variable the control sets), so a capsule's
    ends are squircles that meet: corner-shape draws the same at that radius, and where it is missing squircleCorners() draws it. */
+/* A control is the frame of what nests in it (rounded-ouro-inner), whatever frame it sits in itself. */
 @utility rounded-ouro-control {
-  --ouro-control-cap: calc(var(--ouro-control-h, var(--ouro-button-h, var(--ouro-toggle-h, var(--ouro-segmented-h, 19998px)))) / 2);
-  --ouro-sq-r: min(calc(var(--ouro-control-radius, var(--radius)) * var(--ouro-radius-scale, 1)), var(--ouro-control-cap));
+  --ouro-sq-r: min(calc(var(--ouro-control-radius, var(--radius)) * var(--ouro-radius-scale, 1)), calc(var(--ouro-control-h, var(--ouro-button-h, var(--ouro-toggle-h, var(--ouro-segmented-h, 19998px)))) / 2));
   --ouro-control-r: calc(var(--ouro-sq-r));
+  --ouro-fr: var(--ouro-control-r);
   --corner-shape: var(--ouro-control-corner-shape, var(--ouro-corner-shape));
   border-radius: var(--ouro-control-r);
   corner-shape: var(--ouro-control-corner-shape, var(--ouro-corner-shape));
 }
 
 @utility rounded-ouro-control-md {
-  --ouro-control-cap: calc(var(--ouro-control-h, var(--ouro-button-h, var(--ouro-toggle-h, var(--ouro-segmented-h, 19998px)))) / 2);
-  --ouro-sq-r: min(calc(var(--ouro-control-radius, var(--radius) * 0.8) * var(--ouro-radius-scale, 1)), var(--ouro-control-cap));
+  --ouro-sq-r: min(calc(var(--ouro-control-radius, var(--radius) * 0.8) * var(--ouro-radius-scale, 1)), calc(var(--ouro-control-h, var(--ouro-button-h, var(--ouro-toggle-h, var(--ouro-segmented-h, 19998px)))) / 2));
   --ouro-control-r: calc(var(--ouro-sq-r));
   --corner-shape: var(--ouro-control-corner-shape, var(--ouro-corner-shape));
   border-radius: var(--ouro-control-r);
   corner-shape: var(--ouro-control-corner-shape, var(--ouro-corner-shape));
 }
 
-/* A frame's inner corner: its outer radius less the inset, clamped to zero. */
+/* A frame's inner corner: its outer radius less the inset, clamped to zero. With no frame set it is the md step. --theme()
+   writes the step's own value here, as rounded-ouro-md does, so both follow an app's step and a --radius set on part of the page. */
 @utility rounded-ouro-inner {
   --corner-shape: inherit;
-  border-radius: max(0px, calc(var(--ouro-fr, var(--radius-ouro-md)) - var(--ouro-fi, 0px)));
+  border-radius: max(0px, calc(var(--ouro-fr, --theme(--radius-ouro-md)) - var(--ouro-fi, 0px)));
   corner-shape: var(--corner-shape, var(--ouro-corner-shape));
 }
 
@@ -473,10 +524,43 @@
   corner-shape: var(--ouro-check-corner-shape, var(--ouro-corner-shape));
 }
 
+@utility ouro-option-highlighted {
+  background-color: var(--ouro-option-highlighted-bg, var(--accent));
+  outline: var(--ouro-option-highlighted-outline, none);
+}
+@utility ouro-option-ring {
+  background-color: var(--ouro-option-highlighted-bg, var(--accent));
+  outline: var(--ouro-option-highlighted-outline, 2px solid var(--ring));
+}
+
 @utility press {
   transition:
     scale var(--ouro-duration-press) var(--ouro-ease-out),
-    opacity var(--ouro-duration-fast) ease;
+    opacity var(--ouro-duration-fast) ease,
+    --ouro-state var(--ouro-state-duration, var(--ouro-duration-fast)) ease;
+}
+
+/* With reduced motion only opacity and colour properties transition, so the state layer's wash (press) changes at once. */
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --ouro-state-duration: 0s;
+    }
+  }
+  /* Round the stroke's far edge to a device pixel at 1x, 2x and 3x. */
+  :root {
+    --ouro-sf: round(100%, 1px);
+  }
+  @media (min-resolution: 2dppx) {
+    :root {
+      --ouro-sf: round(100%, 0.5px);
+    }
+  }
+  @media (min-resolution: 3dppx) {
+    :root {
+      --ouro-sf: round(100%, calc(1px / 3));
+    }
+  }
 }
 
 /* The fade a row that scrolls sideways draws over its cut-off end, in a left-to-right page (FamilyBar's row). An
@@ -493,13 +577,132 @@
   mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
 }
 
+/* The scroll-driven fade of a row that no script has measured, as when it renders without script: the browser
+   draws each end's fade at once, 3rem wide, past the same 1px the script measures, as the measured row does.
+   Each end steps once, at the end of its range: the start's past 1.01px of scroll, the end's one pixel short of the
+   far end. The end's keyframes name only where it starts, since it ends at the property's initial 0px. */
+@property --ouro-fade-s {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ouro-fade-e {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes ouro-fade-s {
+  to {
+    --ouro-fade-s: 3rem;
+  }
+}
+@keyframes ouro-fade-e {
+  from {
+    --ouro-fade-e: 3rem;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .ouro-fade-scroll:not([data-before], [data-more], [data-ouro-measured]) {
+    animation: ouro-fade-s steps(1, jump-end) both, ouro-fade-e steps(1, jump-end) both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 1.01px, 0 calc(100% - 1px);
+    --ouro-fade-d: right;
+    /* fade-ok: fades scrolling links, not a picture; gradient-ok: shows which edges are cut off. */
+    mask-image: linear-gradient(to var(--ouro-fade-d), transparent, #000 var(--ouro-fade-s), #000 calc(100% - var(--ouro-fade-e)), transparent);
+  }
+  .ouro-fade-scroll:not([data-before], [data-more], [data-ouro-measured]):dir(rtl) {
+    --ouro-fade-d: left;
+  }
+}
+
+@utility ouro-fade-scroll {
+  scroll-padding-inline: 3rem;
+  &[data-before], &:dir(rtl)[data-more] {
+    /* fade-ok: fades scrolling links, not a picture; gradient-ok: shows which edge is cut off. */
+    mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
+  }
+  &[data-more], &:dir(rtl)[data-before] {
+    /* fade-ok: fades scrolling links, not a picture; gradient-ok: shows which edge is cut off. */
+    mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+  }
+  &[data-before][data-more] {
+    /* fade-ok: fades scrolling links, not a picture; gradient-ok: shows both cut-off edges. */
+    mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
+  }
+}
+
+@utility ouro-theme-picker-spacing {
+  gap: max(var(--ouro-size-4), calc(12px + var(--spacing) * 0.5));
+  padding: calc(8px + var(--spacing) * 0.5);
+}
+
 /* Spinner motion, namespaced so it never collides with an app's keyframes. */
 @keyframes ouro-spin {
   to {
     rotate: 1turn;
   }
 }
-/* Composer's expand and collapse: a clip over the frame opens or closes by --ouro-composer-gap, and the toolbar comes and goes.
+/* A control's state layer (Button, Toggle, Badge): the text colour at --ouro-state over the control, a light wash on hover and a
+   deeper one while pressed, mixed into the border colour only while the control is hovered, pressed or open (state-wash), so the wash and the ring leave together, and drawn
+   as a top background layer over the padding box, so it is painted on the control itself and no pseudo-element. The text colour
+   is opaque, so the two composite to what one wash over the whole border box paints. At rest the control paints no gradient, so a
+   contrast checker such as axe can read its label against its background. --ouro-state is registered, so a change of state fades
+   over --ouro-duration-fast. Under the squircle fallback the border's layer overlaps the padding box along the corner arcs, so
+   the wash paints there too. A border that is flat or transparent paints its own colour in the layer (--sq-bc), so the tint is
+   drawn once; a translucent outline border (bdw, which sets --sq-w) keeps the state mix in the layer and a thinner overlap (--sq-seam).
+   Under a transparent border (bdt) the wash is one layer over the whole border box: in two pieces, the press scale leaves their
+   shared edge partway through a device pixel, and a line of the unwashed colour shows there (#7348). So the border mixes in 0%.
+   The control sets --ouro-bd itself, so under an older copy of this file it still has no outline. */
+@property --ouro-state {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@property --ouro-wash-clip {
+  syntax: "*";
+  inherits: false;
+}
+@property --ouro-wash-b {
+  syntax: "*";
+  inherits: false;
+}
+@utility bdt {
+  --ouro-wash-clip: border-box;
+  --ouro-wash-b: 0%;
+}
+@utility state-layer {
+  border-color: var(--ouro-bd);
+}
+@utility bdw {
+  --ouro-bg: #0000;
+  --ouro-bd: color-mix(in oklab, var(--ouro-tone) 80%, #0000);
+  --sq-w: color-mix(in srgb, currentColor var(--ouro-state), var(--ouro-bd));
+  --sq-seam: var(--sq-p, 0.6px);
+  @media (min-resolution: 2dppx) {
+    --sq-p: -0.5px;
+  }
+}
+@utility state-wash {
+  /* gradient-ok: one flat colour, the state layer, not a drawn gradient. fade-ok: a flat tint on a control, over no picture. */
+  background-image: linear-gradient(color-mix(in srgb, currentColor var(--ouro-state), transparent) 0 0), none;
+  background-clip: var(--ouro-wash-clip, padding-box), border-box;
+  border-color: color-mix(in srgb, currentColor var(--ouro-wash-b, var(--ouro-state)), var(--ouro-bd));
+  --sq-bc: var(--sq-w, var(--ouro-bd));
+}
+/* A trigger whose sheet is still loading (aria-busy) is drawn pressed: one rule on the attribute, so no utility gains a twin. */
+@layer base {
+  .state-layer[aria-haspopup][aria-busy=true] {
+    --ouro-state: var(--ouro-state-pressed, 14%);
+    /* gradient-ok: one flat colour, the state layer, not a drawn gradient. fade-ok: a flat tint on a control, over no picture. */
+    background-image: linear-gradient(color-mix(in srgb, currentColor var(--ouro-state), transparent) 0 0), none;
+    background-clip: var(--ouro-wash-clip, padding-box), border-box;
+    border-color: color-mix(in srgb, currentColor var(--ouro-wash-b, var(--ouro-state)), var(--ouro-bd));
+    --sq-bc: var(--sq-w, var(--ouro-bd));
+  }
+}
+/* Composer's expand and collapse: a clip over the frame (set inline while it moves) opens or closes by --ouro-composer-gap, a ring layer
+   draws the frame's border and focus ring along the clip's edge on the same keyframes, and the toolbar comes and goes.
    The clip's inset is a registered length, so the animation runs on the main thread, which paints under a backdrop-filter;
    a clip-path animation is composited, and Chromium leaves a clip like that unpainted for a while there. The toolbar's exit
    plays its entrance backwards (animation-direction: reverse) rather than a mirrored keyframes block; the frame's own grow
@@ -511,10 +714,72 @@
   inherits: false;
   initial-value: 0;
 }
-/* An arbitrary-value Tailwind class repeats this clip-path as its own escaped selector on
-   every page that links it; a shared utility writes it once (ouro-fade-end's comment above). */
-@utility ouro-composer-clip {
-  clip-path: inset(var(--ouro-composer-inset) 0 0 round var(--ouro-composer-radius));
+/* Inline context actions share one selector instead of repeating it for each spacing utility. */
+@utility ouro-inline-context {
+  & :is([data-ouro="link"], [data-ouro="button"]) {
+    margin-inline: var(--spacing);
+    max-width: calc(100% - 2 * var(--spacing));
+    padding-inline: calc(var(--spacing) * 0.5);
+    padding-block: var(--spacing);
+    vertical-align: top;
+    line-height: calc(var(--spacing) * 5);
+    outline-offset: 0px;
+  }
+  & [data-ouro="link"] {
+    display: inline-block;
+    box-sizing: border-box;
+    text-underline-offset: 2px;
+  }
+  & [data-ouro="link"]:focus-visible {
+    outline-color: var(--ring);
+  }
+  & [data-ouro="button"] {
+    margin-block: 0px;
+    justify-content: flex-start;
+  }
+  & [data-ouro="button"][data-variant="plain"] {
+    border-style: none;
+    font-weight: var(--font-weight-normal);
+    text-decoration-line: underline;
+  }
+  & :is([data-ouro="link"], [data-ouro="button"] > [data-ouro-label]) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@utility ouro-rich-gap {
+  margin-top: max(var(--ouro-gap-min), var(--spacing) * 2);
+}
+@utility ouro-code-gap {
+  padding-inline-end: calc(max(var(--ouro-size-6), var(--ouro-button-h)) + var(--spacing) + max(var(--ouro-gap-min), 4px + var(--spacing) * 0.5));
+}
+@utility ouro-code-surface {
+  border-color: transparent;
+  background-color: color-mix(in oklab, currentColor 8%, transparent);
+  grid-template-rows: minmax(0, 1fr);
+}
+@utility ouro-code-copy {
+  position: absolute;
+  inset-inline-end: var(--spacing);
+  top: var(--spacing);
+  margin-inline-end: 0;
+  transition: opacity var(--ouro-duration-fast) ease;
+  @media (pointer: fine) {
+    opacity: 0;
+  }
+  &:is(:where(.group\/code):focus-within *) {
+    opacity: 1;
+  }
+}
+@utility ouro-code-text {
+  border-radius: var(--radius-ouro-lg);
+  padding: calc(var(--spacing) * 3);
+  font-size: inherit;
+  line-height: var(--leading-relaxed);
+  border-top-width: 0;
+  /* gradient-ok: the mask shows code cut off at both edges; fade-ok: fades code, not pictures. */
+  mask: linear-gradient(90deg, #0000, #000 var(--ouro-size-2) calc(100% - var(--ouro-size-2)), #0000);
 }
 @keyframes ouro-composer-reveal {
   from {
@@ -543,6 +808,40 @@
     opacity: 0;
   }
 }
+@layer base {
+  .ouro-arrive {
+    animation: ouro-composer-fade-in var(--ouro-duration-base) var(--ouro-ease-out) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ouro-arrive {
+      animation-duration: var(--ouro-duration-fast);
+    }
+  }
+}
+/* shadcn places keyframes inside @theme. Tailwind keeps them when an animation shorthand names them. */
+@utility ouro-fade {
+  opacity: var(--ouro-fade);
+  animation: ouro-fade var(--ouro-duration-base) var(--ouro-ease-out) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: var(--ouro-duration-fast);
+  }
+}
+@utility ouro-rise {
+  animation: ouro-rise var(--ouro-duration-base) var(--ouro-ease-out) backwards;
+}
+/* Explicit hidden states pause before an observer runs, including reduced-motion pulses.
+   The summary of closed details remains shown. Computed opacity and no-box states are marked
+   by visibleAnimation only while an icon is active. */
+@layer base {
+  [data-ouro-animation-paused],
+  :is([hidden], [inert]) [data-ouro-spinner],
+  [data-ouro-spinner]:is([hidden], [inert]),
+  details:not([open]) > :not(summary) [data-ouro-spinner],
+  details:not([open]) > [data-ouro-spinner]:not(summary) {
+    animation-play-state: paused !important;
+  }
+}
+
 @keyframes ouro-pulse {
   50% {
     opacity: 0.4;
@@ -583,6 +882,25 @@
   }
 }
 
+/* When a busy frame straddles the end of a composited fade, WebKit can show the first sample again.
+   A registered opacity keeps the dock's rise and each row's fade sampled through the last frame. */
+@property --ouro-fade {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@keyframes ouro-fade {
+  from {
+    --ouro-fade: 0;
+  }
+}
+@keyframes ouro-rise {
+  from {
+    --ouro-fade: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
 /* A moment's art arrives: it fades in, rising 10px and growing from 96% (Moment's motion-safe arrival class). */
 @keyframes ouro-moment-arrive {
   from {
@@ -592,27 +910,6 @@
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
-  }
-}
-
-/* A new message's bubble in MessageList: a sent one grows from its tail's corner, another's grows from its sender's side
-   while it fades in. Both scale only, never translate, so the list's scrollable overflow does not grow; reduced motion
-   only fades. */
-@keyframes ouro-message-sent {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-}
-@keyframes ouro-message-received {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-}
-@keyframes ouro-message-fade {
-  from {
-    opacity: 0;
   }
 }
 
@@ -639,5 +936,29 @@
   }
   [data-ouro-veil]:not([data-ouro-veil=""])::after {
     content: "Not designed yet: " attr(data-ouro-veil);
+  }
+}
+
+/*
+ * "Ouro Text": the platform's own UI font with its vertical metrics set so the cap height centres in the line
+ * box. System fonts carry asymmetric ascent and descent, and the browser rounds them to whole pixels, so 14px
+ * text in a 20px line sat 0.57px low in a button or field. An app puts "Ouro Text" first in its --font-sans
+ * to use it. WebKit and WebView2 adjust a system font this way; Chromium cannot, so the face falls through
+ * to the next font there, and single-line inputs shift their block padding from their computed font metrics.
+ */
+@font-face {
+  font-family: "Ouro Text";
+  src: local("system-ui");
+  ascent-override: 85.25%;
+  descent-override: 14.75%;
+}
+
+/* Trimming an input's editor clips descenders. Centre its text with the block padding measured by centerInput instead. */
+@layer base {
+  [data-slot="button-label"] {
+    text-box: trim-both cap alphabetic;
+  }
+  input.ouro-input {
+    padding-block: var(--ouro-input-py, 0);
   }
 }
