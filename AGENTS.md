@@ -38,6 +38,11 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 - `src/turn.mts` is the import-free rule for a ring that turns to a stop, released as `dist/hx/ouro-turn.mts` with `standard/hx/turn.cases.json`. `pnpm tokens` checks the cases; bump their `version` when a case changes. The page is `standard/hx/turn.md` and the decision is `docs/decisions/2026-12-29-ring-and-turn.md`.
 - Turn is a preview: it may change without the support policy's 60 days' notice until an app has shipped with it on iPhone, Android and the web. Each kit vendors or ports it and passes the cases; drawing, input and feedback belong to the kit.
 
+## Press, Spring, Haptics and Gestures
+
+- `src/press.mts`, `src/spring.mts`, `src/haptics.mts` and `src/gestures.mts` are the import-free rules; each has a page and a `<piece>.cases.json` in `standard/hx/`. `pnpm tokens` checks every case and releases `dist/hx/ouro-<piece>.mts` and the vector byte for byte. Bump a vector's `version` when a case changes.
+- Each kit runs the cases against its own press animation, spring, feedback driver and gesture code, not just a copy of core's reference. Read the pages for units and capability reporting. Emit `piece <piece>/<case id>: pass` or `FAIL`; a missing driver is not evidence that feedback played. Changes go to all four kits, with adoption work linked from the pull request.
+
 ## An app's look
 
 - `standard/hx/look.md` is the rule: an app drawn on several platforms from one description chooses its look once, in one file, and every platform's theme is made from it. `src/look.mts` makes them and reads each platform's pictures for the look. It imports only `node:` modules; the build writes every theme's values into the released `ouro-look.mts` (`src/look-release.mts`), so an app needs no other file.

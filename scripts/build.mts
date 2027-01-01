@@ -58,6 +58,10 @@ import { checkSpec, type ComponentSpec } from "../src/hx-specs.mts";
 import { replayDifferences, type BehaviourStep, type ReplayDifference, type StepObservation } from "../src/replay.mts";
 import { readScreenCases, screenResults } from "./screen-conformance.mts";
 import { turnCaseDifferences, type TurnCases } from "../src/turn.mts";
+import { pressCaseDifferences, type PressCases } from "../src/press.mts";
+import { springCaseDifferences, type SpringCases } from "../src/spring.mts";
+import { hapticsCaseDifferences, type HapticsCases } from "../src/haptics.mts";
+import { gesturesCaseDifferences, type GesturesCases } from "../src/gestures.mts";
 import { ideasCaseDifferences, type IdeasCases } from "../src/ideas.mts";
 import { checkReferenceCases, type ReferenceCases } from "../src/app-host-reference.mts";
 import { parseAppHostCases } from "../src/app-host.mts";
@@ -164,6 +168,33 @@ for (const c of turnVector.cases) {
   if (differences.length) throw new Error(`standard/hx/turn.cases.json: the rule doesn't give the case "${c.why}" its expected result: ${differences.join(", ")}. Fix: the rule or the case.`);
 }
 files.set("hx/turn.cases.json", turnCases);
+for (const piece of ["press", "spring", "haptics", "gestures"] as const) {
+  files.set(`hx/ouro-${piece}.mts`, await vendored(`src/${piece}.mts`, []));
+  const text = await readFile(new URL(`standard/hx/${piece}.cases.json`, root), "utf8");
+  let differences: string[];
+  switch (piece) {
+    case "press": {
+      const vector = JSON.parse(text) as PressCases;
+      differences = vector.cases.flatMap((c) => pressCaseDifferences(c, vector.tolerance).map((d) => `${c.id}: ${d}`));
+      break;
+    }
+    case "spring": {
+      const vector = JSON.parse(text) as SpringCases;
+      differences = vector.cases.flatMap((c) => springCaseDifferences(c, vector.tolerance).map((d) => `${c.id}: ${d}`));
+      break;
+    }
+    case "haptics":
+      differences = (JSON.parse(text) as HapticsCases).cases.flatMap((c) => hapticsCaseDifferences(c).map((d) => `${c.id}: ${d}`));
+      break;
+    case "gestures": {
+      const vector = JSON.parse(text) as GesturesCases;
+      differences = vector.cases.flatMap((c) => gesturesCaseDifferences(c, vector.tolerance).map((d) => `${c.id}: ${d}`));
+      break;
+    }
+  }
+  if (differences.length) throw new Error(`standard/hx/${piece}.cases.json: the rule doesn't give its cases their expected results: ${differences.join(", ")}. Fix: the rule or the cases.`);
+  files.set(`hx/${piece}.cases.json`, text);
+}
 files.set("hx/reader-place.cases.json", await readFile(new URL("standard/hx/reader-place.cases.json", root), "utf8"));
 files.set("hx/ouro-look.mts", await renderLook(tag));
 files.set("hx/ouro-ideas.mts", await vendored("src/ideas.mts", []));
