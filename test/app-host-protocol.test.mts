@@ -136,6 +136,8 @@ test("accepts every non-screen message and device change", () => {
     { ...envelope, type: "device", change: "network", value: "offline" },
     { ...envelope, type: "device", change: "textSize", value: 1.5 },
     { ...envelope, type: "device", change: "reducedMotion", value: true },
+    { ...start, device: { ...start.device, foldedShut: true } },
+    { ...envelope, type: "device", change: "foldedShut", value: false },
   ];
   for (const message of messages) assert.deepEqual(messageProblems(message), [], JSON.stringify(message));
 });
@@ -170,6 +172,8 @@ test("rejects malformed envelopes, seeds, answers, and screen shapes", () => {
     { ...start, v: 1 }, { ...start, now: 0.5 }, { ...start, now: Number.MAX_SAFE_INTEGER + 1 },
     { ...start, seed: new Uint8Array(31) }, { ...start, seed: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" },
     { ...start, device: { ...start.device, textSize: 0 } },
+    { ...start, device: { ...start.device, foldedShut: "closed" } },
+    { ...envelope, type: "device", change: "foldedShut" },
     { ...envelope, type: "answer", id: "j", result: { ok: true } },
     { ...envelope, type: "answer", id: "j", result: { ok: false, error: "other" } },
     { ...envelope, type: "answer", id: "j", result: { ok: false, error: "offline", value: null } },

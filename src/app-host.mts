@@ -145,6 +145,8 @@ export interface DeviceState {
   network: "online" | "offline";
   textSize: number;
   reducedMotion: boolean;
+  /** A foldable's hinge is shut, so only its outer screen shows. Left out, a brain takes it as false: the host is older than this field. */
+  foldedShut?: boolean;
 }
 
 export type DeviceChange =
@@ -156,7 +158,8 @@ export type DeviceChange =
   | { change: "language"; value: string }
   | { change: "network"; value: DeviceState["network"] }
   | { change: "textSize"; value: number }
-  | { change: "reducedMotion"; value: boolean };
+  | { change: "reducedMotion"; value: boolean }
+  | { change: "foldedShut"; value: boolean };
 
 type Envelope = { v: typeof APP_HOST_VERSION; now: Timestamp };
 export type Message =
@@ -351,11 +354,11 @@ const timeZone: Check = (v, p, e) => {
   }
 };
 const firstDayOfWeek = oneOf(1, 2, 3, 4, 5, 6, 7);
-const device = shape({ timeZone, firstDayOfWeek, language: text, network: oneOf("online", "offline"), textSize: positive, reducedMotion: bool });
+const device = shape({ timeZone, firstDayOfWeek, language: text, network: oneOf("online", "offline"), textSize: positive, reducedMotion: bool }, { foldedShut: bool });
 const envelope = { v: oneOf(APP_HOST_VERSION), now: time };
 const changes: Record<string, Check> = {
   link: text, push: json, timeZone, firstDayOfWeek, language: text, network: oneOf("online", "offline"),
-  textSize: positive, reducedMotion: bool,
+  textSize: positive, reducedMotion: bool, foldedShut: bool,
 };
 const result: Check = (v, p, e) => {
   if (!object(v)) return problem(e, p, "expected an object");

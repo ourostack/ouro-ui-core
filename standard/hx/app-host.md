@@ -62,6 +62,17 @@ Three things come with some of them:
 
 At each start the host supplies an interval covering at least the preceding five years and the following year, measured from `now`, using the system's rules. When the zone or its rules change, it sends `device` with `change: "timeZone"` and the entire replacement interval. When the region's first weekday changes, it sends `change: "firstDayOfWeek"` with the new number. Refresh the interval before it no longer covers that range, including after a clock change or return to the foreground. Deliver updates before messages that depend on the new settings. A brain needs another source for dates outside the interval; it must not guess from the nearest offset.
 
+## A foldable that is shut
+
+`start.device.foldedShut` is true while a foldable's hinge is shut and the person is looking at its outer screen. A phone that doesn't fold, a tablet, a computer with its lid down, and a browser or system that can't tell all send false.
+
+- **Read the hinge, never the window.** A narrow window on an open foldable is false, and so is one that is half folded. Where the system doesn't say, send false instead of guessing from a size.
+- A host sends it in every `start`, as it is at that moment. When it changes while the app runs, the host sends `device` with `change: "foldedShut"` and the new value, and nothing when it stays the same. Moving to the other screen can rebuild the app's window: that is the same app, so its brain goes on and hears the change.
+- It says nothing about where the fold runs or whether two pages fit.
+- It came after version 3 and leaves `v` at 3. A host from before it leaves it out, and a brain reads that as false. A brain that doesn't know a field of `start.device`, or a `change`, ignores it and answers as usual, so one written before this runs in a newer host.
+
+The cases can't show where the value comes from. Test in the kit that a narrow window on an open foldable sends false.
+
 ## Which fields hold bytes
 
 | Where | Field |
