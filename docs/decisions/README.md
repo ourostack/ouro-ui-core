@@ -62,3 +62,4 @@ New decision records go here. Each has a "Prior art" section linking every find 
 | 2026-12-29 | [An app's behaviour can be one compiled source, run by a host in each kit](2026-12-29-app-host.md) |
 | 2026-12-31 | [One idea board, with the same words in every app](2026-12-31-idea-board.md) |
 | 2027-01-01 | [Shared cases for Press, Spring, Haptics and Gestures](2027-01-01-shared-pieces.md) |
+| 2027-01-01 | [One report of what somebody did, in every kit](2027-01-01-action-reports.md) |

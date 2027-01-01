@@ -62,6 +62,7 @@ import { pressCaseDifferences, type PressCases } from "../src/press.mts";
 import { springCaseDifferences, type SpringCases } from "../src/spring.mts";
 import { hapticsCaseDifferences, type HapticsCases } from "../src/haptics.mts";
 import { gesturesCaseDifferences, type GesturesCases } from "../src/gestures.mts";
+import { actionReportsCaseDifferences, runActionReportsCase, type ActionReportsCases } from "../src/action-reports.mts";
 import { ideasCaseDifferences, type IdeasCases } from "../src/ideas.mts";
 import { checkReferenceCases, type ReferenceCases } from "../src/app-host-reference.mts";
 import { parseAppHostCases } from "../src/app-host.mts";
@@ -195,6 +196,13 @@ for (const piece of ["press", "spring", "haptics", "gestures"] as const) {
   if (differences.length) throw new Error(`standard/hx/${piece}.cases.json: the rule doesn't give its cases their expected results: ${differences.join(", ")}. Fix: the rule or the cases.`);
   files.set(`hx/${piece}.cases.json`, text);
 }
+files.set("hx/ouro-action-reports.mts", await vendored("src/action-reports.mts", []));
+const reportCases = await readFile(new URL("standard/hx/action-reports.cases.json", root), "utf8");
+for (const c of (JSON.parse(reportCases) as ActionReportsCases).cases) {
+  const differences = actionReportsCaseDifferences(c, runActionReportsCase(c));
+  if (differences.length) throw new Error(`standard/hx/action-reports.cases.json: the rule doesn't give the case "${c.id}" its expected result: ${differences.join(", ")}. Fix: the rule or the case.`);
+}
+files.set("hx/action-reports.cases.json", reportCases);
 files.set("hx/reader-place.cases.json", await readFile(new URL("standard/hx/reader-place.cases.json", root), "utf8"));
 files.set("hx/ouro-look.mts", await renderLook(tag));
 files.set("hx/ouro-ideas.mts", await vendored("src/ideas.mts", []));

@@ -43,6 +43,11 @@ Core is the platform-neutral part of Ouro UI: what is true on every platform, fo
 - `src/press.mts`, `src/spring.mts`, `src/haptics.mts` and `src/gestures.mts` are the import-free rules; each has a page and a `<piece>.cases.json` in `standard/hx/`. `pnpm tokens` checks every case and releases `dist/hx/ouro-<piece>.mts` and the vector byte for byte. Bump a vector's `version` when a case changes.
 - Each kit runs the cases against its own press animation, spring, feedback driver and gesture code, not just a copy of core's reference. Read the pages for units and capability reporting. Emit `piece <piece>/<case id>: pass` or `FAIL`; a missing driver is not evidence that feedback played. Changes go to all four kits, with adoption work linked from the pull request.
 
+## Action reports
+
+- `standard/hx/action-reports.md` is the rule for the report of what somebody did, whether it worked and how long it took. `src/action-reports.mts` is the import-free rule, released as `dist/hx/ouro-action-reports.mts` with `standard/hx/action-reports.cases.json`. `pnpm tokens` checks the cases; bump their `version` when a case changes. Decision: `docs/decisions/2027-01-01-action-reports.md`.
+- Each kit replays the cases on its own wrapper and prints `piece action-reports/<case id>: pass`, `FAIL` or `missing`. The report gets no new field without a new decision: what it leaves out is what keeps it private.
+
 ## An app's look
 
 - `standard/hx/look.md` is the rule: an app drawn on several platforms from one description chooses its look once, in one file, and every platform's theme is made from it. `src/look.mts` makes them and reads each platform's pictures for the look. It imports only `node:` modules; the build writes every theme's values into the released `ouro-look.mts` (`src/look-release.mts`), so an app needs no other file.
