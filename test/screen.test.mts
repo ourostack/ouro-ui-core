@@ -47,9 +47,10 @@ test("each fade lets a person use the newest page only, and moves focus once for
       assert.deepEqual(screenTreeProblems(screenCatalog(), root), [], why);
       const page = root!.component === "Screen.TabView" ? root!.children.find((t) => t.id === root!.props.current)!.children[0]! : root!;
       assert.equal(step.current, root!.id, why);
-      assert.deepEqual(step.uses, page.children.map((c) => c.id), why);
+      assert.deepEqual(step.uses, page.children.filter((c) => c.component !== "Heading").map((c) => c.id), why);
+      const heading = page.children.find((c) => c.component === "Heading" && c.props.level === 1);
       const arrives = before !== undefined && before.id !== root!.id;
-      assert.equal(step.focus, !arrives ? step.do.type?.id ?? null : root!.props.fadesIn === true ? page.props.show ?? page.id : undefined, why);
+      assert.equal(step.focus, !arrives ? step.do.type?.id ?? null : root!.props.fadesIn === true ? page.props.show ?? heading?.id ?? page.id : undefined, why);
       assert.equal(step.typed !== undefined, page.children.some((c) => c.component === "Screen.TextField"), why);
     }
   }

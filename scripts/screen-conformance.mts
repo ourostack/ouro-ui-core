@@ -26,7 +26,8 @@ export interface ScreenCases {
    * What a kit replays with its real controls, one step after another on one mounted screen. `do` has one key: `room` is
    * what there is from then on, `type` is a person typing in a field, with focus, and `props` is a new tree from the app
    * with those props on the two pages. After each step `reads` is the pages that show, in reading order, `typed` what
-   * each field holds whether it shows or not, and `focus` the part that has it: a page's id means its title.
+   * each field holds whether it shows or not, and `focus` the part that has it: a page's id means its title,
+   * or the page itself when it has `hideTitle` and no level 1 heading. With one, `focus` is that heading's id.
    */
   changes: { why: string; screen: string; steps: { do: { room?: PagesRoom; type?: { id: string; text: string }; props?: { main: string; top?: string } }; reads: string[]; typed: Record<string, string>; focus: string | null }[] }[];
   /**
@@ -35,8 +36,8 @@ export interface ScreenCases {
    * focus, and `ends` lets the fade finish. After each step `pages` is what is drawn, from the back to the front, `current`
    * the one that is used, and `uses` every button and field a press, a key or a screen reader can reach. `typed` is what
    * each field on the current page holds, left out when it has none. `focus` is where focus goes on that step, or null when
-   * the step moves it nowhere: a page's id means its title, or with `hideTitle` its level 1 heading, or the page itself when
-   * it has none. It is left out when a page comes without `fadesIn`, because
+   * the step moves it nowhere: a page's id means its title, or the page itself when it has `hideTitle` and no level 1
+   * heading. With one, `focus` is that heading's id. It is left out when a page comes without `fadesIn`, because
    * that is the platform's, and the rest then holds once the platform's own change of page is over.
    */
   fades: { why: string; steps: { do: { screen?: string; reducedMotion?: boolean; type?: { id: string; text: string }; ends?: true }; pages: string[]; current: string; focus?: string | null; uses: string[]; typed?: Record<string, string> }[] }[];

@@ -525,7 +525,8 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
   const seen = new Set<string>();
   /** The level 1 heading of each page that hides its title, by the page's place. */
   const headed = new Set<string>();
-  const visit = (n: unknown, at: string, parent?: string, bare?: string): void => {
+  // `bare` is the place of the page n is in, if that hides its title, or null inside something that covers such a page.
+  const visit = (n: unknown, at: string, parent?: string, bare?: string | null): void => {
     // validateTree has said what is wrong with one that isn't a node.
     if (!isObj(n) || typeof n.id !== "string" || typeof n.component !== "string" || !isObj(n.props) || !Array.isArray(n.children)) return;
     if (seen.has(n.id)) problems.push({ path: `${at}/id`, message: `${JSON.stringify(n.id)} is another node's id. Fix: give each its own, and never one that meant something else.` });
@@ -556,8 +557,10 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
         if (isObj(c) && footer.includes(c.id) && c.component !== "Screen.Button" && c.component !== "Text") problems.push({ path: `${at}/props/footer`, message: `footer holds buttons and short lines, and ${JSON.stringify(c.id)} is a ${c.component}. Fix: make it a Screen.Button or a Text, or leave it out here.` });
       }
     }
+    if (bare !== undefined && part?.covers) bare = null;
     if (n.component === "Heading" && n.props.level === 1 && isObj(tree) && ["Screen.Page", "Screen.TabView", "Screen.TwoPages"].includes(tree.component as string)) {
-      if (bare === undefined) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
+      if (bare === null) problems.push({ path: `${at}/props/level`, message: "What covers the page has a title of its own. Fix: use level 2 or 3." });
+      else if (bare === undefined) problems.push({ path: `${at}/props/level`, message: "The page's title is its one level 1 heading. Fix: use level 2 or 3." });
       else if (headed.has(bare)) problems.push({ path: `${at}/props/level`, message: "The page has a level 1 heading already. Fix: use level 2 or 3." });
       else headed.add(bare);
     }
