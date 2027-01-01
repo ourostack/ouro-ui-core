@@ -36,6 +36,25 @@ test("each change to two pages keeps what was typed, and focus is on a page that
   }
 });
 
+// The rule gives the pages; what a person reaches on them, and where focus goes, is the kit's, so this checks the cases agree with the trees.
+test("each fade lets a person use the newest page only, and moves focus once for each change of page", () => {
+  for (const { why, steps } of cases.fades) {
+    let root: ComposedNode | undefined;
+    for (const step of steps) {
+      assert.equal(Object.keys(step.do).length, 1, why);
+      const before = root;
+      if (step.do.screen !== undefined) root = cases.screens[step.do.screen]!;
+      assert.deepEqual(screenTreeProblems(screenCatalog(), root), [], why);
+      const page = root!.component === "Screen.TabView" ? root!.children.find((t) => t.id === root!.props.current)!.children[0]! : root!;
+      assert.equal(step.current, root!.id, why);
+      assert.deepEqual(step.uses, page.children.map((c) => c.id), why);
+      const arrives = before !== undefined && before.id !== root!.id;
+      assert.equal(step.focus, !arrives ? step.do.type?.id ?? null : root!.props.fadesIn === true ? page.props.show ?? page.id : undefined, why);
+      assert.equal(step.typed !== undefined, page.children.some((c) => c.component === "Screen.TextField"), why);
+    }
+  }
+});
+
 test("the shared appearance case also validates as an app's own screen, with no new styling props", async () => {
   const { expect } = JSON.parse(await readFile(new URL("../standard/hx/a2ui/conformance/cases/appearance.json", import.meta.url), "utf8")) as { expect: { surfaces: { appearance: ComposedNode } } };
   const catalog = screenCatalog();

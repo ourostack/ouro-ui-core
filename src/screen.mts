@@ -350,6 +350,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       moreLabel: { description: "The words on the button at the end, when Show more isn't right.", type: { kind: "string" } },
       loadingMoreLabel: { description: "What assistive technology says while more is on its way, when Loading more isn't right.", type: { kind: "string" } },
       show: { description: "The id of something in it to bring into view and point out, such as what a notification was about. Leave it out again after shown.", type: { kind: "string" } },
+      fadesIn: { description: "It fades in over the page before when it becomes the root in place of one with another id, such as an app's tabs after its first run. Left out, the change is as the platform does it. Only for the root.", type: { kind: "boolean", default: false } },
       children: { description: "What it holds, from the top down, laid out as in a vertical Stack. A Heading in it is level 2 or 3, because the title is level 1.", type: { kind: "children" } },
     },
     events: {
@@ -367,6 +368,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       label: { description: "What the tabs are for, such as Main. It is only spoken, so it needs no @label.", required: true, type: { kind: "string" } },
       current: { description: "The id of the tab that is showing.", required: true, type: { kind: "string" } },
       loadingLabel: { description: "What assistive technology says while an empty page waits for the app, when Loading isn't right.", type: { kind: "string" } },
+      fadesIn: { description: "It fades in over the page before when it becomes the root in place of one with another id, such as an app's tabs after its first run. Left out, the change is as the platform does it. Only for the root.", type: { kind: "boolean", default: false } },
       children: { description: "Its two to five tabs, in order.", type: { kind: "children" } },
     },
     events: { select: { description: "A person chose another tab. The kit has shown it already.", value: { tab: { description: "The id of the tab they chose.", type: "string", names: "children" } } } },
@@ -387,6 +389,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     props: {
       main: { description: "The id of the page that shows when there is room for one. A screen reader and the keyboard reach it first.", required: true, type: { kind: "string" } },
       top: { description: "The id of the page that goes above a fold, when it isn't the first. Name the page a person is writing on, so the keyboard covers the other one.", type: { kind: "string" } },
+      fadesIn: { description: "It fades in over the page before when it becomes the root in place of one with another id, such as an app's tabs after its first run. Left out, the change is as the platform does it. Only for the root.", type: { kind: "boolean", default: false } },
       children: { description: "Its two pages. The first is at the start of a wide window, and on top when top is left out.", type: { kind: "children" } },
     },
   },
@@ -530,6 +533,8 @@ export function screenTreeProblems(catalog: ScreenCatalog, tree: unknown): TreeP
     if (n.component === "Screen.Tab" && parent !== "Screen.TabView") problems.push({ path: `${at}/component`, message: "Screen.Tab is one tab of a Screen.TabView. Fix: put it in one." });
     // It floats over the window, so inside another part it would read as that part's: a row of a list, or part of a question.
     if (n.component === "Screen.Toast" && parent !== "Screen.Page") problems.push({ path: `${at}/component`, message: "Screen.Toast shows over the whole window. Fix: put it in the Screen.Page itself, beside what the page holds." });
+    // A tab's page comes as the platform's tabs do it, and one of two pages comes with the other.
+    if (at !== "" && ["Screen.Page", "Screen.TwoPages"].includes(n.component) && n.props.fadesIn === true) problems.push({ path: `${at}/props/fadesIn`, message: "fadesIn is for a screen's root, which takes the place of the page before. Fix: set it on the root, or leave it out." });
     const show = n.component === "Screen.Page" ? own(n.props, "show") : undefined;
     if (typeof show === "string" && !n.children.some((c) => scrollsWith(catalog, c, show))) problems.push({ path: `${at}/props/show`, message: `show names ${JSON.stringify(show)}, which isn't something this page always shows. Fix: name something in it, outside any sheet, question, toast, swipe or ring, or leave it out.` });
     if (n.component === "Screen.TabView") problems.push(...tabProblems(n.children, n.props.current, at));
@@ -687,6 +692,35 @@ export function twoPagesLayout(pages: { first: string; second: string; main: str
     return [{ page: pages.first, start: tabs, top: 0, width: half, height }, { page: pages.second, start: tabs + half, top: 0, width: half, height }];
   })();
   return places[0]!.page === pages.main ? places : places.reverse();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// From one page to the next
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The roots that are drawn, by id. Each is a whole screen: a page, an app's tabs or two pages. */
+export interface ScreenPages {
+  /**
+   * From the back to the front. During a fade `current` goes to full and each one in front of it goes to clear, both from
+   * where they are now, and each one behind it stays as it is. The one at the back is always full.
+   */
+  pages: readonly string[];
+  /** The only one a person can use, and the only one a screen reader or the keyboard finds. */
+  current: string;
+}
+
+/**
+ * The pages to draw once `root` is the newest tree. `showing` is what was drawn until now, left out for an app's first
+ * tree. Call it again with the same root when a person turns reduced motion on. Once every page has got to where it was
+ * going, the fade is over and only `current` is drawn.
+ */
+export function screenPages(showing: ScreenPages | undefined, root: ComposedNode, reducedMotion = false): ScreenPages {
+  const current = root.id;
+  const alone = { pages: [current], current };
+  if (!showing || reducedMotion) return alone;
+  if (current === showing.current) return showing;
+  if (root.props.fadesIn !== true) return alone;
+  return { pages: showing.pages.includes(current) ? showing.pages : [...showing.pages, current], current };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
