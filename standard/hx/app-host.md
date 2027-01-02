@@ -192,10 +192,24 @@ Nothing else holds bytes: a number anywhere else, such as in a `setting-read` an
 No case holds these, because each platform finds a crash in its own way. What an app and its server meet is the same:
 
 - The app gives the host an address and, if a person can turn reports off, the key of the setting its brain saves as `true` for that. The host reads the setting from the store itself, so a crash before the brain starts is reported too.
-- A crash is an error nothing caught, a brain that stopped, a crash in native code, or a freeze the system ended the app for. What didn't stop the app's own code isn't one, such as no network or a full disk.
+- A crash is an error nothing caught, a brain that stopped, a crash in native code, or a freeze the system ended the app for. A job of the app's own that threw is one too, unless it said why it failed. What the device or the network refused isn't one, such as a full disk.
 - A report is kept on the device, and sent the next time the app opens. It stays for a later opening when the server can't be reached or answers 408, 429 or 5xx, and goes after any other answer. The newest 50 stay.
-- While the setting is `true`, nothing is kept or sent, and what was waiting is deleted. A setting that can't be read counts as `true`, and one that's missing doesn't.
+- While the setting is `true`, nothing is kept or sent, and what was waiting is deleted as soon as it's saved. A setting that can't be read counts as `true`, and one that's missing doesn't.
 - A report is JSON: `kind` (`crash` or `hang`), `diagnosticId` (the same when one is sent twice), `platform`, `environment` (`debug` or `production`), `appVersion`, `buildNumber`, `osVersion`, `deviceModel`, `timestampEnd`, `exceptionType`, `signal`, and up to 64 `frames`, newest first, each with what is known of `function`, `file`, `line`, `column`, `offset` and `buildId`. What isn't known is left out. It's at most 16,384 characters.
-- It never holds the error's message, which can quote what somebody typed, or a page's address, which can hold a code. `exceptionType` is the type's name, `file` is a name without its path, and `function` has no `/`, `#` or `: `. It names no person and no device.
+- A server can refuse a whole report for one letter, so the host replaces each letter a field can't hold with `_` and cuts what's too long. Letters here are `A` to `Z` and `a` to `z`, in every language.
+
+  | Field | What it holds | Longest |
+  |---|---|---|
+  | `diagnosticId` | letters, digits, `_`, `-` | 8 to 80 |
+  | `platform`, `environment` | small letters | 20 |
+  | `appVersion`, `buildNumber` | letters, digits, `_`, `.`, `+`, `-` | 80 |
+  | `osVersion`, `deviceModel` | letters, digits, spaces, `_`, `.`, `,`, `:`, `(`, `)`, `+`, `-` | 80 |
+  | `timestampEnd` | the time in UTC, such as `2027-01-02T09:00:00Z` | |
+  | `exceptionType` | letters, digits, `_`, `.`, `$` | 200 |
+  | `function` | anything but `/`, `#`, `: ` and the end of a line | 300 |
+  | `file` | letters, digits, `_`, `.`, `$`, `+`, `-` | 200 |
+  | `buildId` | letters, digits, `_`, `-` | 80 |
+  | `signal`, `line`, `column`, `offset` | a whole number from 0 to 9,007,199,254,740,991, and left out when it's any other | |
+- It never holds the error's message, which can quote what somebody typed, or a page's address, which can hold a code. `exceptionType` is the type's name, and `file` is a name without its path. It names no person and no device.
 
 An Apple app has this from MetricKit through [DiagnosticsKit](https://github.com/ourostack/app-services), so its host doesn't do it.
