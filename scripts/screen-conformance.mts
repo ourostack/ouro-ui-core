@@ -27,7 +27,7 @@ export interface ScreenCases {
    * page is `width` points wide, `text` is the person's text size, `largest` being the largest the platform offers, and
    * `direction` is the language's. In `centered` the middle of each part is the middle of the page, and so is the middle
    * of every line of a Heading's or a Text's words. `fills` goes from margin to margin. In `starts` every line begins at
-   * the side its language is read from. `wraps` is on two lines or more. Nothing is cut short, and everything is read
+   * the side its language is read from. An App.Tile is 120 points square. `wraps` is on two lines or more. Nothing is cut short, and everything is read
    * from the top down, in the tree's order.
    */
   centered: { why: string; screen: string; width: number; text: "usual" | "largest"; direction: "ltr" | "rtl"; centered: string[]; fills: string[]; starts: string[]; wraps: string[] }[];

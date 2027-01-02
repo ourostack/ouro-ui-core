@@ -40,12 +40,13 @@ test("each change to two pages keeps what was typed, and focus is on a page that
 test("each centred case says where every part of its page goes, as the spec has it", () => {
   for (const { why, screen, ...places } of cases.centered) {
     const tree = cases.screens[screen]!;
-    assert.deepEqual(screenTreeProblems(screenCatalog(), tree), [], why);
+    assert.deepEqual(screenTreeProblems(screenCatalog(cases.parts), tree), [], why);
     const want: Record<"centered" | "fills" | "starts", string[]> = { centered: [], fills: [], starts: [] };
     const words: string[] = [];
     const visit = (parent: ComposedNode): void => {
       for (const c of parent.children) {
-        if (c.component !== "Screen.Centered") want[c.component === "Card" ? "fills" : parent.component === "Screen.Centered" ? "centered" : "starts"].push(c.id);
+        const row = (n: ComposedNode): boolean => n.component === "Stack" && n.props["direction"] === "horizontal";
+        if (c.component !== "Screen.Centered" && !row(c)) want[["Card", "Stack"].includes(c.component) ? "fills" : parent.component === "Screen.Centered" || row(parent) ? "centered" : "starts"].push(c.id);
         if (["Heading", "Text"].includes(c.component)) words.push(c.id);
         visit(c);
       }
