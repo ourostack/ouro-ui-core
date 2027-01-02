@@ -1501,10 +1501,12 @@ export function driftOf(
   found: string,
   words: { from: string; fix: string } = { from: "its declaration", fix: "change the declaration and run generate; never edit a generated file" },
 ): string | undefined {
-  if (found === expected || unstamped(found) === unstamped(expected)) return undefined;
+  const normalizedExpected = expected.replace(/\r\n/g, "\n");
+  const normalizedFound = found.replace(/\r\n/g, "\n");
+  if (normalizedFound === normalizedExpected || unstamped(normalizedFound) === unstamped(normalizedExpected)) return undefined;
   // Line numbers are the same either way: a stamp is within one line.
-  const a = expected.split("\n");
-  const b = found.split("\n");
+  const a = normalizedExpected.split("\n");
+  const b = normalizedFound.split("\n");
   let i = 0;
   while (i < a.length && b[i] !== undefined && unstamped(a[i]!) === unstamped(b[i]!)) i++;
   return `${path}:${i + 1}: drifted from ${words.from}: expected ${JSON.stringify(a[i] ?? "<end of file>")}, found ${JSON.stringify(b[i] ?? "<end of file>")}. Fix: ${words.fix}.`;
