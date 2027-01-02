@@ -53,6 +53,8 @@ The MCP annotations are exactly web's `effectAnnotations(effect, readOnly)`, so 
 
 ## The typed refusal
 
+The example below records the original design. Agent-door refusals now use the action id for `action` and `error.thing`, and the label for the message; the CLI keeps its command words ([issue #388](https://github.com/ourostack/ouro-ui-core/issues/388), `refusal` and `renderActions` in `src/actions.mts`, `test/actions.test.mts`).
+
 One shape on every door: byte for byte what web's CLI answers a person-only word under `--json` (`cli.ts`: `outcome({ action, state: "refused", summary, error })` over its person-only error), so an agent that has learned web's refusal reads ours unchanged:
 
 ```json

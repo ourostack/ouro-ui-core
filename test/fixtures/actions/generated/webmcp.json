@@ -148,7 +148,7 @@
   "refusals": {
     "place_grocery_order": {
       "ax": "outcome/1",
-      "action": "list order",
+      "action": "place_grocery_order",
       "effect": "private",
       "audience": {
         "only": true,
@@ -167,7 +167,7 @@
       "error": {
         "code": "person-only",
         "exit": 2,
-        "thing": "list order",
+        "thing": "place_grocery_order",
         "problem": "You can't place an order or pay for the person; only they can. Ask the person, who does it with Place order on the shopping list",
         "fix": null,
         "message": "Place order: You can't place an order or pay for the person; only they can. Ask the person, who does it with Place order on the shopping list."

@@ -41,7 +41,7 @@
         "message": "Order ingredients: You can't place an order or pay for the person; only they can. Ask the person, who does it with Order ingredients on the recipe in the app.",
         "refusal": {
           "ax": "outcome/1",
-          "action": "recipe order",
+          "action": "order_ingredients",
           "effect": "private",
           "audience": {
             "only": true,
@@ -60,7 +60,7 @@
           "error": {
             "code": "person-only",
             "exit": 2,
-            "thing": "recipe order",
+            "thing": "order_ingredients",
             "problem": "You can't place an order or pay for the person; only they can. Ask the person, who does it with Order ingredients on the recipe in the app",
             "fix": null,
             "message": "Order ingredients: You can't place an order or pay for the person; only they can. Ask the person, who does it with Order ingredients on the recipe in the app."

@@ -129,14 +129,13 @@ test("MCP annotations are web's effectAnnotations for each consent class", () =>
   assert.deepEqual(annotationsOf(shareShoppingList), { readOnlyHint: false, destructiveHint: true, openWorldHint: true });
 });
 
-test("the typed refusal is web's refused outcome with a person-only error, named by the label a person knows", () => {
+test("the typed refusal has web's outcome shape and names the action by id and label", () => {
   const problem = "You can't place an order or pay for the person; only they can. Ask the person, who does it with Place order on the shopping list";
   const message = `Place order: ${problem}.`;
-  // web's cli.ts answer to a person-only word under --json, outcome({ action, state: "refused", summary, error }), with
-  // the label in place of the command words in what a person reads.
+  // web's cli.ts outcome shape, with the id for the agent and the label in what a person reads.
   assert.deepEqual(refusal(placeGroceryOrder), {
     ax: "outcome/1",
-    action: "list order",
+    action: "place_grocery_order",
     effect: "private",
     audience: { only: true, who: "only you" },
     target: null,
@@ -145,7 +144,7 @@ test("the typed refusal is web's refused outcome with a person-only error, named
     postcondition: { checked: false, holds: null, how: "not checked" },
     receipt: null,
     next: [],
-    error: { code: "person-only", exit: 2, thing: "list order", problem, fix: null, message },
+    error: { code: "person-only", exit: 2, thing: "place_grocery_order", problem, fix: null, message },
   });
   assert.throws(() => refusal(addShoppingListItem), /not person-only/);
 });
@@ -263,6 +262,10 @@ test("the generated JSON lists person-only actions only as refusals, on every ag
   const mcp = JSON.parse(files.get("mcp.json")!);
   assert.deepEqual(mcp.tools.map((t: { name: string }) => t.name), ["get_shopping_list", "add_shopping_list_item", "remove_shopping_list_item", "share_shopping_list"]);
   assert.deepEqual(mcp.refusals, { place_grocery_order: refusal(placeGroceryOrder) });
+  const called = placeGroceryOrder.id;
+  assert.ok(!mcp.tools.some((t: { name: string }) => t.name === called));
+  assert.equal(mcp.refusals[called].action, called);
+  assert.equal(mcp.refusals[called].error.thing, called);
   const web = JSON.parse(files.get("webmcp.json")!);
   assert.equal(web.tools.length, 4);
   assert.deepEqual(web.refusals, mcp.refusals);

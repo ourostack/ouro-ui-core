@@ -140,7 +140,7 @@ object PlaceGroceryOrder : OuroAction<PlaceGroceryOrderInput, Unit>(
     appFunctionWhy = "person-only: only the person starts it, so it has no AppFunction, and a bridge that relays a call to it answers core's typed refusal",
     refusal = OuroRefusal(
         action = "place_grocery_order",
-        thing = "list order",
+        thing = "place_grocery_order",
         problem = "You can't place an order or pay for the person; only they can. Ask the person, who does it with Place order on the shopping list",
         message = "Place order: You can't place an order or pay for the person; only they can. Ask the person, who does it with Place order on the shopping list.",
         reason = "You can't place an order or pay for the person; only they can.",
