@@ -30,7 +30,7 @@ export interface ComponentSpec {
   accessibility: { name: string; keyboard?: string; web: string; apple: string; windows: string; android?: string };
   /** What an agent can read and do without the screen. `event` is the event a person's press reports; `states` are the state property's values it is allowed in. */
   agent?: { reads: { name: string; fields: string[]; description: string }[]; actions: { name: string; event: string; effect: "private" | "others"; states?: string[]; description: string }[] };
-  cases: { id: string; props: Record<string, unknown>; slots?: Record<string, string>; person: string; agent: { role: string; name: string; description?: string; focusable?: boolean; children?: { role: string; name: string }[] }; focusOrder: FocusStop[] }[];
+  cases: { id: string; props: Record<string, unknown>; slots?: Record<string, string>; room?: { width?: number; textSize?: "largest" }; person: string; agent: { role: string; name: string; description?: string; focusable?: boolean; children?: { role: string; name: string }[] }; focusOrder: FocusStop[] }[];
   /** Behaviour cases each kit replays (standard/hx/behaviour.md). */
   behaviour?: BehaviourCase[];
   /** Each platform's own differences. `focusOrder` holds, by case id, the stops Tab reaches there instead of the case's. */
