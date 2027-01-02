@@ -30,7 +30,7 @@
         "edge"
       ],
       "default": "inset",
-      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, empty states, cards, images, alerts, fields, separators and buttons with fullWidth fill the width, and anything else keeps its own from the leading edge."
+      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, empty states, centred groups, cards, images, alerts, fields, separators and buttons with fullWidth fill the width, and anything else keeps its own from the leading edge."
     },
     {
       "name": "refreshable",
@@ -105,7 +105,7 @@
     },
     {
       "name": "more",
-      "description": "A person came near the end, or pressed the button there. One is on its way at a time, whoever asked: from the moment it is sent the button is as it is with loading, until the host has answered or refused it. After that what the tree's more says holds, so a host still getting them says loading. With near the page asks by itself when less than one screen is left below what shows, not counting the footer, while its tab is showing, it has been laid out and nothing covers it. It asks by itself once for each last row, so an answer that adds nothing can't start a loop, and neither can one that goes to loading and back; the button still asks. After none or press, near may ask again for the same one, and so it may when the event was refused, once a newer tree still says near and the page is free. The last row is found by its id: the last thing the page holds, and while that is a Stack or an item group with something in it, the last thing in that. What is in the footer is never the last row. A sheet, a question, a picker and a toast are skipped wherever they are, and a Stack or group that holds nothing else counts as empty. A List's lines have no ids, so the List itself is the row. A change to anything else about it doesn't count."
+      "description": "A person came near the end, or pressed the button there. One is on its way at a time, whoever asked: from the moment it is sent the button is as it is with loading, until the host has answered or refused it. After that what the tree's more says holds, so a host still getting them says loading. With near the page asks by itself when less than one screen is left below what shows, not counting the footer, while its tab is showing, it has been laid out and nothing covers it. It asks by itself once for each last row, so an answer that adds nothing can't start a loop, and neither can one that goes to loading and back; the button still asks. After none or press, near may ask again for the same one, and so it may when the event was refused, once a newer tree still says near and the page is free. The last row is found by its id: the last thing the page holds, and while that is a Stack, a centred group or an item group with something in it, the last thing in that. What is in the footer is never the last row. A sheet, a question, a picker and a toast are skipped wherever they are, and a Stack or group that holds nothing else counts as empty. A List's lines have no ids, so the List itself is the row. A change to anything else about it doesn't count."
     },
     {
       "name": "shown",

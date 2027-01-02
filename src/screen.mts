@@ -187,6 +187,13 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       children: { description: "Its media, and the button that does something about it, usually one.", type: { kind: "children" } },
     },
   },
+  "Screen.Centered": {
+    description: "Part of a page with everything in the middle, such as the picture, the title and the words that open a welcome page. It fills the width. What isn't in it, such as the cards under it, stays as it is.",
+    props: {
+      gap: { description: "Space between its children, as in a Stack.", type: { kind: "enum", values: ["none", "small", "medium", "large"], default: "medium" } },
+      children: { description: "What it holds, from the top down, as in a vertical Stack, except that each child that keeps its own width is in the middle, and so is every line of a Heading or a Text. Only its own children: what is inside one of them, such as the words in a Card or a vertical Stack, stays as it was.", required: true, type: { kind: "children" } },
+    },
+  },
   "Screen.ConfirmDialog": {
     description: "A question over the screen before something happens, with Cancel and one button that does it. It takes no space where it is in the tree, nor a gap or a line, and stays until a tree leaves it out.",
     namedBy: "title",

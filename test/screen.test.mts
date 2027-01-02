@@ -36,6 +36,27 @@ test("each change to two pages keeps what was typed, and focus is on a page that
   }
 });
 
+// Core measures nothing, so this only keeps the cases from asking for a place the spec doesn't give a part.
+test("each centred case says where every part of its page goes, as the spec has it", () => {
+  for (const { why, screen, ...places } of cases.centered) {
+    const tree = cases.screens[screen]!;
+    assert.deepEqual(screenTreeProblems(screenCatalog(cases.parts), tree), [], why);
+    const want: Record<"centered" | "fills" | "starts", string[]> = { centered: [], fills: [], starts: [] };
+    const words: string[] = [];
+    const visit = (parent: ComposedNode): void => {
+      for (const c of parent.children) {
+        const row = (n: ComposedNode): boolean => n.component === "Stack" && n.props["direction"] === "horizontal";
+        if (c.component !== "Screen.Centered" && !row(c)) want[["Card", "Stack"].includes(c.component) ? "fills" : parent.component === "Screen.Centered" || row(parent) ? "centered" : "starts"].push(c.id);
+        if (["Heading", "Text"].includes(c.component)) words.push(c.id);
+        visit(c);
+      }
+    };
+    visit(tree);
+    assert.deepEqual({ centered: places.centered, fills: places.fills, starts: places.starts }, want, why);
+    assert.ok(places.wraps.every((id) => words.includes(id)), why);
+  }
+});
+
 // The rule gives the pages; what a person reaches on them, and where focus goes, is the kit's, so this checks the cases agree with the trees.
 test("each fade lets a person use the newest page only, and moves focus once for each change of page", () => {
   for (const { why, steps } of cases.fades) {
