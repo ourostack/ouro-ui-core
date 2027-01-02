@@ -226,7 +226,7 @@
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroOtpField (not yet built)",
+      "type": "Ouro.UI.Windows.OuroOtpField",
       "deviations": [
         "Windows doesn't offer a code from a text message, so the person types or pastes it."
       ]
