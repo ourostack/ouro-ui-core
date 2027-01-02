@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "page",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "summary": "A whole screen: a bar with the page's title, under it what the page holds, which scrolls, can be refreshed, and can load more at its end, and a footer that stays at the bottom.",
   "role": "group",
   "properties": [
@@ -30,7 +30,7 @@
         "edge"
       ],
       "default": "inset",
-      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, empty states, cards, images, alerts, fields and separators fill the width, and anything else keeps its own from the leading edge."
+      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, empty states, centred groups, cards, images, alerts, fields and separators fill the width, and anything else keeps its own from the leading edge."
     },
     {
       "name": "refreshable",

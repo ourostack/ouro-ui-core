@@ -72,6 +72,8 @@ To go softly from one stage of your app to the next, such as from its first run 
 
 To keep a page's main button in view while the rest scrolls, put it in the page's children and name it in `footer: ["order"]` on the `Screen.Page`. A footer takes buttons and short lines of text, from the top down. It sits at the bottom when everything fits too, so it doesn't move when the words above it change. It stays above the keyboard and the phone's home bar, and when very large text or a short window leaves too little room, it scrolls with the page. For a page without a bar, such as a step of a first run, set `hideTitle: true`. Keep `title`, which screen readers still use, and give the page a level 1 `Heading` if it has one to show. Such a page can't be `refreshable` or have a `fill`. A kit that doesn't have these yet refuses the tree, so send them once every kit you ship with does.
 
+To put a welcome page's picture, title and words in the middle, put them in a `Screen.Centered`, with the cards after it, beside it in the page. It centres its own children and every line of their words, and nothing inside a card. `gap` is a Stack's; for a title closer to its words than to the picture, put those two in a `Screen.Centered` of their own inside it. A footer is in the middle already. A kit that doesn't have it yet refuses the tree, so send it once every kit you ship with does.
+
 ## 3. Validate what the agent wrote, before anything renders
 
 ```sh

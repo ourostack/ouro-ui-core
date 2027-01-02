@@ -20,8 +20,17 @@ export interface ScreenCases {
   layouts: { why: string; pages: { first: string; second: string; main: string; top?: string }; room: PagesRoom; places: PagePlace[] }[];
   /** What a page with a footer has to fill, and where the footer goes. */
   footers: { why: string; room: FooterRoom; place: FooterPlace }[];
-  /** Screens the events and the changes happen on, by name. */
+  /** Screens the other cases happen on, by name. */
   screens: Record<string, ComposedNode>;
+  /**
+   * Where things are in a page with a Screen.Centered, for a kit to measure on its real controls, within 1 point. The
+   * page is `width` points wide, `text` is the person's text size, `largest` being the largest the platform offers, and
+   * `direction` is the language's. In `centered` the middle of each part is the middle of the page, and so is the middle
+   * of every line of a Heading's or a Text's words. `fills` goes from margin to margin. In `starts` every line begins at
+   * the side its language is read from. `wraps` is on two lines or more. Nothing is cut short, and everything is read
+   * from the top down, in the tree's order.
+   */
+  centered: { why: string; screen: string; width: number; text: "usual" | "largest"; direction: "ltr" | "rtl"; centered: string[]; fills: string[]; starts: string[]; wraps: string[] }[];
   /**
    * What a kit replays with its real controls, one step after another on one mounted screen. `do` has one key: `room` is
    * what there is from then on, `type` is a person typing in a field, with focus, and `props` is a new tree from the app

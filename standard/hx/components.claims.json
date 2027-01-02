@@ -1,5 +1,5 @@
 {
-  "version": "0.21.0",
+  "version": "0.22.0",
   "claims": [
     {
       "id": "target.touch",
@@ -155,7 +155,8 @@
         "page",
         "tab-view",
         "tab",
-        "two-pages"
+        "two-pages",
+        "centered"
       ],
       "rule": "Each case in a component's spec lists, in its focusOrder, the stops Tab reaches in the component, in order, and every platform keeps that order, with Shift+Tab going back through it. A platform whose stops differ lists its own for that case in the spec's platforms, says why in its deviations, and keeps that order. The order follows what a screen reader reads, a group the arrow keys move within is one stop, and a hidden control is no stop.",
       "why": "When Tab skips a control or jumps away from where a person is reading, keyboard users can't reach the control or lose their place, and when platforms order the same component differently, what people learn on one fails them on the next.",
@@ -299,7 +300,8 @@
         "page",
         "tab-view",
         "tab",
-        "two-pages"
+        "two-pages",
+        "centered"
       ],
       "rule": "Every control has a name a screen reader speaks and the role it plays (button, heading); a component's title is a heading; decorative icons are hidden from the screen reader.",
       "why": "A control without a name is announced as \"button\" or skipped, so a blind person cannot tell what it does.",
@@ -428,7 +430,8 @@
         "page",
         "tab-view",
         "tab",
-        "two-pages"
+        "two-pages",
+        "centered"
       ],
       "rule": "At the largest text size the platform offers (Apple's accessibility sizes, 200% text on web), titles, messages and action labels wrap onto more lines; none is truncated or clipped.",
       "why": "People who need large text lose the words that tell them what an action does when a label is cut off.",
@@ -612,6 +615,7 @@
         "tab-view",
         "tab",
         "two-pages",
+        "centered",
         "skeleton",
         "spinner",
         "progress",
