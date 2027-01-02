@@ -186,3 +186,16 @@ Nothing else holds bytes: a number anywhere else, such as in a `setting-read` an
 - What comes after `closing` waits for its reply, and is then refused, left for the inbox or dropped.
 - The brain's last reply can still save, and jobs marked `finish` run, except `share` and `compose`. A save already running does too. Everything else is stopped, and nothing more is sent.
 - When the last of those has ended: `drop-brain`, `persist-starts` if it was a good start, `release`.
+
+## Crash reports
+
+No case holds these, because each platform finds a crash in its own way. What an app and its server meet is the same:
+
+- The app gives the host an address and, if a person can turn reports off, the key of the setting its brain saves as `true` for that. The host reads the setting from the store itself, so a crash before the brain starts is reported too.
+- A crash is an error nothing caught, a brain that stopped, a crash in native code, or a freeze the system ended the app for. What didn't stop the app's own code isn't one, such as no network or a full disk.
+- A report is kept on the device, and sent the next time the app opens. It stays for a later opening when the server can't be reached or answers 408, 429 or 5xx, and goes after any other answer. The newest 50 stay.
+- While the setting is `true`, nothing is kept or sent, and what was waiting is deleted. A setting that can't be read counts as `true`, and one that's missing doesn't.
+- A report is JSON: `kind` (`crash` or `hang`), `diagnosticId` (the same when one is sent twice), `platform`, `environment` (`debug` or `production`), `appVersion`, `buildNumber`, `osVersion`, `deviceModel`, `timestampEnd`, `exceptionType`, `signal`, and up to 64 `frames`, newest first, each with what is known of `function`, `file`, `line`, `column`, `offset` and `buildId`. What isn't known is left out. It's at most 16,384 characters.
+- It never holds the error's message, which can quote what somebody typed, or a page's address, which can hold a code. `exceptionType` is the type's name, `file` is a name without its path, and `function` has no `/`, `#` or `: `. It names no person and no device.
+
+An Apple app has this from MetricKit through [DiagnosticsKit](https://github.com/ourostack/app-services), so its host doesn't do it.
