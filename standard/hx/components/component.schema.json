@@ -147,6 +147,16 @@
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
           "props": { "type": "object" },
           "slots": { "type": "object", "additionalProperties": { "type": "string" } },
+          "room": {
+            "description": "Where the kit draws the case. Left out, the case doesn't say.",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "width": { "description": "How wide the vertical Stack it is in is, in points.", "type": "number", "exclusiveMinimum": 0 },
+              "textSize": { "description": "The size a person chose for text: the largest the platform has.", "const": "largest" }
+            }
+          },
           "person": { "description": "What a person sees, in one sentence.", "type": "string", "minLength": 1 },
           "agent": {
             "type": "object",

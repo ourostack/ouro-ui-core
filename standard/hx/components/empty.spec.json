@@ -1,7 +1,7 @@
 {
   "$schema": "./component.schema.json",
   "name": "empty",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "summary": "What a page, a list or a search shows when it has nothing in it: what is empty, what to do about it, and the button that does it.",
   "role": "group",
   "properties": [
@@ -45,7 +45,7 @@
     },
     {
       "name": "content",
-      "description": "The button that does something about it, usually one. Several sit side by side where they fit, and otherwise one under the other."
+      "description": "The button that does something about it, usually one. Several sit side by side where they fit, and otherwise one under the other. One with fullWidth has a line of its own, as wide as the Empty less its padding."
     }
   ],
   "events": [],
