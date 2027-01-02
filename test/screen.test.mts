@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { readScreenCases, screenResults } from "../scripts/screen-conformance.mts";
 import { COMPONENTS, INPUT_COMPONENTS, validateTree, type Catalog, type ComposedNode } from "../src/composed.mts";
 import type { ComponentSpec } from "../src/hx-specs.mts";
-import { fillColors, SCREEN_COMPONENTS, screenCatalog, screenEventProblems, screenPartProblems, screenTreeProblems, type ScreenPart } from "../src/screen.mts";
+import { BUTTON_ICONS, fillColors, SCREEN_COMPONENTS, screenCatalog, screenEventProblems, screenPartProblems, screenTreeProblems, type ScreenPart } from "../src/screen.mts";
 
 const { cases } = await readScreenCases();
 const component = async (name: string) => JSON.parse(await readFile(new URL(`../standard/hx/components/${name}`, import.meta.url), "utf8"));
@@ -90,7 +90,7 @@ test("the shared appearance case also validates as an app's own screen, with no 
   }
 });
 
-// Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact. A tree has no press handler, so
+// Screen.Button is button.spec.json's, less the action a screen doesn't have, plus exact. Its icon names what goes in the spec's slot of that name. A tree has no press handler, so
 // Screen.Item says it's pressable, and its slots are ids of its children. A part without slots has one place, its children.
 // A prop of words has no default in a tree, so the kit has the spec's, such as Cancel.
 // Screen.TextField's and Screen.OtpField's value is text, with the edit it answers, because typing runs ahead of the app.
@@ -105,7 +105,7 @@ test("each of Ouro's screen parts has its component spec's props and events", as
     const typed = ["Screen.TextField", "Screen.OtpField"].includes(name);
     const shared = spec.properties.filter((p) => p.type !== "action" && !(typed && p.name === "value") && !(name === "Screen.OtpField" && p.name === "length") && !(name === "Screen.Sheet" && ["closeOnOutsidePress", "side", "modal"].includes(p.name)) && !inSlots.includes(p.name) && !(part.buttonsOnly && p.name === "tone"));
     if (typed) assert.deepEqual([part.props.text?.type, part.props.edit?.type], [{ kind: "string" }, { kind: "string" }]);
-    const given = Object.entries(part.props).filter(([key]) => !(typed && ["text", "edit"].includes(key)) && !["exact", "pressable", "children", ...(part.slots ?? [])].includes(key)).map(([key, p]) => [key, p.type.kind, "values" in p.type ? p.type.values : undefined, "default" in p.type ? p.type.default : undefined]);
+    const given = Object.entries(part.props).filter(([key]) => !(typed && ["text", "edit"].includes(key)) && !(name === "Screen.Button" && key === "icon") && !["exact", "pressable", "children", ...(part.slots ?? [])].includes(key)).map(([key, p]) => [key, p.type.kind, "values" in p.type ? p.type.values : undefined, "default" in p.type ? p.type.default : undefined]);
     for (const p of shared) assert.equal(part.props[p.name]?.required ?? false, p.required ?? false, `${name}'s ${p.name}`);
     assert.deepEqual(given, shared.map((p) => [p.name, p.type, p.values, p.type === "string" ? undefined : p.default]), name);
     assert.deepEqual([...(part.slots ?? []), ...(part.props.children ? [part.slots ? "content" : spec.slots[0]?.name] : [])].sort(), part.slots || part.props.children ? [...spec.slots.map((s) => s.name), ...inSlots].sort() : [], `${name}'s slots`);
@@ -239,11 +239,13 @@ test("a component's spec says what each event sends", () => {
   for (const wrong of [{}, { order: { type: "object", description: "The new order." } }, { order: { type: "strings" } }, { Order: { type: "strings", description: "The new order." } }]) assert.ok(!validate(spec(wrong)), JSON.stringify(wrong));
 });
 
-test("every symbol a tab can name has one on all four platforms", async () => {
+test("every symbol a tab or a button can name has one on all four platforms", async () => {
   const page = await readFile(new URL("../standard/hx/icons.md", import.meta.url), "utf8");
   const icon = SCREEN_COMPONENTS["Screen.Tab"]!.props.icon!.type;
   assert.ok(icon.kind === "enum");
   const rows = page.split("\n").filter((l) => l.startsWith("| `") && !l.startsWith("| `icon`")).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
-  assert.deepEqual(rows.map((r) => r[0]), icon.values.map((v) => `\`${v}\``));
+  const names = rows.map((r) => r[0]!.replaceAll("`", ""));
+  assert.deepEqual(names, BUTTON_ICONS);
+  assert.deepEqual(names.slice(0, icon.values.length), icon.values);
   for (const r of rows) assert.ok(r.length === 6 && r.every((c) => c !== "" && c !== "``"), r.join(" | "));
 });

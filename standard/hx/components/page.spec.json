@@ -30,7 +30,7 @@
         "edge"
       ],
       "default": "inset",
-      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, empty states, centred groups, cards, images, alerts, fields and separators fill the width, and anything else keeps its own from the leading edge."
+      "description": "inset puts the theme's margins around what the page holds and a gap between its children. edge has neither, for rows that run from side to side. In both, children are laid out as in a vertical Stack: rows, item groups, empty states, centred groups, cards, images, alerts, fields, separators and buttons with fullWidth fill the width, and anything else keeps its own from the leading edge."
     },
     {
       "name": "refreshable",

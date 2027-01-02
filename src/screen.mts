@@ -58,6 +58,15 @@ export interface ScreenPart extends ComponentSpec {
   alsoSpoken?: readonly string[];
 }
 
+/** What a tab's symbol can mean. Each platform draws its own for it: standard/hx/icons.md. */
+const TAB_ICONS = ["home", "search", "chat", "people", "person", "settings", "list", "calendar", "heart", "bell", "target", "add", "book", "photo", "map", "cart"] as const;
+
+/**
+ * What a button's symbol can mean: a tab's, and things a person does. A tree may hold a name that isn't here, and the
+ * button is then drawn without a symbol, so an app can use a new name before every kit it ships with has it.
+ */
+export const BUTTON_ICONS: readonly string[] = Object.freeze([...TAB_ICONS, "tap", "play", "layers", "share", "edit", "delete", "undo", "sign-out", "invite"]);
+
 /** Ouro's own screen parts. One joins when web, Apple and Android all draw it; until then it is a preview. */
 export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.freeze({
   "Screen.Button": {
@@ -66,9 +75,11 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     props: {
       label: { description: "The words on it, which are also its spoken name.", required: true, type: { kind: "string" } },
       description: { description: "What a press does, when the label doesn't say, such as Send both friends a message right away. It is read after the name and never drawn, so a person who only sees the button doesn't get it: what everybody must know goes in words on the screen. Android reads it after \"Double-tap to\", so words that follow that read well everywhere.", type: { kind: "string" } },
+      icon: { description: "What the symbol before its words means, one of BUTTON_ICONS, such as bell. Each platform draws its own for it. A screen reader skips it, because the label says it all. A name the kit doesn't know draws the button without one.", type: { kind: "string" } },
       tone: { description: "The colour role, from the theme.", type: { kind: "enum", values: ["primary", "secondary", "destructive", "success", "warning"], default: "primary" } },
-      variant: { description: "Visual weight: solid fills with the tone, soft tints, outline draws the edge, plain draws text only.", type: { kind: "enum", values: ["solid", "soft", "outline", "plain"], default: "solid" } },
+      variant: { description: "Visual weight: solid fills with the tone, soft tints, outline draws the edge, plain draws only the symbol and the words.", type: { kind: "enum", values: ["solid", "soft", "outline", "plain"], default: "solid" } },
       size: { description: "Height. Every size keeps a 44-point target on touch.", type: { kind: "enum", values: ["sm", "md", "lg"], default: "md" } },
+      fullWidth: { description: "Fills the width of what it's in, with its symbol and words together in the middle. It does so in a Stack of either direction, whatever Stack says of its other children; in a horizontal one it has a line of its own. Left out, a button is as wide as what it holds, and in a vertical Stack it sits at the start. Either way, words that don't fit wrap. A place that sets its buttons' width or position itself, such as a page's footer, the end of a row or an Empty that centres them, still does.", type: { kind: "boolean", default: false } },
       disabled: { description: "Can't be pressed, and says so to assistive technology.", type: { kind: "boolean", default: false } },
       busy: { description: "What it started is still running: it keeps its width and can't be pressed again.", type: { kind: "boolean", default: false } },
       exact: { description: "A press counts only if the button hasn't changed since the person pressed it, such as Delete 3 photos.", type: { kind: "boolean", default: false } },
@@ -283,7 +294,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
       actionsLabel: { description: "The name of the button that opens the menu, when Actions for and the label isn't right.", type: { kind: "string" } },
       leading: { description: "The ids of the buttons a swipe toward the end shows, in order. A long swipe presses the first, or does nothing while that one is disabled or busy.", type: { kind: "strings" } },
       trailing: { description: "The ids of the buttons a swipe toward the start shows, in order. A long swipe presses the first, or does nothing while that one is disabled or busy.", type: { kind: "strings" } },
-      children: { description: "One row, usually a Screen.Item, and the buttons. The menu lists the leading ones first. Of a button, the swipe and the menu use everything but variant and size, and one with no tone is primary, as anywhere. With no buttons there is no menu and nothing to swipe.", type: { kind: "children" } },
+      children: { description: "One row, usually a Screen.Item, and the buttons. The menu lists the leading ones first. Of a button, the swipe and the menu use everything but variant, size, icon and fullWidth, and one with no tone is primary, as anywhere. With no buttons there is no menu and nothing to swipe.", type: { kind: "children" } },
     },
   },
   "Screen.Picture": {
@@ -389,7 +400,7 @@ export const SCREEN_COMPONENTS: Readonly<Record<string, ScreenPart>> = Object.fr
     contentOnly: ["Screen.Page", "Screen.TwoPages"],
     props: {
       label: { description: "The word under the symbol, which is also its spoken name. One short word, such as Feed.", required: true, type: { kind: "string" } },
-      icon: { description: "What the symbol means. Each platform draws its own for it.", type: { kind: "enum", values: ["home", "search", "chat", "people", "person", "settings", "list", "calendar", "heart", "bell", "target", "add", "book", "photo", "map", "cart"], default: "list" } },
+      icon: { description: "What the symbol means. Each platform draws its own for it.", type: { kind: "enum", values: TAB_ICONS, default: "list" } },
       children: { description: "Its page, or a Screen.TwoPages. Only the current tab needs one: leave it out of the others to send less.", type: { kind: "children" } },
     },
   },
