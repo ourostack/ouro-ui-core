@@ -591,10 +591,10 @@
       ]
     },
     "windows": {
-      "type": "Ouro.UI.Windows.OuroPage (not yet built)"
+      "type": "Ouro.UI.Windows.OuroPage"
     },
     "android": {
-      "type": "bot.ouro.ui.hx.OuroPage (not yet built)",
+      "type": "bot.ouro.ui.hx.OuroPage",
       "deviations": [
         "No refresh button in the bar: the pull and the accessibility action do the same."
       ],
